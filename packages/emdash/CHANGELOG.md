@@ -1,5 +1,48 @@
 # @getvitops/emdash
 
+## 2.0.0-alpha.16
+
+### Minor Changes
+
+- 7a20d23: Block images now reliably become responsive AVIF, and say so when they cannot.
+
+  - `@getvitops/astro` sets Astro's `site` for builds when the project has none, from `EMDASH_SITE_URL`, then `site.environments.<env>.url`, then `site.domains.canonical` (production only). Placeholder hosts such as `example.com` are skipped. Before this, a prerendered page saw `localhost` as its origin, the image service handed the URL back unchanged, and the hero shipped as the full-size original with no `width` or `height`. It does not touch `emdash({ siteUrl })`, which is also the passkey origin. A project that sets `site` itself is unchanged. Affects all formats.
+  - `@getvitops/emdash`: when a block image has a ratio but is not transformed, the build now logs one warning per origin and reason instead of falling back silently.
+  - `@getvitops/emdash`: Gallery thumbnails (cropped to the block's `aspect`), Carousel slides (`srcset`, `sizes`, `width`, `height`, cropped to `aspect`) and Section backdrops (16:9) are now transformed. The Gallery dialog image keeps its own shape. Logos and Marquee still render plain `<img>`.
+
+- 365ee24: **Added: an `Entrance` (`reveal`) field on the Cards, Steps and Stats blocks.** `.stagger` on a parent only sets an index on its children; each child still needs an effect and a driver (`fade-in slide-up animate-view`) to animate, and a block's `className` reaches only its root, so an editor could not stagger a card set without a site-local CSS shim. The new select (none / fade / slide / fade and slide) makes the block add `stagger` to its list and the effect plus `animate-view` to every item. Unset (the default) renders exactly as before.
+
+  The classes are literal in the block source, so they reach a Tailwind build that scans `@getvitops/emdash`. They use the `fade-in` and `slide-up` effects the default design system ships: a site that renamed or removed them gets no animation (`vitops lint` flags unknown framework classes). **All formats**; no CSS change in `@getvitops/core`. No migration.
+
+- 799c145: Web components now load on demand: a page downloads only the `<wc-*>` elements it uses.
+
+  `elements.js` was one 95KB bundle that registered every element, so a page with a single `<wc-copy>` still downloaded the carousel, the tree and the combobox (Lighthouse: 70KB, 75%, unused on a typical home page). Each element is now its own module under `elements/<tag>.js`, and a new `loader.js` scans the page for undefined `wc-*` tags, imports those (plus each class's `static dependencies`, for example `wc-gallery` needs `wc-carousel`), and keeps watching for tags added later. Late upgrade is safe because the pre-upgrade state is the tier-2 no-JS fallback. A page with one Lit element downloads about 11KB gzipped instead of about 38KB. Prerendered pages also get `modulepreload` hints for the elements they use, so the loader, the element and Lit load in parallel.
+
+  - **`@getvitops/astro`:** `<Head />` loads `loader.js` by default. `vitops({ componentLoading: 'eager' })` keeps the single `elements.js` (which now loads every element at once, with no observer). All formats.
+  - **`@getvitops/emdash`:** `fragments` mode follows the same default; `vitops_emdash({ elements: 'eager' })` opts out.
+  - **`@getvitops/generator` (Bricks):** unchanged behaviour. The theme still enqueues `elements.js`, a builder re-renders markup constantly, which is the hardest case for an observer. The generated `dist/` now carries `elements/` and `chunks/` beside it.
+  - **`@getvitops/core`:** the shared-chunk folder `polyfills/` is renamed `chunks/` (it holds Lit and shared helpers, not polyfills). **Breaking only if you import `polyfills/*` directly**; nothing documented does. `@getvitops/core/elements` still resolves to the eager entry. `wc-consent`, `wc-stepper`, `wc-config-form`, `wc-color-field` and `wc-config-preview` keep their own entries and are not touched by the loader.
+  - **Custom elements added by a site** (their own `wc-*` tags) are ignored by the loader, so they never 404; load them yourself.
+
+- f7ea3eb: **Fixed: the EmDash starter's sitemap listed the homepage as `/home` and never `/`.** EmDash builds `/sitemap-pages.xml` from the collection's `urlPattern` (`/{slug}`) and has no home-entry concept, so a site that serves its `home` entry at `/` advertised a redirect and omitted the real URL.
+
+  `@getvitops/emdash` adds a `./sitemap` export, `homeAwareSitemap({ collection, homeSlug })`, a route handler that runs EmDash's own per-collection sitemap and rewrites only the home entry's `<loc>` (and its `hreflang` alternates, with or without a locale prefix) to the site root. The `emdash` template ships it as `src/pages/sitemap-[collection].xml.ts`, which EmDash prefers over its built-in route; the `/home` → `/` redirect stays for old links. **Migration for existing sites:** add that one file (`export const GET = homeAwareSitemap();`, `prerender = false`). It wraps an `internal/` export of EmDash (a static import, so a Worker bundle includes it), pinned by a test; EmDash has no per-entry URL override upstream yet.
+
+  `@getvitops/generator`, `@getvitops/astro` and the rest of the toolchain: no consumer-facing change.
+
+### Patch Changes
+
+- Updated dependencies [0e2f557]
+- Updated dependencies [73a332c]
+- Updated dependencies [799c145]
+- Updated dependencies [658840d]
+- Updated dependencies [4db2855]
+- Updated dependencies [aa33777]
+- Updated dependencies [3772d96]
+- Updated dependencies [8d379d2]
+  - @getvitops/generator@9.0.0-alpha.15
+  - @getvitops/utils@9.0.0-alpha.15
+
 ## 2.0.0-alpha.15
 
 ### Patch Changes

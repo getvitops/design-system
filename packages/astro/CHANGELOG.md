@@ -1,5 +1,72 @@
 # @getvitops/astro
 
+## 9.0.0-alpha.15
+
+### Minor Changes
+
+- 7a20d23: Block images now reliably become responsive AVIF, and say so when they cannot.
+
+  - `@getvitops/astro` sets Astro's `site` for builds when the project has none, from `EMDASH_SITE_URL`, then `site.environments.<env>.url`, then `site.domains.canonical` (production only). Placeholder hosts such as `example.com` are skipped. Before this, a prerendered page saw `localhost` as its origin, the image service handed the URL back unchanged, and the hero shipped as the full-size original with no `width` or `height`. It does not touch `emdash({ siteUrl })`, which is also the passkey origin. A project that sets `site` itself is unchanged. Affects all formats.
+  - `@getvitops/emdash`: when a block image has a ratio but is not transformed, the build now logs one warning per origin and reason instead of falling back silently.
+  - `@getvitops/emdash`: Gallery thumbnails (cropped to the block's `aspect`), Carousel slides (`srcset`, `sizes`, `width`, `height`, cropped to `aspect`) and Section backdrops (16:9) are now transformed. The Gallery dialog image keeps its own shape. Logos and Marquee still render plain `<img>`.
+
+- 799c145: Web components now load on demand: a page downloads only the `<wc-*>` elements it uses.
+
+  `elements.js` was one 95KB bundle that registered every element, so a page with a single `<wc-copy>` still downloaded the carousel, the tree and the combobox (Lighthouse: 70KB, 75%, unused on a typical home page). Each element is now its own module under `elements/<tag>.js`, and a new `loader.js` scans the page for undefined `wc-*` tags, imports those (plus each class's `static dependencies`, for example `wc-gallery` needs `wc-carousel`), and keeps watching for tags added later. Late upgrade is safe because the pre-upgrade state is the tier-2 no-JS fallback. A page with one Lit element downloads about 11KB gzipped instead of about 38KB. Prerendered pages also get `modulepreload` hints for the elements they use, so the loader, the element and Lit load in parallel.
+
+  - **`@getvitops/astro`:** `<Head />` loads `loader.js` by default. `vitops({ componentLoading: 'eager' })` keeps the single `elements.js` (which now loads every element at once, with no observer). All formats.
+  - **`@getvitops/emdash`:** `fragments` mode follows the same default; `vitops_emdash({ elements: 'eager' })` opts out.
+  - **`@getvitops/generator` (Bricks):** unchanged behaviour. The theme still enqueues `elements.js`, a builder re-renders markup constantly, which is the hardest case for an observer. The generated `dist/` now carries `elements/` and `chunks/` beside it.
+  - **`@getvitops/core`:** the shared-chunk folder `polyfills/` is renamed `chunks/` (it holds Lit and shared helpers, not polyfills). **Breaking only if you import `polyfills/*` directly**; nothing documented does. `@getvitops/core/elements` still resolves to the eager entry. `wc-consent`, `wc-stepper`, `wc-config-form`, `wc-color-field` and `wc-config-preview` keep their own entries and are not touched by the loader.
+  - **Custom elements added by a site** (their own `wc-*` tags) are ignored by the loader, so they never 404; load them yourself.
+
+- 658840d: `vitops()` now strips unused CSS from the built site, on by default.
+
+  The tailwind format inlines every pattern partial into `@layer components`, which Tailwind never prunes, so a site shipped the rules for patterns it never renders. After the build, the integration scans the prerendered HTML and the web-component bundles (which add classes at runtime) and writes a purged stylesheet under a new hashed name (`*.p<hash>.css`), repointing only the prerendered pages. On-demand routes (CMS pages, admin) keep the full sheet. On this repo's docs site it takes the sheet from 270KB to 203KB.
+
+  State rules a page cannot show at build time are kept: every `data-*` / `aria-*` attribute the framework CSS selects on (including `:root[data-contrast=more]`), `:is(:popover-open, .\:popover-open)`, `[href=\#anchor]`, and the `is-` / `has-` / `wc-` prefixes. A test fails if the framework CSS gains a new state attribute that is not on the list.
+
+  Opt out with `css: { purge: false }` or `VITOPS_PURGE_CSS=0`. Applies to `css.format` `tailwind` and `css`; `bricks` is skipped, and `vitops build` output outside Astro is unchanged. `@getvitops/utils` gains a `./purge` entry (`purgeStylesheet`, `purgeBuildOutput`). A site that wrote its own PurgeCSS step (for example `integrations/purge-css.ts`) should delete it.
+
+- 4db2855: **Added: a documented route for each legal document, and a default cookie-notice link on the consent banner.** The cookie notice was named `cookies` in the CLI (`vitops legal --doc cookies`) but written to `cookie-notice.*`, and nothing said which URL a site should publish it at. The convention is now explicit and exported: `LEGAL_PATHS` (`@getvitops/generator`) maps each document to its short route — `/privacy`, `/terms`, `/cookies`, `/accessibility` — beside `DOC_SLUGS`, which stays the file stem. **No output files are renamed.**
+
+  On a config-driven site (`site: { input }` or a `css` config that reads as a `Config`) with consent on, `<CookieConsent>` now links the notice at `/cookies` by default. An explicit `consent.policyUrl` (or the component's `policyUrl` prop) still wins; a site with no config gets no default link, since nothing generates the page. **Migration:** if your notice lives elsewhere and you relied on the banner having no link, set `consent: { policyUrl: '/your/path' }`. All formats: not applicable (no CSS change).
+
+  `@getvitops/emdash`, `@getvitops/utils`, `@getvitops/cli`: no consumer-facing change in these packages.
+
+- a6ef8a7: **Added: `window.vitopsAds.ready`.** A promise that resolves once the Google tag's bootstrap has defined `gtag`, so a script that reports a conversion on page load (for example a form redirect's landing page) can `await window.vitopsAds.ready` instead of polling for `gtag` every 150 ms. It is checked at load and again on each `vitops:tag` event the consent runtime fires, so a late consent resolves it too. It stays pending for a visitor who never consents or a site with no Google tag: treat it as optional and never block a redirect on it.
+
+  Where #15's other points stand, for the record: per-action conversions already shipped as `site.ads.google.conversionLabel` (a string, or a `{ call, email, form }` map); a conversion that arrives before the tag is held and sent when the tag activates; `vitopsFormConversion(form)` reports once per form; and `reporting: 'server'` uploads the click conversion from the confirmed submission. Not added: a one-shot token for the thank-you page (the server upload path is the de-duplicated route).
+
+  All formats: no CSS change. `@getvitops/core` and the rest of the fixed group: no consumer-facing change in this entry.
+
+### Patch Changes
+
+- 8d379d2: Small fixes from two sites' upstream reports.
+
+  - **`.section__body` no longer overflows (`css`/`bricks`/`tailwind`).** Its column track is `minmax(0, 1fr)` instead of an implicit `auto`, so one long word or an unshrinkable figure cannot push the body wider than the section.
+  - **The footer no longer scrolls sideways on a phone (all formats).** `.sitefooter__inner.centered` has `column-gap: 0`; the inherited 1rem gap landed between the zero-width named tracks and pushed a 390px viewport to 454px.
+  - **A themed form reads as a card (all formats).** `.form-block` with `tone--tint` or `tone--solid` gets padding, border and radius (`--form-block-padding` to override); an untoned form is unchanged.
+  - **The page has a ground (all formats).** `html` paints `--color-bg-neutral` (fallback `Canvas`). Before, the ground was the browser's own, which differs per engine and which axe treats as white, so a correct dark site reported 1.2 to 1.7:1 contrast failures for light text on every page.
+  - **Dark-only sites no longer apply a stored `light` choice (`@getvitops/astro`).** With `defaultColorScheme: "dark"` in the site config, `<Head />` omits the colour-scheme bootstrap. localStorage is per origin and Vitops projects share localhost ports, so a `light` saved by another site turned every untoned band white.
+  - **`colors.tint` is accepted in a theme (`@getvitops/generator`).** The full colours schema already took it; the theme patch schema (which `designSystem.themes.<name>` is parsed with) did not, so `vitops validate` rejected the key that `vitops docs authoring` describes.
+  - **The tailwind `.rhythm` block gap now includes `.form-block`, `.callout` and `.logos-block` (tailwind only).** `css`/`bricks` already had them; a parity test now keeps the two lists in step.
+  - **`vitops lint` (`@getvitops/cli`):** `/* vitops-lint-ignore */` on the line above a CSS rule skips it, for reuse hints on elements a block renders and a site cannot give a class. `1fr 1fr` columns now suggest `split-1-1`, which exists. `--strict` help says it is a heavy CI default.
+
+- Updated dependencies [0e2f557]
+- Updated dependencies [73a332c]
+- Updated dependencies [799c145]
+- Updated dependencies [658840d]
+- Updated dependencies [4db2855]
+- Updated dependencies [aa33777]
+- Updated dependencies [3772d96]
+- Updated dependencies [8d379d2]
+  - @getvitops/core@9.0.0-alpha.15
+  - @getvitops/generator@9.0.0-alpha.15
+  - @getvitops/utils@9.0.0-alpha.15
+  - @getvitops/vite@9.0.0-alpha.15
+  - @getvitops/config@9.0.0-alpha.15
+
 ## 9.0.0-alpha.14
 
 ### Patch Changes

@@ -11,6 +11,29 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## 9.0.0-alpha.15 (+ `@getvitops/emdash` 2.0.0-alpha.16, `@getvitops/create` 0.9.0-alpha.12) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. `@getvitops/config` and `@getvitops/vite` carry **no consumer-facing change** beyond the `fixed` version bump. Two defaults change for existing sites (on-demand component loading and CSS purge, below); both have a one-line opt-out. Migrations are listed against the entries that need them.
+
+**Added**
+
+- **Web components load on demand** (`@getvitops/core`, `astro`, `emdash`, `generator`; **all formats**). Each `<wc-*>` element is its own module under `elements/<tag>.js`, and a new `loader.js` imports only the tags a page uses, plus their `static dependencies`. A page with one Lit element downloads about 11KB gzipped instead of about 38KB. `<Head />` loads `loader.js` by default; `vitops({ componentLoading: 'eager' })` (Astro) and `vitops_emdash({ elements: 'eager' })` keep the single `elements.js`. Bricks is unchanged and still enqueues `elements.js`. **Migration:** only if you import `@getvitops/core`'s `polyfills/*` chunk folder directly, which is now `chunks/`. A site's own `wc-*` tags are ignored by the loader, so load them yourself.
+- **Unused CSS is purged from Astro builds, on by default** (`@getvitops/astro`, `utils`; `css`/`tailwind` formats, `bricks` skipped). The integration scans prerendered HTML and the component bundles and writes a purged sheet under a new hashed name; on-demand routes keep the full sheet. **Migration:** opt out with `css: { purge: false }` or `VITOPS_PURGE_CSS=0`; delete any site-local PurgeCSS step. `@getvitops/utils` gains a `./purge` entry.
+- **`vitops audit --record`** (`@getvitops/cli`). Opt-in: on a passing run it writes `site.legal.accessibilityStatement.testedOn` and adds `automated` to `testing`. It never sets `conformance`.
+- **`window.vitopsAds.ready`** (`@getvitops/astro`). A promise that resolves once the Google tag has defined `gtag`, so a conversion-on-load script can await it instead of polling.
+- **Legal routes and a default cookie-notice link** (`@getvitops/generator`, `astro`). `LEGAL_PATHS` maps each document to `/privacy`, `/terms`, `/cookies`, `/accessibility`; `<CookieConsent>` links `/cookies` by default on a config-driven site. **Migration:** if your notice lives elsewhere, set `consent: { policyUrl }`.
+- **`Entrance` (`reveal`) field on the Cards, Steps and Stats blocks** (`@getvitops/emdash`). Unset renders as before.
+
+**Fixed**
+
+- **Block images become responsive AVIF** (`@getvitops/astro`, `emdash`; **all formats**). Astro's `site` is now derived from config so prerendered pages stop seeing `localhost`, Gallery, Carousel and Section backdrop images are transformed, and an untransformed block image logs a warning.
+- **`.animate-view` no longer leaves a tall element partly faded** (`@getvitops/core`, `generator`; **all formats**). The window is capped at 30vh / 45vh from the leading edge; short elements are unchanged.
+- **`<wc-color-scheme-toggle>` no longer shifts the page when it upgrades** (`@getvitops/core`, `generator`; **all formats**). Its box is reserved until the element is defined; CLS on the scaffolded mobile home page goes from 0.21 to 0.
+- **Composed animation journeys are emitted by the `tailwind` format** (`@getvitops/generator`; **tailwind only**). `fade-slide-journey` and friends were `css`/`bricks` only.
+- **Small upstream fixes** (`@getvitops/core`, `generator`, `astro`, `cli`; mostly **all formats**). `.section__body` no longer overflows, the footer no longer scrolls sideways on a phone, a toned `.form-block` reads as a card, `html` paints a ground colour, dark-only sites ignore a stored `light` choice, `colors.tint` is accepted in a theme, and the tailwind `.rhythm` gap includes `.form-block`, `.callout` and `.logos-block` (**tailwind only**).
+- **The privacy policy names the United States as SendFox's operator jurisdiction** (`@getvitops/generator`). Regenerate legal documents to pick it up. Zoho Bigin and Campaigns stay unset on purpose: Zoho's policy names the whole group as joint controllers.
+- **The EmDash starter's sitemap lists the homepage as `/`, not `/home`** (`@getvitops/emdash`, `create`).
+
 ## 9.0.0-alpha.14 (+ `@getvitops/emdash` 2.0.0-alpha.15) — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. `@getvitops/config`, `utils`, `cli`, `vite`, `astro` and `emdash` carry **no consumer-facing change** beyond the `fixed` version bump. No migrations.

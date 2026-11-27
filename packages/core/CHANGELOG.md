@@ -1,5 +1,40 @@
 # @getvitops/core
 
+## 9.0.0-alpha.15
+
+### Minor Changes
+
+- 799c145: Web components now load on demand: a page downloads only the `<wc-*>` elements it uses.
+
+  `elements.js` was one 95KB bundle that registered every element, so a page with a single `<wc-copy>` still downloaded the carousel, the tree and the combobox (Lighthouse: 70KB, 75%, unused on a typical home page). Each element is now its own module under `elements/<tag>.js`, and a new `loader.js` scans the page for undefined `wc-*` tags, imports those (plus each class's `static dependencies`, for example `wc-gallery` needs `wc-carousel`), and keeps watching for tags added later. Late upgrade is safe because the pre-upgrade state is the tier-2 no-JS fallback. A page with one Lit element downloads about 11KB gzipped instead of about 38KB. Prerendered pages also get `modulepreload` hints for the elements they use, so the loader, the element and Lit load in parallel.
+
+  - **`@getvitops/astro`:** `<Head />` loads `loader.js` by default. `vitops({ componentLoading: 'eager' })` keeps the single `elements.js` (which now loads every element at once, with no observer). All formats.
+  - **`@getvitops/emdash`:** `fragments` mode follows the same default; `vitops_emdash({ elements: 'eager' })` opts out.
+  - **`@getvitops/generator` (Bricks):** unchanged behaviour. The theme still enqueues `elements.js`, a builder re-renders markup constantly, which is the hardest case for an observer. The generated `dist/` now carries `elements/` and `chunks/` beside it.
+  - **`@getvitops/core`:** the shared-chunk folder `polyfills/` is renamed `chunks/` (it holds Lit and shared helpers, not polyfills). **Breaking only if you import `polyfills/*` directly**; nothing documented does. `@getvitops/core/elements` still resolves to the eager entry. `wc-consent`, `wc-stepper`, `wc-config-form`, `wc-color-field` and `wc-config-preview` keep their own entries and are not touched by the loader.
+  - **Custom elements added by a site** (their own `wc-*` tags) are ignored by the loader, so they never 404; load them yourself.
+
+### Patch Changes
+
+- 0e2f557: `.animate-view` no longer leaves a tall element partly faded on the first screen (all formats).
+
+  The default window is timed off the element's midpoint, so the taller the element, the later it finished. A 534px card row at the top of a 1280×720 page sat at 68% opacity until the page was scrolled, and axe reported its text at 2.9:1 (the scaffolded site's `/landings/showcase` failed its audit for this). The window's start and end are now capped at 30vh and 45vh from the element's leading edge (`--anim-start-cap`, `--anim-end-cap` to change them), so a tall element completes once a reasonable slice of it is on screen. An element shorter than about 40vh never reaches a cap and keeps its timing, so small cards and tiles are unchanged. Composed journeys (`*-journey`) keep the midpoint start.
+
+- 73a332c: `<wc-color-scheme-toggle>` no longer shifts the page when it upgrades (all formats).
+
+  The element is `display: none` until it upgrades and then renders a ~248px three-button group, which squeezed the brand and nav beside it and pushed everything below down: CLS 0.21 on the scaffolded site's mobile home page, from this alone. While scripting is enabled and the element is not yet defined, its box is now reserved (15.5rem by 2.3125rem, the English labels; `--color-scheme-toggle-reserve-inline` / `-block` resize it for other languages or styles). Without scripting nothing is reserved, so there is no permanent gap. On the scaffolded site CLS goes from 0.21 to 0.000 on `/`, `/contact`, `/privacy`, `/terms` and `/cookies`, and from 0.284 to 0.045 on `/blocks`.
+
+- 8d379d2: Small fixes from two sites' upstream reports.
+
+  - **`.section__body` no longer overflows (`css`/`bricks`/`tailwind`).** Its column track is `minmax(0, 1fr)` instead of an implicit `auto`, so one long word or an unshrinkable figure cannot push the body wider than the section.
+  - **The footer no longer scrolls sideways on a phone (all formats).** `.sitefooter__inner.centered` has `column-gap: 0`; the inherited 1rem gap landed between the zero-width named tracks and pushed a 390px viewport to 454px.
+  - **A themed form reads as a card (all formats).** `.form-block` with `tone--tint` or `tone--solid` gets padding, border and radius (`--form-block-padding` to override); an untoned form is unchanged.
+  - **The page has a ground (all formats).** `html` paints `--color-bg-neutral` (fallback `Canvas`). Before, the ground was the browser's own, which differs per engine and which axe treats as white, so a correct dark site reported 1.2 to 1.7:1 contrast failures for light text on every page.
+  - **Dark-only sites no longer apply a stored `light` choice (`@getvitops/astro`).** With `defaultColorScheme: "dark"` in the site config, `<Head />` omits the colour-scheme bootstrap. localStorage is per origin and Vitops projects share localhost ports, so a `light` saved by another site turned every untoned band white.
+  - **`colors.tint` is accepted in a theme (`@getvitops/generator`).** The full colours schema already took it; the theme patch schema (which `designSystem.themes.<name>` is parsed with) did not, so `vitops validate` rejected the key that `vitops docs authoring` describes.
+  - **The tailwind `.rhythm` block gap now includes `.form-block`, `.callout` and `.logos-block` (tailwind only).** `css`/`bricks` already had them; a parity test now keeps the two lists in step.
+  - **`vitops lint` (`@getvitops/cli`):** `/* vitops-lint-ignore */` on the line above a CSS rule skips it, for reuse hints on elements a block renders and a site cannot give a class. `1fr 1fr` columns now suggest `split-1-1`, which exists. `--strict` help says it is a heavy CI default.
+
 ## 9.0.0-alpha.14
 
 ### Patch Changes
