@@ -118,6 +118,10 @@
       "types": "./dist/purge/index.d.mts",
       "import": "./dist/purge/index.mjs"
     },
+    "./purge/page": {
+      "types": "./dist/purge/page.d.mts",
+      "import": "./dist/purge/page.mjs"
+    },
     "./contact-form": {
       "types": "./dist/contact-form/index.d.mts",
       "import": "./dist/contact-form/index.mjs"
@@ -131,6 +135,8 @@
     "colorjs.io": "catalog:",
     "parse5": "catalog:",
     "png-to-ico": "catalog:",
+    "postcss": "catalog:",
+    "postcss-selector-parser": "catalog:",
     "purgecss": "catalog:",
     "sharp": "catalog:"
   },
