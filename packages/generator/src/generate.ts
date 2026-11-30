@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { transform } from 'lightningcss';
 import { pickOn } from '@getvitops/utils/color';
+import { CORE_END_AFTER_PARTIAL, CORE_END_RULE } from '@getvitops/utils/purge/page';
 import { validate, type DesignSystem } from './schema.ts';
 import { generateDocs } from './docs.ts';
 import { emitDesignMd } from './design-md.ts';
@@ -741,7 +742,10 @@ body {
   const componentCss = partials
     .map((rel) => {
       const css = readFileSync(join(cssDir, rel), 'utf8');
-      return `/* ── ${rel} ── */\n${stripForTailwind(css)}`;
+      // The marker splits the compiled sheet into the shared `core` (everything before it) and the
+      // `patterns` a page gets purged (everything after). See `splitCore` in @getvitops/utils/purge.
+      const marker = rel === CORE_END_AFTER_PARTIAL ? `\n\n${CORE_END_RULE}` : '';
+      return `/* ── ${rel} ── */\n${stripForTailwind(css)}${marker}`;
     })
     .join('\n\n');
   // Same layering rationale as the patterns block above. `componentPartialOrder`

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { compileIndex } from './compile.ts';
+import { compileIndex, splitCore } from './compile.ts';
+import { CORE_END_RULE } from './page.ts';
 import { collectTokens, filterCss } from './page.ts';
 import { purgeStylesheet } from './index.ts';
 
@@ -85,5 +86,35 @@ describe('parity with purgeStylesheet', () => {
       [...text.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]!);
     const mineBodies = bodies(mine);
     for (const b of bodies(kept)) expect(mineBodies, b).toContain(b);
+  });
+});
+
+describe('splitCore', () => {
+  const sheet = `@layer theme,base,components,utilities;
+@layer base{h1{font-size:2rem}}
+@layer components{.a{color:red}${CORE_END_RULE}.b{color:blue}@media (min-width:40em){.b{color:teal}}}
+@layer utilities{.u{margin:0}}`;
+
+  it('cuts inside the components layer and reopens it for the patterns', () => {
+    const { core, patterns } = splitCore(sheet);
+    expect(core).toContain('@layer base{h1{font-size:2rem}}');
+    expect(core).toContain('@layer components{.a{color:red}}');
+    expect(core).not.toContain('.b{');
+    expect(core).not.toContain('vitops-core-end');
+    expect(patterns).toContain(
+      '@layer components{.b{color:blue}@media (min-width:40em){.b{color:teal}}}',
+    );
+    expect(patterns).toContain('@layer utilities{.u{margin:0}}');
+    expect(patterns).not.toContain('.a{');
+  });
+
+  it('keeps cascade order: core then patterns reads like the original', () => {
+    const { core, patterns } = splitCore(sheet);
+    const rules = (text: string): string[] => [...text.matchAll(/\.([a-z])\{/g)].map((m) => m[1]!);
+    expect([...rules(core), ...rules(patterns)]).toEqual(rules(sheet.replace(CORE_END_RULE, '')));
+  });
+
+  it('treats a sheet without the marker as all core', () => {
+    expect(splitCore('.a{color:red}')).toEqual({ core: '.a{color:red}', patterns: '' });
   });
 });

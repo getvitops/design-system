@@ -17,6 +17,15 @@
  */
 import { extractor } from './safelist.ts';
 
+/**
+ * The rule the generator drops into the tailwind bundle's `components` layer, right after the last
+ * partial that belongs in the shared "core" sheet. It carries no styles anyone uses; `splitCore()`
+ * (compile.ts) cuts the compiled stylesheet there and removes it.
+ */
+export const CORE_END_RULE = '.vitops-core-end{--_vitops-core-end:1}';
+/** The last partial (in `index.css` order) that stays in core: the layout family, before the overlays. */
+export const CORE_END_AFTER_PARTIAL = 'patterns/reveal.css';
+
 /** A required token (index into `CssIndex.t`), or alternatives where any one will do (`:is()`). */
 export type Need = number | number[];
 

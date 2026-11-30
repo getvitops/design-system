@@ -8,7 +8,7 @@
  */
 import postcss, { type AtRule, type ChildNode, type Rule } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
-import type { CssIndex, IndexNode, Need } from './page.ts';
+import { CORE_END_RULE, type CssIndex, type IndexNode, type Need } from './page.ts';
 import { DYNAMIC_ATTRIBUTES, SAFELIST } from './safelist.ts';
 
 /** Alternatives (any one will do) per requirement; a selector needs every requirement. */
@@ -148,4 +148,51 @@ export function compileIndex(css: string, extra: Iterable<string> = []): CssInde
     if (id !== undefined) x.push(id);
   }
   return { v: 2, t, x, n };
+}
+
+const MARKER_SELECTOR = CORE_END_RULE.slice(0, CORE_END_RULE.indexOf('{'));
+
+const holdsMarker = (node: ChildNode): boolean => {
+  if (node.type === 'rule' && node.selector === MARKER_SELECTOR) return true;
+  return 'nodes' in node && !!node.nodes?.some(holdsMarker);
+};
+
+/** Split a node list at the marker, cloning any wrapper (`@layer components {}`) that straddles it. */
+function splitNodes(nodes: ChildNode[]): {
+  before: ChildNode[];
+  after: ChildNode[];
+  found: boolean;
+} {
+  const before: ChildNode[] = [];
+  const after: ChildNode[] = [];
+  let found = false;
+  for (const node of nodes) {
+    if (found) after.push(node.clone());
+    else if (node.type === 'rule' && node.selector === MARKER_SELECTOR) found = true;
+    else if ('nodes' in node && node.nodes?.some(holdsMarker)) {
+      const inner = splitNodes(node.nodes);
+      found = true;
+      const head = node.clone({ nodes: [] }) as ChildNode & { append(...n: ChildNode[]): void };
+      const tail = node.clone({ nodes: [] }) as ChildNode & { append(...n: ChildNode[]): void };
+      head.append(...inner.before);
+      tail.append(...inner.after);
+      before.push(head);
+      after.push(tail);
+    } else before.push(node.clone());
+  }
+  return { before, after, found };
+}
+
+/**
+ * Cut a compiled stylesheet at `CORE_END_RULE`: `core` is everything before it (theme, base,
+ * tokens, utilities and the start of the components layer), `patterns` everything after, with the
+ * enclosing `@layer components {}` reopened so it stands alone. The marker rule is removed.
+ * `core` then loads first, so source order inside the layer is unchanged. When the sheet has no
+ * marker, everything is `core` and `patterns` is empty.
+ */
+export function splitCore(css: string): { core: string; patterns: string } {
+  const { before, after, found } = splitNodes(postcss.parse(css).nodes);
+  if (!found) return { core: css, patterns: '' };
+  const text = (nodes: ChildNode[]): string => postcss.root({ nodes }).toString();
+  return { core: text(before), patterns: text(after) };
 }
