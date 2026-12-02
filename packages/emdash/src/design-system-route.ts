@@ -200,8 +200,11 @@ export async function designSystemOverrideFragment(
   const stored = await currentPatch(ctx, ds);
   if (!stored) return null;
 
-  const css = patchToOverrideCss(stored.patch, buildReverseIndex(ds));
-  if (!css) return null;
+  const root = patchToOverrideCss(stored.patch, buildReverseIndex(ds));
+  if (!root) return null;
+  // `html:root` (0,1,1) beats a site's own `:root` (0,1,0) wherever the stylesheets land in the
+  // document, so an editor's value wins over a token the site restates in its own CSS.
+  const css = root.replace(/^:root\b/, 'html:root');
   return {
     kind: 'html',
     placement: 'head',

@@ -10,7 +10,7 @@
 import Badges from './blocks/Badges.astro';
 import { resolveTheme } from './blocks/tone.ts';
 export { rootAttrs } from './blocks/attrs.ts';
-export { DESIGN_TAG, setPageCache } from './cache.ts';
+export { DESIGN_SAVE_PATH, DESIGN_TAG, designSavePurge, setPageCache } from './cache.ts';
 export type { CacheContext, CacheHintLike } from './cache.ts';
 import WidgetArea from './blocks/WidgetArea.astro';
 import Accordion from './blocks/Accordion.astro';
