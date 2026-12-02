@@ -1,0 +1,58 @@
+---
+/**
+ * EmDash's `htmlBlock`, rendered in the framework's vocabulary.
+ *
+ * EmDash's own renderer sanitizes inline HTML down to a small allowlist and ignores the block's
+ * `css` field, so an editor could not use Tier 1 classes with accessible markup, nor any `wc-*`
+ * element, nor style a section from the CMS. This keeps those, still without script:
+ *
+ * - **Inline** (the default): the markup goes through `sanitizeInlineHtml` (see `html.ts` for the
+ *   allowlist), and the `css` field is emitted as one `<style>` after it. The CSS is **unscoped on
+ *   purpose** so a page-level block can adjust its neighbours; prefix selectors with a section's
+ *   `anchor` (`#promo .card { … }`) to keep it to one section. A `css` field that could make the
+ *   browser fetch an address or leave the `<style>` element is dropped whole, with a log line.
+ * - **Isolated**: handed to EmDash's own `HtmlBlock` unchanged. It is a sandboxed iframe for
+ *   third-party embeds and takes its own `html`, `css` and `js`.
+ *
+ * EmDash's admin preview uses the core allowlist, so `wc-*` and `svg` do not preview in the editor;
+ * the live page is the truth. Registered as `htmlBlock` in `blockComponents`, which EmDash merges
+ * over its own renderer.
+ */
+import { htmlBlockFields } from '@emdash-cms/admin/html-block';
+import { sanitizeBlockCss, sanitizeInlineHtml } from './html.ts';
+// Lazy for the same reason as `Section.astro`: a static `emdash/ui` import makes a cycle through
+// `virtual:emdash/block-components` and empties the plugin block map in a static build.
+const { HtmlBlock } = await import('emdash/ui');
+
+interface Props {
+  node: {
+    _type: 'htmlBlock';
+    _key?: string;
+    html?: string;
+    css?: string;
+    js?: string;
+    isolated?: boolean;
+  };
+}
+
+const { node } = Astro.props;
+const fields = htmlBlockFields(node ?? {});
+const inline = !fields.isolated;
+const html = inline ? sanitizeInlineHtml(fields.html) : '';
+const { css, rejected } = inline ? sanitizeBlockCss(fields.css) : {};
+if (rejected) {
+  console.warn(`[vitops] htmlBlock ${node?._key ?? ''}: css dropped (${rejected}).`);
+}
+const empty = inline && !html.trim() && !css;
+---
+
+{fields.isolated ? (
+  <HtmlBlock node={node} />
+) : (
+  !empty && (
+    <>
+      <div class="emdash-html-block" style="margin:0" set:html={html} />
+      {css && <style is:inline set:html={css} />}
+    </>
+  )
+)}

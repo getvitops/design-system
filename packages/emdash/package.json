@@ -36,16 +36,19 @@
   },
   "dependencies": {
     "@getvitops/generator": "workspace:*",
-    "@getvitops/utils": "workspace:*"
+    "@getvitops/utils": "workspace:*",
+    "sanitize-html": "catalog:"
   },
   "devDependencies": {
     "@astrojs/cloudflare": "catalog:",
     "@astrojs/react": "catalog:",
+    "@emdash-cms/admin": "catalog:",
     "@emdash-cms/cloudflare": "catalog:",
     "@getvitops/astro": "workspace:*",
     "@getvitops/core": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/sanitize-html": "catalog:",
     "astro": "catalog:",
     "emdash": "catalog:",
     "react": "catalog:",
@@ -54,6 +57,7 @@
   "peerDependencies": {
     "@astrojs/cloudflare": ">=14",
     "@astrojs/react": ">=7",
+    "@emdash-cms/admin": ">=1.5.0 <2",
     "@emdash-cms/cloudflare": ">=1.3.0 <2",
     "@getvitops/astro": ">=9.0.0-alpha.6",
     "@getvitops/core": ">=9.0.0-alpha.6",
