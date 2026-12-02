@@ -57,7 +57,7 @@ emit its tag.
 | `cluster` | css | `.cluster` plus an alignment variant. |
 | `code` | css | Element selectors on `pre`/`code`; no class needed. |
 | `color-field` | wc | Not written by hand: `renderProjectionHtml` wraps a `color` widget in it. The text input is the whole fallback (and the only submitted control); the picker is `<wc-oklch-color-picker>`, the control the theme editor uses. Load it with `<ConfigForm colorPicker>` or `import "@getvitops/core/color-field"`. Its own bundle: the picker is a Lit element with a canvas, which a form with no colour field should not download. |
-| `color-scheme-toggle` | css · wc · bricks | `<wc-color-scheme-toggle></wc-color-scheme-toggle>`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. |
+| `color-scheme-toggle` | css · wc · bricks | `<wc-color-scheme-toggle></wc-color-scheme-toggle>`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. While scripts run and the element has not upgraded yet its ~15.5rem × 2.3rem box is reserved (`--color-scheme-toggle-reserve-inline` / `-block` to resize), so it does not shift the header. |
 | `color-wheel` | wc | Not shipped. Registered by its own module and imported by nothing yet, so the tag is inert in a consumer project. |
 | `combobox` | css · wc · astro | `<Combobox name inputId options={[…]} />` with your own `<label for>`. With no JS it is an `<input list>` + `<datalist>`: native autocomplete. What is typed is what is submitted, so it suggests and does not constrain; use `<select>` for a closed set. Do NOT wrap it in `<wc-combobox>`: it emits its own. By hand: `<wc-combobox class="combobox"><input class="combobox__input" list="x"><datalist id="x">…</datalist></wc-combobox>`. |
 | `comment` | css | `.comment` inside `.comment-thread`. |
@@ -131,7 +131,7 @@ emit its tag.
 | `tooltip` | css · astro | `<Tooltip id label>text</Tooltip>` for what a control does, `<Tooltip toggle>` for a "?" that reveals more than a phrase (touch and screen readers). Not an element: the markup is `.tooltip-trigger` + a `.tooltip` popover, linked by `popovertarget` (the no-JS click toggle), and `deferred.js` adds hover, keyboard focus and Escape, a per-pair anchor, `role="tooltip"`, and `aria-describedby` (plain) or `aria-expanded` (toggletip). |
 | `tree` | css · wc · astro · emdash | `<Tree items={…} />` — it emits `<wc-tree>` itself, so do NOT add your own wrapper. In EmDash, `vitops_tree` takes an indented outline (one node per line, indent to nest, `\| badge` for a chip) and builds the tree from it; it never sets `descriptionHtml`. |
 | `turnstile` | css · wc · emdash | `<wc-turnstile sitekey="…">` inside a `<form>`, around a paragraph saying the spam check needs JavaScript. Pair it with `createConversionRoute({ turnstile })`; the `vitops_form` block does both. |
-| `widget-area` | css · emdash | Editor-managed regions: `<VitopsWidgetArea name="footer-columns" />` (`@getvitops/emdash/astro`) renders an area from Widgets in the admin — titled groups, a menu as a labelled `<nav>`, content as Portable Text. In a page, the `vitops_widgetArea` block places one. An area holding a `core:*` component widget falls back to EmDash's own renderer, and an area cannot hold another. Prerendered pages show an edit after the next deploy. |
+| `widget-area` | css · emdash | Editor-managed regions: `<VitopsWidgetArea name="footer-columns" />` (`@getvitops/emdash/astro`) renders an area from Widgets in the admin — titled groups, a menu as a labelled `<nav>`, content as Portable Text. In a page, the `vitops_widgetArea` block places one. An area holding a `core:*` component widget falls back to EmDash's own renderer, and an area cannot hold another. Saving a widget or area purges every cached page that shows it, so an edit is live on the next request with no deploy. |
 
 ## Web components
 
@@ -324,7 +324,7 @@ rules that generate them all.
 | `centered` | `layout.css` | `centered`, `spotlight`, `breakout`, `fullbleed` | — |
 | `cluster` | `patterns/cluster.css` | `cluster`, `cluster-between`, `cluster-start` | — |
 | `code` | `patterns/code.css` | — | — |
-| `color-scheme-toggle` | `patterns/icon.css` | — | — |
+| `color-scheme-toggle` | `patterns/color-scheme-toggle.css` | — | — |
 | `combobox` | `patterns/combobox.css` | `combobox`, `combobox__input`, `combobox__listbox`, `combobox__option`, `combobox__empty` | declared |
 | `comment` | `patterns/comment.css` | `comment`, `comment__author`, `comment-thread` | declared |
 | `consent` | `patterns/consent.css` | `consent`, `consent__body`, `consent__options`, `consent__actions` | — |

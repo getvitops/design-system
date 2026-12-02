@@ -40,53 +40,89 @@ Tested against `emdash@1.5.x`.
 
 ## Rendering mode
 
-An EmDash site **must** run `output: 'server'` with an adapter — the admin at `/_emdash/admin`,
-the media and API routes, preview tokens and scheduled publishing all need a server, and
-`vitopsHosting()` supplies the adapter. That makes prerendering **per-route and opt-in**, the
-opposite of a plain Astro site (which should stay `output: 'static'` and opt _out_ with
-`export const prerender = false` — see [`@getvitops/astro`](../astro/README.md#rendering-mode)).
+An EmDash site runs `output: 'server'` with an adapter (`vitopsHosting()` supplies it), and its
+**public pages render on demand and are cached at the edge**. A publish purges the cache tags of
+what changed, so it is live on the next request: **no rebuild, no deploy.** (A plain Astro site is
+the opposite and should stay `output: 'static'` — see
+[`@getvitops/astro`](../astro/README.md#rendering-mode).)
 
-So on an EmDash site:
+```js
+// astro.config.mjs
+const { adapter, database, storage, cache, routeRules } = await vitopsHosting();
+export default defineConfig({ output: 'server', adapter, cache, routeRules /* … */ });
+```
 
-- **Put `export const prerender = true` on every page that doesn't need per-request data** — the
-  home page, legal pages, anything whose content is known at build time. A route with no
-  `prerender` export is rendered again for every visitor on every request.
-- **Give dynamic routes a `getStaticPaths()`** so database-backed pages build to static HTML too.
-  Query the collection at build time and return one entry per path:
+`cache` is the route-cache provider for the target (`cacheCloudflare()` on Workers, `memoryCache()`
+on Node) and `routeRules` sets lifetimes for the scaffold's public routes. Astro's route cache is
+experimental: pin versions. `astro dev` never caches, so test caching against a production build.
+Set `toolbar: 'client'` on `emdash()` too: the cache key ignores cookies, so a server-injected editor
+toolbar would come and go with whoever primed the cache.
 
-  ```astro
-  ---
-  // src/pages/[...slug].astro
-  import { getEmDashCollection, getEmDashEntry } from 'emdash';
-  import { PortableText } from 'emdash/ui';
-  import Layout from '../layouts/Layout.astro';
+Each public route passes the `cacheHint` its EmDash query returned to `setPageCache`, **before**
+handling a miss:
 
-  export const prerender = true;
+```astro
+---
+// src/pages/[...slug].astro — on demand, no `prerender`, no `getStaticPaths`
+import { getEmDashEntry } from 'emdash';
+import { VitopsContent, setPageCache } from '@getvitops/emdash/astro';
+import Layout from '../layouts/Layout.astro';
 
-  export async function getStaticPaths() {
-    const { entries } = await getEmDashCollection('pages', { status: 'published' });
-    return entries.map((entry) => ({ params: { slug: entry.slug } }));
-  }
+const { entry: page, error, cacheHint } = await getEmDashEntry('pages', Astro.params.slug!);
+if (error) throw error;
+setPageCache(Astro, cacheHint);
+if (!page) return Astro.rewrite('/404');
+---
 
-  const { slug } = Astro.params;
-  const { entry: page } = await getEmDashEntry('pages', slug);
-  ---
+<Layout title={page.data.title as string}>
+  <VitopsContent value={page.data.content as never} />
+</Layout>
+```
 
-  <Layout title={page.data.title}>
-    <PortableText value={page.data.content} />
-  </Layout>
-  ```
+`setPageCache` merges the hint's tags with a `design` tag every page carries, and does nothing when
+caching is off. What purges what:
 
-The trade-off is deliberate and worth stating: **a prerendered page reflects the database as of the
-last build**, so publishing from the admin only appears after a redeploy. Leave a route
-server-rendered when that is unacceptable — the preview route (draft content is served at request
-time via a signed token), a page that must go live within seconds, or anything personalised. That
-is the narrow case, not the default.
+- **An entry publish, edit or delete:** EmDash invalidates its tags (entry, collection, menus).
+- **A widget or widget-area save:** `VitopsWidgetArea` (and the `vitops_widgetArea` block) tag their
+  page with the area's tag via `getWidgetAreaWithCacheHint`, and EmDash purges it on every save.
+- **A design-system editor save:** mount `designSavePurge()` in `src/middleware.ts`. A plugin route
+  has no cache handle, so the middleware invalidates the `design` tag after a successful save. The
+  saved tokens are emitted as `html:root{…}`, so they beat a token the site restates in its own
+  `:root`.
 
-One exception to the exception: if you are building a **distributable EmDash theme** rather than a
-site, EmDash's own guidance is that content pages must stay server-rendered, since a theme's users
-edit content through the admin and expect it live. The rule above is for a site you build and
-deploy yourself.
+Keep a route **off** the cache with `Astro.cache.set(false)` when it is personalised. Don't add
+`export const prerender = true` to a public route: it freezes widget areas, the design-system
+override and content at build time and brings back the rebuild-on-publish model.
+
+If you are building a **distributable EmDash theme** rather than a site, the same applies: content
+pages stay server-rendered, since a theme's users edit content in the admin and expect it live.
+
+## The `htmlBlock` renderer
+
+`blockComponents` includes `htmlBlock`, which EmDash merges **over its own** HTML-block renderer
+(core < plugin < your `components`). EmDash's renderer keeps a small allowlist and ignores the block's
+`css` field; this one renders the inline kind with what the framework's tiers need:
+
+- **Allowed:** EmDash's own allowlist plus every shipped `wc-*` element (not admin tooling such as
+  `wc-theme-editor`), inline `svg` (shapes, gradients, `use` of a same-page or icon-sprite symbol),
+  `button`, `details`, `summary`, `dialog`, `aria-*`, `role`, `hidden`, `lang`, `popover`, `command` /
+  `commandfor` / `popovertarget`, and `style=""` limited to **custom properties** (the same line
+  `rootAttrs` draws).
+- **Never:** `<script>`, `on*` handlers, `form`/`input`, `foreignObject`, SVG `animate`/`set`, a
+  `<use>` that points off-page.
+- **The `css` field** is emitted as one `<style>` after the markup, **unscoped on purpose** so a
+  page-level block can adjust its neighbours: prefix selectors with a section `anchor`
+  (`#promo .card { … }`). A field containing `url(`, `image-set(`, `src(`, `@import`, `@font-face`,
+  `@namespace`, a `\` escape or `<` is dropped whole and logged, because those make the browser fetch
+  an editor-chosen address. Anyone who can edit content can write it, as in EmDash; restrict the
+  block in the admin if that is too wide.
+- **Isolated** blocks (a sandboxed iframe for third-party embeds) go to EmDash's own renderer
+  unchanged, with their `html`, `css` and `js`.
+
+EmDash's admin preview of an inline block uses the core allowlist, so `wc-*` and `svg` do not preview
+in the editor; **the live page is the truth.** If you render `<PortableText>` with your own
+`components`, pass `{ type: { htmlBlock } }` (`import { blockComponents } from
+'@getvitops/emdash/astro'`) to keep it. `@emdash-cms/admin` (for EmDash's allowlist) is a peer.
 
 ## Hosting seam: `vitopsHosting()`
 
@@ -212,7 +248,7 @@ inside one does not render. Use a `blocks` field for layout instead.
 
 **Landing pages.** A new `@getvitops/create` emdash site ships this wired up: a `landings` collection
 whose `layout` is a `blocks` field of `vitops_section`, the `vitops_section` block type in its seed,
-and `src/pages/landings/[slug].astro` to render it (prerendered, like `pages`). Create a landing in
+and `src/pages/landings/[slug].astro` to render it (on demand and cache-tagged, like `pages`). Create a landing in
 the admin and stack sections, each holding any Vitops block. An existing site adds the same with
 `vitops emdash schema apply` from a site that has it, or by hand: put `...vitopsBlockTypes()` in the
 seed's `blockTypes` (applied at first boot only), add the collection with

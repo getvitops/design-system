@@ -53,6 +53,10 @@ export default defineConfig({
     emdash({
       database,
       storage,
+      // Pages are route-cached and the cache key ignores cookies, so a server-injected editor toolbar
+      // would appear and vanish with whoever primed the cache. 'client' shows the edit pill from a
+      // small script instead, and loads the edit view from an `?_edit` URL that is never cached.
+      toolbar: 'client',
       // Vitops design-system blocks (link/button, image compare, copy snippet,
       // banner, disclosure, accordion, hero, carousel, gallery, cards, marquee) in the
       // editor slash menu. Narrow them with `vitopsEmdash({ blocks: { exclude } })`. Default 'integration'

@@ -588,15 +588,19 @@ Run \`vitops --help\` for the full option list for each subcommand.
 
 export const EMDASH_HELP = `vitops emdash — build-time steps for an EmDash site
 
-  vitops emdash prepare-db           Migrate and seed the local D1 the build prerenders from
+  Pages render on demand (cached at the edge), so prepare-db and check-prerender matter only to a
+  site that still prerenders a route.
+
+  vitops emdash prepare-db           Migrate and seed the local D1 a prerendering build reads from
                                      (SKIP_PREPARE_LOCAL_DB=1 skips)
   vitops emdash check-prerender [d]  Fail if a prerendered page under [d] (default dist/client)
                                      is not a real page
-  vitops emdash build [d]            astro build, then check-prerender; also fails when the build
-                                     reports a block type with no component (content dropped)
+  vitops emdash build [d]            astro build; fails when the build reports a block type with
+                                     no component (content dropped), then runs check-prerender
+                                     only if the build wrote pages
   vitops emdash form-template --from <seed.json> [--name contact] [--site vitops.json] [--dry]
                                      Copy a vitops_form block into site.templates (the privacy
-                                     policy's "what we collect" and a check-prerender input)
+                                     policy's "what we collect")
   vitops emdash check-seed [seed.json]
                                      Check every vitops_* block in a seed (default seed/seed.json):
                                      unknown types, misspelled fields, bad select values, a gallery
