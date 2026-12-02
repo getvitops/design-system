@@ -28,6 +28,7 @@
  * answer; treat its absence here as a known, stated gap, not an oversight.
  */
 import type { MiddlewareHandler } from 'astro';
+import { injectElementPreloads, type ElementManifest } from './preload-elements.ts';
 
 // `astro:middleware`'s `defineMiddleware()` is an identity helper meant for
 // inference inside a real Astro project's own `src/middleware.ts` — that
@@ -150,6 +151,61 @@ export function vitopsHeaders(file: string): MiddlewareHandler {
       if (!response.headers.has(name)) response.headers.set(name, value);
     }
     return response;
+  };
+  return handler;
+}
+
+export interface VitopsPreloadElementsOptions {
+  /** Where the element bundle is served. Default `/vitops`. */
+  base?: string;
+  /**
+   * The element manifest, when the site has it in hand. Omitted, it is fetched once per isolate
+   * from `<base>/elements/manifest.json` (a static asset) and kept.
+   */
+  manifest?: ElementManifest;
+}
+
+/**
+ * `modulepreload` hints for the `<wc-*>` elements an **on-demand** page uses.
+ *
+ * The integration adds these to prerendered HTML at build time; a page rendered in the Worker
+ * would otherwise load an element as loader, element, then Lit, one round trip each. This applies
+ * the same transform to the rendered HTML. With route caching it runs on a cache miss only, so a
+ * cached page pays it once. Any failure (no manifest, a non-HTML response, the admin) leaves the
+ * response untouched.
+ *
+ * ```ts
+ * export const onRequest = sequence(vitopsPreloadElements(), …);
+ * ```
+ */
+export function vitopsPreloadElements(opts: VitopsPreloadElementsOptions = {}): MiddlewareHandler {
+  const base = opts.base ?? '/vitops';
+  let loaded: Promise<ElementManifest | null> | undefined;
+  const load = (origin: string) =>
+    (loaded ??= opts.manifest
+      ? Promise.resolve(opts.manifest)
+      : fetch(new URL(`${base}/elements/manifest.json`, origin))
+          .then((r) => (r.ok ? (r.json() as Promise<ElementManifest>) : null))
+          .catch(() => null));
+  const handler: MiddlewareHandler = async (context, next) => {
+    const response = await next();
+    if (context.url.pathname.startsWith('/_emdash')) return response;
+    if (!response.headers.get('content-type')?.includes('text/html')) return response;
+    const manifest = await load(context.url.origin);
+    if (!manifest) {
+      // Don't pin a failed fetch for the isolate's life: try again on the next miss.
+      if (!opts.manifest) loaded = undefined;
+      return response;
+    }
+    const html = await response.text();
+    const out = injectElementPreloads(html, manifest, base);
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+    return new Response(out, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   };
   return handler;
 }

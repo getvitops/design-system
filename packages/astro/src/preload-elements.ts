@@ -5,7 +5,7 @@
  * imports its helpers: each hop is a round trip the browser could not start until the one before
  * landed. A page that is prerendered already says which tags it uses, so the build can hand the
  * browser the whole closure up front (`elements/manifest.json`, emitted by `@getvitops/core`).
- * Pages rendered on demand skip this and simply rely on the loader.
+ * Pages rendered on demand get the same hints from `vitopsPreloadElements()` (middleware.ts).
  */
 
 export interface ElementManifestEntry {

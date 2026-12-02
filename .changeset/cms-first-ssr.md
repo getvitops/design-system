@@ -21,7 +21,7 @@
 **`@getvitops/astro` (no CSS change)**
 
 - New `@getvitops/astro/middleware` export `vitopsHeaders(file)`: re-applies a Cloudflare `_headers` file's `/*` rules to responses the Worker renders (skipping `/_emdash/*`). `_headers` reaches static assets only, so an on-demand site would otherwise lose its security headers.
-- **Known gap:** the integration adds `modulepreload` hints for `wc-*` elements to **prerendered** HTML at build time; an on-demand page does not get them, so its elements load as loader, element, Lit rather than in parallel.
+- New `vitopsPreloadElements()` middleware: the integration adds `modulepreload` hints for `wc-*` elements only to **prerendered** HTML at build time, so an on-demand page would load an element as loader, element, Lit. This applies the same transform to rendered HTML on a cache miss (a cached page pays once). It fetches `/vitops/elements/manifest.json` once per isolate and leaves the page untouched on any failure.
 
 **`@getvitops/create` (templates; existing scaffolded sites are not changed)**
 

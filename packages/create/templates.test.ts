@@ -392,6 +392,7 @@ describe('emdash template rendering mode', () => {
     const middleware = read('src/middleware.ts');
     expect(middleware).toContain("'../public/_headers?raw'");
     expect(middleware).toContain('vitopsHeaders(headers)');
+    expect(middleware).toContain('vitopsPreloadElements()');
   });
 
   it('ships no build-time content pull or local-database prepare', () => {
