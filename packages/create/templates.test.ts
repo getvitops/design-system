@@ -348,12 +348,59 @@ describe('emdash template landing pages', () => {
     expect(layout.validation.allowedTypes).toEqual([SECTION_SLUG]);
   });
 
-  it('renders it through the plugin’s block-type map, prerendered like pages', () => {
+  it('renders it through the plugin’s block-type map, on demand and cache-tagged', () => {
     const route = read('src/pages/landings/[slug].astro');
-    expect(route).toContain("getEmDashCollection('landings')");
+    expect(route).toContain("getEmDashEntry('landings', slug)");
     expect(route).toContain('blockTypeComponents');
-    expect(route).toContain('export const prerender = true');
+    expect(route).toContain('setPageCache(Astro, cacheHint)');
+    expect(route).not.toContain('prerender = true');
     expect(route).toContain('page.data.layout');
+  });
+});
+
+/**
+ * Public pages render on demand and are cached at the edge, with the cache tags EmDash returns, so
+ * a publish is live without a rebuild. A route that prerenders again would freeze widget areas and
+ * the design-system override at build time and bring back the rebuild-on-publish model.
+ */
+describe('emdash template rendering mode', () => {
+  const read = (file: string) => readFileSync(join(TEMPLATES, 'emdash', file), 'utf8');
+
+  it.each(['index', '[...slug]', 'landings/[slug]', '404'])(
+    'src/pages/%s.astro does not prerender',
+    (page) => {
+      const route = read(`src/pages/${page}.astro`);
+      expect(route).not.toMatch(/prerender\s*=\s*true/);
+      expect(route).not.toContain('getStaticPaths');
+    },
+  );
+
+  it.each(['index', '[...slug]', 'landings/[slug]'])(
+    'src/pages/%s.astro sets its cache hint',
+    (page) => {
+      expect(read(`src/pages/${page}.astro`)).toContain('setPageCache(Astro, cacheHint)');
+    },
+  );
+
+  it('wires the route cache and rules from vitopsHosting()', () => {
+    const config = read('astro.config.mjs');
+    expect(config).toContain('cache,');
+    expect(config).toContain('routeRules,');
+  });
+
+  it('applies public/_headers to rendered pages from middleware', () => {
+    const middleware = read('src/middleware.ts');
+    expect(middleware).toContain("'../public/_headers?raw'");
+    expect(middleware).toContain('vitopsHeaders(headers)');
+  });
+
+  it('ships no build-time content pull or local-database prepare', () => {
+    const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
+    expect(scripts).not.toHaveProperty('pull-content');
+    expect(scripts).not.toHaveProperty('prepare-local-db');
+    for (const script of Object.values(scripts)) {
+      expect(script).not.toMatch(/pull-content|prepare-db/);
+    }
   });
 });
 

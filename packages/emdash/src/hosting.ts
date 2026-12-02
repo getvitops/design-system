@@ -6,10 +6,12 @@
  *
  * ```js
  * import { vitopsEmdash, vitopsHosting } from '@getvitops/emdash';
- * const { adapter, database, storage } = await vitopsHosting();
+ * const { adapter, database, storage, cache, routeRules } = await vitopsHosting();
  * export default defineConfig({
  *   output: 'server',
  *   adapter,
+ *   cache,
+ *   routeRules,
  *   integrations: [react(), emdash({ database, storage, plugins: [vitopsEmdash()] })],
  * });
  * ```
@@ -64,8 +66,23 @@ export interface VitopsHostingOptions {
   };
 }
 
+/**
+ * Route rules for the public routes the scaffold ships. Pages pass their EmDash `cacheHint`
+ * (`setPageCache`), which carries the purge tags, so the rules only set lifetimes. A publish
+ * purges by tag, so the long `maxAge` bounds staleness only when a purge fails.
+ */
+export const PUBLIC_ROUTE_RULES = {
+  '/': { maxAge: 86_400, swr: 604_800 },
+  '/[...slug]': { maxAge: 86_400, swr: 604_800 },
+  '/landings/[slug]': { maxAge: 86_400, swr: 604_800 },
+} as const;
+
 export interface VitopsHosting {
   target: HostingTarget;
+  /** Route cache provider — pass as `defineConfig({ cache })`. */
+  cache: { provider: unknown };
+  /** Cache lifetimes for the public routes — pass as `defineConfig({ routeRules })`. */
+  routeRules: Record<string, { maxAge?: number; swr?: number; tags?: string[] }>;
   adapter: AstroIntegration;
   /** EmDash database descriptor — pass to emdash({ database }). */
   database: unknown;
@@ -98,8 +115,11 @@ export async function vitopsHosting(options: VitopsHostingOptions = {}): Promise
     const cf = options.cloudflare ?? {};
     const { default: cloudflare } = await importFor(target, '@astrojs/cloudflare', install);
     const { d1, r2 } = await importFor(target, '@emdash-cms/cloudflare', install);
+    const { cacheCloudflare } = await importFor(target, '@astrojs/cloudflare/cache', install);
     return {
       target,
+      cache: { provider: cacheCloudflare() },
+      routeRules: { ...PUBLIC_ROUTE_RULES },
       // Stated rather than inherited from the adapter default: CMS media is
       // resized at request time by the Images binding (EmDash wraps Astro's
       // image endpoint to read bytes from R2), so no build ever re-encodes it
@@ -124,6 +144,7 @@ export async function vitopsHosting(options: VitopsHostingOptions = {}): Promise
     // integration graph into the site's server/client bundles.
     const { sqlite } = await importFor(target, 'emdash/db', install);
     const { local } = await importFor(target, 'emdash/astro', install);
+    const { memoryCache } = await importFor(target, 'astro/config', install);
     const { mkdirSync } = await import('node:fs');
     const { dirname } = await import('node:path');
 
@@ -139,6 +160,8 @@ export async function vitopsHosting(options: VitopsHostingOptions = {}): Promise
 
     return {
       target,
+      cache: { provider: memoryCache() },
+      routeRules: { ...PUBLIC_ROUTE_RULES },
       adapter: node({ mode: 'standalone' }),
       database: opts.database ?? sqlite({ url: databaseUrl }),
       storage: opts.storage ?? local({ directory: uploadsDir, baseUrl: '/_emdash/api/media/file' }),

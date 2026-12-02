@@ -21,7 +21,7 @@ const organizationName = resolveOrganizationName(config) ?? 'My EmDash Site';
 // then pass { target: 'node' } here (or set the HOSTING env var, which wins).
 // Content lives in the database and media in storage, so switching hosts is a
 // data migration, not a rewrite — see README "Hosting".
-const { adapter, database, storage } = await vitopsHosting();
+const { adapter, database, storage, cache, routeRules } = await vitopsHosting();
 
 // Favicon/PWA colours come from vitops.json rather than a second copy here that
 // drifts when the palette changes: the browser-UI colour is the `brand-primary`
@@ -35,6 +35,11 @@ const brandColor = colors.palette?.[roleHue('brand-primary')]?.seed ?? '#2e9b73'
 export default defineConfig({
   output: 'server',
   adapter,
+  // Public pages render on demand and are cached at the edge. `cache` is the route-cache provider
+  // for the hosting target and `routeRules` sets the lifetimes; each page passes its EmDash
+  // `cacheHint` (setPageCache), so a publish purges exactly the pages it changed.
+  cache,
+  routeRules,
   // The seed's `pages` collection serves entries at `/{slug}` (urlPattern), and `home` lives at `/`.
   // Old `/home` links keep working here; the sitemap lists `/` (src/pages/sitemap-[collection].xml.ts).
   redirects: { '/home': '/' },
@@ -55,7 +60,7 @@ export default defineConfig({
       // which emits the web-component runtime tags.
       //
       // designSystemEditor mounts a live <wc-theme-editor> admin page at
-      // /design-system — edits are visible site-wide immediately (no
+      // /design-system — edits are visible site-wide on the next request (no
       // rebuild) and auto-sync back to source once site.deployment.repo and
       // a VITOPS_GITHUB_TOKEN secret are set (see SETUP.html) — see
       // AGENTS.md's "EmDash plugin as the design-system editing surface".

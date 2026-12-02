@@ -1,23 +1,23 @@
 ---
 import { getEmDashEntry } from 'emdash';
 import { PortableText } from 'emdash/ui';
-import { VitopsContent } from '@getvitops/emdash/astro';
+import { VitopsContent, setPageCache } from '@getvitops/emdash/astro';
 import type { ComponentProps } from 'astro/types';
 import Layout from '../layouts/Layout.astro';
 
-// Prerendered, like every page in this template: written to static HTML at build
-// time from the `home` entry (seed/seed.json → pages/home). Edit it in the admin;
-// a publish triggers a rebuild that bakes the change in (.agents/skills/emdash-content-and-deploys,
-// "Rendering and freshness"). The Vitops blocks from @getvitops/emdash render automatically —
-// EmDash merges the plugin's block components into <PortableText>; <VitopsContent> is
-// <PortableText> that also turns a `vitops_band` block into a section around what follows it.
+// Rendered on demand and cached at the edge (route rules in astro.config.mjs, from vitopsHosting()).
+// Passing the query's `cacheHint` tags the response, so publishing `home` in the admin purges this
+// page and the next request shows the edit — no rebuild (.agents/skills/emdash-content-and-deploys).
+// The Vitops blocks from @getvitops/emdash render automatically — EmDash merges the plugin's block
+// components into <PortableText>; <VitopsContent> is <PortableText> that also turns a `vitops_band`
+// block into a section around what follows it.
 //
-// Anything on a page that must be fresh per request (a stock count, a signed-in
-// greeting) goes in a server island — `<Thing server:defer />` — which stays out
-// of this static HTML and loads after it.
-export const prerender = true;
+// Something that must be fresh per request (a stock count, a signed-in greeting) opts this page out
+// with `Astro.cache.set(false)`, or reads it client-side.
 
-const { entry: page } = await getEmDashEntry('pages', 'home');
+const { entry: page, cacheHint } = await getEmDashEntry('pages', 'home');
+// Before reading `page`, so a missing home page is purged when it is published.
+setPageCache(Astro, cacheHint);
 
 // `page.data` is typed `unknown` until `.emdash/types.ts` is generated from a
 // running site (`pnpm dev`, then `emdash types`), so a fresh scaffold would fail

@@ -400,11 +400,13 @@ Setup all options:
   a blocked step (the API token, GitHub Pro/Team gating) is reported, not fatal.
 
 Emdash subcommands:
-  vitops emdash prepare-db           Migrate and seed the local D1 the build prerenders from
-  vitops emdash check-prerender [d]  Fail if a prerendered page is not a real page
-  vitops emdash build [d]            astro build, then check-prerender; fails on blocks with no renderer
+  vitops emdash prepare-db           Migrate and seed the local D1 a PRERENDERING site builds from
+  vitops emdash check-prerender [d]  Fail if a prerendered page is not a real page (prerendering sites)
+  vitops emdash build [d]            astro build; fails on blocks with no renderer, then runs
+                                     check-prerender only if the build wrote pages
 
 Emdash prepare-db options:
+  Only for a site that still prerenders; an on-demand site (the scaffold's default) needs none.
   (none)  Starts \`astro dev\` once, calls EmDash's dev-bypass setup (migrates, applies the
           seed's sample content), checks the home page renders, stops. Only writes the
           disposable .wrangler/state. SKIP_PREPARE_LOCAL_DB=1 skips it.
@@ -417,7 +419,8 @@ Emdash check-prerender options:
           exactly one <h1>, or a form with nowhere to send it (reads ./vitops.json, or --site=<path>).
 
 Emdash build options:
-  [dir]   Runs \`astro build\`, then check-prerender on [dir] (default: dist/client). Also fails
+  [dir]   Runs \`astro build\`, then check-prerender on [dir] (default: dist/client) if the build
+          wrote any page (an on-demand site writes none, so it is skipped). Also fails
           when the build reports a block type with no component ("PortableText
           [components.type] is missing …"): the page was published without that content.
   --strict  Passed through to check-prerender.

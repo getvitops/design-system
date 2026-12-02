@@ -47,13 +47,13 @@ and choosing to **include sample content** publishes the starter pages from
 the seed: home, about, contact (`/contact`), terms (`/terms`), privacy policy
 (`/privacy`) and cookie notice (`/cookies`) — every link in the seeded menus
 resolves. Until then the home route shows a friendly empty state. Unknown paths
-get the prerendered `src/pages/404.astro` with a real 404 status.
+get `src/pages/404.astro` with a real 404 status.
 
-**Pages are prerendered.** `vpr build` writes static HTML for every published
-`pages` entry, so an edit in the admin goes live on the next rebuild rather than
-per request — see `.agents/skills/emdash-content-and-deploys` for how production content
-reaches the build (`scripts/pull-content.mjs`) and for the publish-triggered rebuild.
-In `vpr dev` the pages read your local database, so edits appear straight away.
+**Pages render on demand and are cached at the edge.** Each public route passes its EmDash
+`cacheHint` to `setPageCache`, so a publish in the admin purges exactly the pages it changed and the
+change is live on the next request — no rebuild. A deploy ships code only. See
+`.agents/skills/emdash-content-and-deploys`. `astro dev` never caches, so test caching against a
+production build.
 
 The two legal pages are placeholders. To generate real ones from what your site
 actually does, fill in `vitops.json`'s `organization`/`site.legal` fields and run:
@@ -186,11 +186,10 @@ vpr build:css                  # regenerate the CSS manually
 | `src/worker.ts`                        | Worker entry (fetch + EmDash scheduled handler)                                                    |
 | `src/live.config.ts`                   | Astro live content collections wiring for EmDash                                                   |
 | `src/layouts/Layout.astro`             | Site chrome: EmDash + Vitops head tags, nav from the CMS menu                                      |
-| `src/pages/index.astro`                | Home — prerendered from the `home` page entry                                                      |
-| `src/pages/[...slug].astro`            | Prerendered once per published `pages` entry (`getStaticPaths`)                                    |
-| `src/pages/404.astro`                  | Prerendered not-found page, served with a 404 status for any unmatched URL                         |
+| `src/pages/index.astro`                | Home — rendered on demand from the `home` page entry                                               |
+| `src/pages/[...slug].astro`            | Any published `pages` entry, by slug, rendered on demand                                           |
+| `src/pages/404.astro`                  | Not-found page, served with a 404 status for any unmatched URL                                     |
 | `public/_headers`                      | Report-Only CSP for the static pages (see `.agents/skills/vitops-csp`)                             |
-| `scripts/pull-content.mjs`             | Loads production's D1 into the local build DB before the prerender (`deploy`/`deploy:dev`)         |
 | `wrangler.jsonc`                       | Cloudflare bindings (D1/R2) + cron trigger                                                         |
 | `scripts/build-dev-wrangler.mjs`       | Rewrites the built wrangler config for the isolated dev worker                                     |
 | `SETUP.html`                           | Client-onboarding checklist — run `vpr sop` first (see "One-time setup")                           |

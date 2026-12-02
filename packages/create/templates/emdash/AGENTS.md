@@ -16,8 +16,8 @@ Prefer its classes and patterns over hand-written CSS. Load the skill that match
 Reference, rendered from this project: `vp exec vitops docs [topic]` (no topic lists them).
 <!-- vitops:end -->
 
-This is an EmDash CMS website (Astro on Cloudflare Workers, D1 + R2: public pages prerendered, the
-Worker serving the admin and API) styled by the Vitops design system.
+This is an EmDash CMS website (Astro on Cloudflare Workers, D1 + R2: public pages rendered on demand and
+cached at the edge, the Worker serving the admin and API) styled by the Vitops design system.
 
 ## Ground rules
 
