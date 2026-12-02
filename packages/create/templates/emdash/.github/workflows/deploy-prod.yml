@@ -32,8 +32,8 @@ jobs:
       health-check-url: ''
       # Opt-in: replay dev's collections and fields onto production (additions only) after the
       # migrations and before the code deploys, behind this job's production approval. Removals and
-      # changed definitions are reported, never applied. Restricted to a push so a content-publish
-      # rebuild never touches the schema. Off until you set the repository variables
+      # changed definitions are reported, never applied. Restricted to a push so only a code
+      # deploy ever touches the schema. Off until you set the repository variables
       # SCHEMA_FROM_URL (your dev site) and SCHEMA_TO_URL (this site), plus the two tokens below.
       schema-from-url: ${{ github.event_name == 'push' && vars.SCHEMA_FROM_URL || '' }}
       schema-to-url: ${{ vars.SCHEMA_TO_URL || '' }}

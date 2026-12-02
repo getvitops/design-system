@@ -356,8 +356,9 @@ Other tools used:
   `scripts/lib/scaffold.mjs`, same as `verify:scaffold`), lays the **test-only** overlay from
   `packages/create/e2e/` over the scaffold's copy (a `/blocks` page with every plugin block, a
   `/landings/showcase` page of `vitops_section` block types — fixtures keyed by block type,
-  `fixtures.test.ts` fails until a new block in `BLOCKS` has one), builds, serves `dist/client`
-  with `public/_headers` applied and runs `vitops audit`. The overlay must never reach
+  `fixtures.test.ts` fails until a new block in `BLOCKS` has one), builds, serves the built
+  Worker (`astro preview`; the site's `src/middleware.ts` applies `public/_headers`) and runs
+  `vitops audit`. The overlay must never reach
   `templates/**` or the package's `files` (`templates.test.ts` guards it). The report lands in
   `.vitops/e2e-audit/` (`report.md`, `report.json`); extra flags go after `--`: `--warn` (report
   without failing — CI's current mode, see the `e2e-audit` job), `--out`, `--pages`, `--keep`.
@@ -365,9 +366,11 @@ Other tools used:
   server up and waits for Ctrl+C so you can browse the site and the report; it keeps the temp
   scaffold unless `--no-keep`, and is **refused when `CI` is set**. `--serve-only` skips the audit
   and pauses. A seed's sample content is only applied by EmDash's setup wizard, never by a build,
-  and the template's `runtime: 'check'` prerenders a pending-migrations page against an
-  unmigrated database — so the script seeds the local D1 through the dev-bypass setup endpoint
-  before building.
+  and the template's `runtime: 'check'` answers every request with a pending-migrations message
+  against an unmigrated database — so the script seeds the local D1 through the dev-bypass setup
+  endpoint (`vitops emdash prepare-db`) before building. Pages render on demand, so it serves the
+  built Worker with `astro preview` (not `dist/client` statically). Edge-cache behaviour
+  (`cf-cache-status`, purge on publish) is not exercised there: check a deployed `-dev` worker.
 
 ### Seeing rendered pages
 

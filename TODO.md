@@ -31,6 +31,17 @@ depending on a separate TypeScript install for its type pass.
   indexing `manifest.colors.roleTokens` by a string): fix those, and consider running it in CI.
 - Check whether the type pass still needs the `@types/node` and DOM lib settings it has today.
 
+## On-demand pages lose the `wc-*` `modulepreload` hints
+
+`@getvitops/astro`'s `preload-elements.ts` injects `modulepreload` links for the `<wc-*>` elements a
+page uses, but only into **prerendered** HTML at `astro:build:done`. The emdash template now renders
+on demand, so its pages get none: an element loads as loader, element, then Lit (a three-hop
+waterfall) instead of in parallel. Fix: apply the same transform to an on-demand response (a
+middleware over `text/html`, on a cache miss only, so a cached page pays it once). The open part is
+reading `elements/manifest.json` inside the Worker: it is a static asset, so fetch it through the
+`ASSETS` binding and memoise it per isolate, or inline it into the bundle at build time. Measure
+LCP/INP on a reference page before and after; the roadmap's Lighthouse target (95+) depends on this.
+
 ## vNext release scope
 
 Full design detail lives in the vNext release plan
