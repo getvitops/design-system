@@ -16,6 +16,7 @@ import { resolveBlockValue, rows, text } from './value.ts';
 interface Value {
   stats?: unknown;
   variant?: string;
+  layout?: string;
   animate?: boolean;
   tone?: string;
   color?: string;
@@ -36,6 +37,7 @@ const stats = rows<Record<string, unknown>>(value.stats)
   }))
   .filter((stat) => stat.value);
 const tiles = value.variant === 'tiles';
+const inline = value.layout === 'inline';
 const animate = value.animate !== false;
 const tone = resolveTone(value.tone, value.color);
 const entrance = reveal(value.reveal);
@@ -46,7 +48,7 @@ import { rootAttrs } from './attrs.ts';
   <ul
     {...rootAttrs(
       value,
-      ['stats', tone.className, tiles && 'stats--tiles', entrance.root],
+      ['stats', tone.className, tiles && 'stats--tiles', inline && 'stats--inline', entrance.root],
       joinStyle(tone.style),
     )}
     role="list"

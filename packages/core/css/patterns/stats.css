@@ -61,4 +61,27 @@
     border-radius: var(--br-card, var(--br-card-group, var(--br-default)));
     background-color: var(--tone-bg, transparent);
   }
+
+  /* Figure left, spanning every text line; the group, label and delta stack beside it. Narrow
+     containers keep the stacked order, so the figure never squeezes its text. */
+  &.stats--inline .stats__item {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--stats-inline-gap, 1.75rem);
+    align-items: center;
+
+    > .stats__figure {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+      white-space: nowrap;
+    }
+
+    > :not(.stats__figure) {
+      grid-column: 2;
+    }
+  }
+}
+
+/* A lone card (a single stat that belongs to the paragraph above it) should not stretch the row. */
+.stats:has(> :only-child) {
+  max-inline-size: var(--stats-max-inline-size, none);
 }

@@ -26,9 +26,24 @@
     margin: 0;
   }
 
+  /* Both are opt-in. The measure keeps a short message on one comfortable line length whatever the
+     box width (centred in `--center`); the title size sets the heading without touching the
+     section title, which `--title-fs` would also resize. */
+  .callout__text {
+    max-inline-size: var(--callout-text-measure, none);
+  }
+
+  .callout__title {
+    --title-fs: var(--callout-title-size, inherit);
+  }
+
   &.callout--center {
     text-align: center;
     justify-items: center;
+
+    .callout__text {
+      margin-inline: auto;
+    }
   }
 }
 

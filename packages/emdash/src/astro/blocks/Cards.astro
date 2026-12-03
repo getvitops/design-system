@@ -19,10 +19,20 @@
 import Cards from '@getvitops/astro/components/Cards.astro';
 import Subgrid from '@getvitops/astro/components/Subgrid.astro';
 import BlockImage from './BlockImage.astro';
+import RichBody from './RichBody.astro';
 import RichText from './RichText.astro';
 import { reveal } from './reveal.ts';
 import { joinStyle, resolveTheme, resolveTone, rowTone } from './tone.ts';
-import { headingTag, lines, resolveBlockValue, rows, safeHref, text } from './value.ts';
+import {
+  bodyBlocks,
+  lines,
+  markerGlyph,
+  resolveBlockValue,
+  rows,
+  safeHref,
+  text,
+  titleTag,
+} from './value.ts';
 
 interface Value {
   cards?: unknown;
@@ -37,8 +47,13 @@ interface Value {
 const value = resolveBlockValue<Value>(Astro.props);
 const cards = rows<Record<string, unknown>>(value.cards)
   .map((row) => ({
+    eyebrow: text(row.eyebrow),
     title: text(row.title),
     body: text(row.body),
+    // One paragraph keeps the original single `<p>`; more than one (or a list) is wrapped so the
+    // body stays ONE subgrid track.
+    bodyBlocks: bodyBlocks(row.body),
+    marker: markerGlyph(row.marker),
     image: safeHref(row.image),
     imageAlt: text(row.imageAlt),
     imageRatio: row.imageRatio,
@@ -54,7 +69,7 @@ const cards = rows<Record<string, unknown>>(value.cards)
   .filter((card) => card.title || card.body || card.image);
 const columns = Math.min(4, Math.max(1, Math.round(Number(value.columns) || 3)));
 const panel = value.variant === 'panel';
-const Heading = headingTag(value.level, 3);
+const Heading = titleTag(value.level, 3);
 const tone = resolveTone(value.tone, value.color);
 const Grid = panel ? Subgrid : Cards;
 const entrance = reveal(value.reveal);
@@ -65,6 +80,7 @@ const cardRows = Math.max(
   ...cards.map(
     (card) =>
       Number(Boolean(card.image)) +
+      Number(Boolean(card.eyebrow)) +
       Number(Boolean(card.title)) +
       Number(Boolean(card.body)) +
       Number(panel && card.tags.length > 0) +
@@ -103,12 +119,18 @@ import { rootAttrs } from './attrs.ts';
             loading="lazy"
           />
         )}
+        {card.eyebrow && <p class="card__eyebrow font-eyebrow">{card.eyebrow}</p>}
         {card.title && <Heading class="card__title font-heading">{card.title}</Heading>}
-        {card.body && (
-          <p>
-            <RichText text={card.body} />
-          </p>
-        )}
+        {card.body &&
+          (card.bodyBlocks.length === 1 && card.bodyBlocks[0]!.kind === 'p' ? (
+            <p>
+              <RichText text={card.body} />
+            </p>
+          ) : (
+            <div class="card__body">
+              <RichBody text={card.body} />
+            </div>
+          ))}
         {panel && card.tags.length > 0 && (
           <ul class="cluster" role="list">
             {card.tags.map((tag) => (
@@ -117,7 +139,11 @@ import { rootAttrs } from './attrs.ts';
           </ul>
         )}
         {panel && card.checklist.length > 0 && (
-          <ul class="list list--divided list--check" role="list">
+          <ul
+            class:list={['list list--divided list--check', card.marker && 'list--marker']}
+            role="list"
+            style={card.marker ? `--list-marker: "${card.marker}"` : undefined}
+          >
             {card.checklist.map((item) => (
               <li class="list__item">{item}</li>
             ))}

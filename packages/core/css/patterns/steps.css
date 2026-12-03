@@ -102,6 +102,50 @@
   }
 }
 
+/* Cards side by side in columns (`steps--grid`, `--steps-cols`, default 2). The connector joins
+   one sequence, and between cards in a grid it was a stray grey bar, so a grid has none. Stacked
+   (a narrow container) it is the same single column of cards, still without a connector. */
+.steps.steps--grid .steps__item::after {
+  display: none;
+}
+
+@container (min-width: 48rem) {
+  .steps.steps--grid {
+    grid-template-columns: repeat(var(--steps-cols, 2), minmax(0, 1fr));
+  }
+}
+
+/* A compact sequence (`steps--compact`): small outlined markers, a divider between steps instead of
+   a connector, and a smaller title. The sizes are the same properties the default reads, so a
+   block's `style` field still wins. */
+.steps.steps--compact {
+  --_marker: var(--steps-marker-size, 1.375rem);
+  --_line: var(--steps-line-width, 1px);
+  --_gap: var(--steps-gap, 0.75rem);
+
+  .steps__item {
+    column-gap: 0.75rem;
+  }
+
+  .steps__item::before {
+    font-size: 0.6875rem;
+    font-weight: 500;
+  }
+
+  .steps__item::after {
+    display: none;
+  }
+
+  .steps__item + .steps__item {
+    padding-block-start: var(--_gap);
+    border-block-start: 1px solid var(--tone-border, var(--color-border-surface-muted));
+  }
+
+  .steps__title {
+    --heading-fs: var(--steps-title-size, var(--text-m, 1rem));
+  }
+}
+
 /* The connector draws and the marker fills as each step scrolls in (`className: steps--animated`).
    CSS only: one `view()` timeline per item drives `--steps-p` (0 to 1) and the marker and connector
    read it. Without scroll-driven animations, or with reduced motion, `--steps-p` stays 1: the static

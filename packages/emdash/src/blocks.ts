@@ -157,6 +157,19 @@ const levelField = (initial: string): BlockKitFieldDef => ({
   options: ['2', '3', '4', '5', '6'].map((n) => ({ label: `h${n}`, value: n })),
 });
 
+/** A card's title: a heading at h2–h6, or `p`/`span` when it is only a label and must stay out of the outline. */
+const cardTitleField = (initial: string): BlockKitFieldDef => ({
+  type: 'select',
+  action_id: 'level',
+  label: 'Title element (p or span: styled like a heading but not in the outline)',
+  initial_value: initial,
+  options: [
+    ...['2', '3', '4', '5', '6'].map((n) => ({ label: `h${n}`, value: n })),
+    { label: 'p (not a heading)', value: 'p' },
+    { label: 'span (not a heading)', value: 'span' },
+  ],
+});
+
 /**
  * Heading level for a block that can own the page title (hero): `h1`, or `p` for a heading that is
  * visual only and should not appear in the outline.
@@ -438,11 +451,13 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         item_label: 'card',
         min_items: 1,
         fields: [
+          { type: 'text_input', action_id: 'eyebrow', label: 'Small label above the title' },
           { type: 'text_input', action_id: 'title', label: 'Title' },
           {
             type: 'text_input',
             action_id: 'body',
-            label: 'Text (write [link text](/url) for an inline link)',
+            label:
+              'Text (write [link text](/url) for an inline link; a blank line starts a new paragraph)',
             multiline: true,
           },
           { type: 'text_input', action_id: 'image', label: 'Image URL' },
@@ -476,6 +491,12 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
             label: 'Checklist (panel style; one item per line)',
             multiline: true,
           },
+          {
+            type: 'text_input',
+            action_id: 'marker',
+            label:
+              'Checklist marker (panel style; one or two characters instead of the tick, e.g. –)',
+          },
           { type: 'text_input', action_id: 'ctaLabel', label: 'Button text (panel style)' },
           { type: 'text_input', action_id: 'ctaHref', label: 'Button URL (panel style)' },
         ],
@@ -490,7 +511,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           { label: 'Panels (tinted, with checklist and button)', value: 'panel' },
         ],
       },
-      levelField('3'),
+      cardTitleField('3'),
       ...toneFields(),
       {
         type: 'select',
@@ -1033,6 +1054,37 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Stacked', value: 'column' },
           { label: 'Side by side when wide', value: 'row' },
+          { label: 'Cards in two columns when wide (no connector)', value: 'grid' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'variant',
+        label: 'Look',
+        initial_value: 'plain',
+        options: [
+          { label: 'Plain', value: 'plain' },
+          { label: 'Each step in a card', value: 'cards' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'size',
+        label: 'Size',
+        initial_value: 'default',
+        options: [
+          { label: 'Default', value: 'default' },
+          { label: 'Compact (small markers, dividers)', value: 'compact' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'fill',
+        label: 'As you scroll',
+        initial_value: 'none',
+        options: [
+          { label: 'Static', value: 'none' },
+          { label: 'Markers fill and the line draws as each step scrolls in', value: 'scroll' },
         ],
       },
       revealField(),
@@ -1085,6 +1137,16 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Figures', value: 'figures' },
           { label: 'Tiles', value: 'tiles' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'layout',
+        label: 'Figure placement',
+        initial_value: 'stacked',
+        options: [
+          { label: 'Above the text', value: 'stacked' },
+          { label: 'Beside the text', value: 'inline' },
         ],
       },
       {

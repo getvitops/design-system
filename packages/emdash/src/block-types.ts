@@ -103,13 +103,33 @@ const SECTION_FIELDS_V1: BlockFieldDefinition[] = [
  * Version 2 adds the backdrop image. An added field is a compatible new version; v1 stays as
  * shipped so a database still on it validates.
  */
-export const SECTION_FIELDS: BlockFieldDefinition[] = [
+const SECTION_FIELDS_V2: BlockFieldDefinition[] = [
   ...SECTION_FIELDS_V1,
   {
     slug: 'backdrop',
     label: 'Backdrop image (decorative, behind the heading and content; the tone darkens it)',
     type: 'image',
   },
+];
+
+/**
+ * Version 3 adds `attach` (a section that belongs to the one above it) and `split_align` (where a
+ * split section's body starts). Both default to what v2 rendered.
+ */
+export const SECTION_FIELDS: BlockFieldDefinition[] = [
+  ...SECTION_FIELDS_V2,
+  select(
+    'attach',
+    'Attach to the section above (close: a short gap, as for a link strip or stat card under a panel; flush: none)',
+    ['none', 'close', 'flush'],
+    'none',
+  ),
+  select(
+    'split_align',
+    'Split layout: where the body starts (head: level with the kicker, title: level with the heading)',
+    ['head', 'title'],
+    'head',
+  ),
 ];
 
 /** `vitops_section`: kicker, heading, lead-in, tone/backdrop, optional heading-left layout, and a body of blocks. */
@@ -119,10 +139,11 @@ export const SECTION_BLOCK_TYPE: ApplySeedBlockTypeInput = {
   description: 'A titled page section whose body can hold any other blocks.',
   category: 'Sections',
   icon: 'layout',
-  currentVersion: 2,
+  currentVersion: 3,
   versions: [
     { version: 1, fields: SECTION_FIELDS_V1 },
-    { version: 2, fields: SECTION_FIELDS },
+    { version: 2, fields: SECTION_FIELDS_V2 },
+    { version: 3, fields: SECTION_FIELDS },
   ],
 };
 

@@ -92,6 +92,25 @@
     }
   }
 
+  /* A glyph marker instead of the drawn tick: any character the author picks (`"–"`, `"•"`, `"✓"`).
+     One modifier and two properties rather than a modifier per glyph, so a new bullet style costs
+     the framework nothing. `--list-marker` is a CSS string; `--list-marker-color` tints it.
+     (`list-style-type` cannot do this: `.list__item` is `display: flex`, which generates no
+     `::marker`, and the tick is already a `::before`.) */
+  &.list--marker .list__item {
+    align-items: baseline;
+  }
+
+  &.list--marker .list__item::before {
+    content: var(--list-marker, '•');
+    inline-size: auto;
+    block-size: auto;
+    border: 0;
+    transform: none;
+    margin-inline-end: 0.5em;
+    color: var(--list-marker-color, currentColor);
+  }
+
   &.list--bordered {
     border: var(--_b);
     border-radius: var(--_br);

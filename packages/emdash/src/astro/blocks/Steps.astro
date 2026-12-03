@@ -14,6 +14,9 @@ interface Value {
   steps?: unknown;
   level?: string | number;
   layout?: string;
+  variant?: string;
+  size?: string;
+  fill?: string;
   tone?: string;
   color?: string;
   reveal?: string;
@@ -33,7 +36,18 @@ import { rootAttrs } from './attrs.ts';
   <ol
     {...rootAttrs(
       value,
-      ['steps', tone.className, value.layout === 'row' && 'steps--row', entrance.root],
+      [
+        'steps',
+        tone.className,
+        value.layout === 'row' && 'steps--row',
+        value.layout === 'grid' && 'steps--grid',
+        value.variant === 'cards' && 'steps--cards',
+        value.size === 'compact' && 'steps--compact',
+        // Drawn as each step scrolls in; static where scroll-driven animation is unsupported or
+        // motion is reduced (steps.css).
+        value.fill === 'scroll' && 'steps--animated',
+        entrance.root,
+      ],
       joinStyle(tone.style),
     )}
   >

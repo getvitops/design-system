@@ -43,6 +43,47 @@ describe('vitops_cards', () => {
     },
   ];
 
+  it('can render the title as a p or span so a label stays out of the outline', async () => {
+    for (const el of ['p', 'span'])
+      expect(await render(Cards, { cards, level: el })).toContain(
+        `<${el} class="card__title font-heading">Cut costs</${el}>`,
+      );
+    // Not a way to invent an element.
+    const odd = await render(Cards, { cards, level: 'script' });
+    expect(odd).toContain('<h3 class="card__title');
+    expect(odd).not.toContain('<script');
+  });
+
+  it('adds an eyebrow, a multi-paragraph body and a checklist marker only when given', async () => {
+    const plain = await render(Cards, { cards, variant: 'panel' });
+    expect(plain).not.toContain('card__eyebrow');
+    expect(plain).not.toContain('card__body');
+    expect(plain).not.toContain('list--marker');
+
+    const rich = await render(Cards, {
+      variant: 'panel',
+      cards: [
+        {
+          eyebrow: '5 people',
+          title: 'Set up',
+          body: 'First.\n\nSecond.',
+          checklist: 'one\ntwo',
+          marker: '–',
+        },
+      ],
+    });
+    expect(rich).toContain('<p class="card__eyebrow font-eyebrow">5 people</p>');
+    expect(rich).toContain('<div class="card__body"><p>');
+    expect(rich).toContain('list--marker');
+    // Astro escapes the quotes in the attribute; the browser reads them back as the CSS string.
+    expect(rich).toContain('--list-marker: &quot;–&quot;');
+    // The glyph lands inside a CSS string: quotes and braces never get through.
+    for (const marker of ['"x', "';}", '\\', 'abc'])
+      expect(
+        await render(Cards, { variant: 'panel', cards: [{ title: 'T', checklist: 'a', marker }] }),
+      ).not.toContain('list--marker');
+  });
+
   it('renders the title as a heading at the chosen level (U19), not a paragraph', async () => {
     const html = await render(Cards, { cards, level: '4' });
     expect(html).toContain('<h4 class="card__title font-heading">Cut costs</h4>');
@@ -204,6 +245,23 @@ describe('vitops_steps', () => {
     expect(html).toContain('<h4 class="steps__title font-heading">Call</h4>');
     expect(html).toContain('--tone-solid: var(--color-bg-success-solid');
   });
+
+  it('adds grid, cards, compact and scroll fill only when asked, from closed tables', async () => {
+    const steps = [{ title: 'Call' }, { title: 'Build' }];
+    const plain = await render(Steps, { steps });
+    for (const cls of ['steps--grid', 'steps--cards', 'steps--compact', 'steps--animated'])
+      expect(plain).not.toContain(cls);
+    const all = await render(Steps, {
+      steps,
+      layout: 'grid',
+      variant: 'cards',
+      size: 'compact',
+      fill: 'scroll',
+    });
+    for (const cls of ['steps--grid', 'steps--cards', 'steps--compact', 'steps--animated'])
+      expect(all).toContain(cls);
+    expect(await render(Steps, { steps, fill: 'x" onload="y' })).not.toContain('onload');
+  });
 });
 
 describe('vitops_stats', () => {
@@ -230,6 +288,14 @@ describe('vitops_stats', () => {
   it('ignores an invented state', async () => {
     const html = await render(Stats, { stats: [{ value: '1', state: 'x" onload="y' }] });
     expect(html).not.toContain('onload');
+  });
+
+  it('puts the figure beside the text only when layout is inline', async () => {
+    expect(await render(Stats, { stats })).not.toContain('stats--inline');
+    expect(await render(Stats, { stats, layout: 'stacked' })).not.toContain('stats--inline');
+    expect(await render(Stats, { stats, variant: 'tiles', layout: 'inline' })).toContain(
+      'stats--inline',
+    );
   });
 });
 
@@ -694,6 +760,41 @@ describe('vitops_section', () => {
     expect(html).toContain('Body copy');
     expect(html).toContain('class="logos"');
     expect(html).toContain('alt="Acme"');
+  }, 60_000);
+
+  it('accents the lead-in like the heading, and attaches or aligns only on request', async () => {
+    const { default: Section } = await import('./Section.astro');
+    const container = await AstroContainer.create();
+    const go = async (value: object) =>
+      container.renderToString(Section as unknown as Component, { props: { value } });
+    const plain = await go({
+      kicker: 'K',
+      heading: 'H',
+      sub: 'Say *this* loudly',
+      layout: 'split',
+    });
+    expect(plain).toContain('<em class="accent">this</em>');
+    expect(plain).not.toContain('*this*');
+    expect(plain).not.toContain('region--attach');
+    expect(plain).not.toContain('section--align-title');
+    // The kicker stays inside the head unless the body is asked to start level with the title.
+    expect(plain).toMatch(/<header class="section__head">\s*<p class="section__kicker/);
+
+    const attached = await go({ heading: 'H', attach: 'close' });
+    expect(attached).toContain('region--attach-close');
+    // Closed table: an invented value never becomes a class name.
+    expect(await go({ heading: 'H', attach: 'x" onload="y' })).not.toContain('onload');
+    expect(await go({ heading: 'H', attach: 'wild' })).not.toContain('region--attach');
+
+    const aligned = await go({ kicker: 'K', heading: 'H', layout: 'split', split_align: 'title' });
+    expect(aligned).toContain('section--align-title');
+    expect(aligned).toMatch(
+      /<p class="section__kicker[^>]*>K<\/p>\s*<header class="section__head">/,
+    );
+    // No columns, nothing to align: a stacked section ignores the option.
+    expect(await go({ kicker: 'K', heading: 'H', split_align: 'title' })).not.toContain(
+      'section--align-title',
+    );
   }, 60_000);
 
   it('puts a decorative backdrop image behind the band, from a URL or an object', async () => {

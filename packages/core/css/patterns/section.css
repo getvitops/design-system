@@ -95,6 +95,53 @@
   }
 }
 
+/* `split_align: title` — the renderer lifts the kicker out of the head into the first grid row,
+   so the head (title, lead-in, actions) and the body share row 2 and the body starts level with
+   the heading. Plain grid placement; the head stays one element, so nothing is flattened. */
+@container (min-width: 48rem) {
+  .section.section--split.section--align-title .section__inner {
+    grid-template-rows: auto 1fr;
+    row-gap: var(--section-head-gap, 0.75rem);
+
+    > .section__kicker {
+      grid-area: 1 / 1;
+    }
+
+    > .section__head {
+      grid-area: 2 / 1;
+    }
+
+    > .section__body {
+      grid-area: 2 / 2;
+    }
+  }
+}
+
+/*
+ * A section that belongs to the one above it: a link strip, a stat card or a note under a panel.
+ * The block above gives up part of its bottom padding and this one drops its top padding, so the
+ * pair sits close without a negative margin (which could overlap on a short screen). The block
+ * above does the trimming because it owns the padding that makes the gap; `--region-attach-keep`
+ * (default .4) is the share of it that stays. An engine without `:has()` keeps the larger gap,
+ * which is a correct degrade. All formats.
+ * TODO(support): `:has()` — drop this note once its usage clears the support policy line.
+ */
+.section.region--attach-close,
+.section.region--attach-flush {
+  padding-block-start: 0;
+}
+
+.region:has(+ .region--attach-close) {
+  padding-block-end: calc(
+    var(--region-attach-keep, 0.4) *
+      clamp(var(--region-space-min, 3rem), var(--region-space, 8vh), var(--region-space-max, 8rem))
+  );
+}
+
+.region:has(+ .region--attach-flush) {
+  padding-block-end: 0;
+}
+
 /*
  * A block given an anchor id (`@getvitops/emdash`'s `anchor` field). The offset keeps the target
  * clear of a sticky header; set `--header-offset` to the header's height. All formats.
