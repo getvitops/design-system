@@ -34,6 +34,7 @@ export const DYNAMIC_ATTRIBUTES = [
   'data-consent-save',
   'data-contrast',
   'data-depth',
+  'data-dismissed',
   'data-dismiss',
   'data-invalid',
   'data-numeric',
