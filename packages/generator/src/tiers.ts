@@ -390,7 +390,7 @@ export const TIERS: Record<string, TierEntry> = {
       ],
       'patterns/flow.css',
     ),
-    use: '`<ol class="flow">` of `<li class="flow__item">`, each a `.flow__node` (`.flow__label`, optional `.flow__sub`) and, except the last, a `.flow__link` whose text is the arrow label. A row where the container has room, a column (arrows turn down) where it does not; `flow--column` forces the column.',
+    use: '`<ol class="flow">` of `<li class="flow__item">`, each a `.flow__node` (`.flow__label`, optional `.flow__sub`) and, except the last, a `.flow__link` whose text is the arrow label. It wraps by itself (no container query), so the connector is a direction-neutral line; `flow--column` forces one node per row and draws a down arrow.',
   },
   embed: {
     emdash: ['vitops_embed'],

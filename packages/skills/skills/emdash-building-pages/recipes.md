@@ -18,7 +18,7 @@ and `<`.)
 | A card title that is a label, not a heading               | `vitops_cards` title element `p` or `span` (still styled by the heading role)                                        |
 | A label above a card title; a dash instead of a tick      | per-card `eyebrow`; per-card `marker` (one or two characters)                                                        |
 | Steps as cards in columns, compact, or filling on scroll  | `vitops_steps` `layout: grid`, `variant: cards`, `size: compact`, `fill: scroll`                                     |
-| Boxed steps joined by labelled arrows                     | `vitops_flow` (a column on narrow containers, never a sideways scroll)                                               |
+| Boxed steps joined by labelled connectors                 | `vitops_flow` (wraps onto new lines by itself, never a sideways scroll)                                              |
 | A native table                                            | EmDash's table block; it scrolls itself and follows the site's surface tokens                                        |
 | A different accordion icon colour                         | `--details-marker-color`                                                                                             |
 
@@ -109,5 +109,5 @@ colours is unreadable there, and nothing flags it.
 ## Recipe: a multi-column flow (what they search, ad group, where they land)
 
 `vitops_flow` is one row of steps. For columns of chips joined by arrows, use a `subgrid`/`cluster` of
-`.tag` chips with a `::after { content: "›"; }` between columns in the CSS tab, and let the container
-stack it below `40rem` with `@container (max-width: 39.99rem)` so it never scrolls sideways.
+`.tag` chips with a `::after { content: "›"; }` between columns in the CSS tab, and let the columns
+wrap (`flex-wrap: wrap`) so it never scrolls sideways.

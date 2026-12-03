@@ -1094,7 +1094,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
   {
     /**
      * Connected nodes ("Website form → CRM", "Search → Ad group → Page"): boxed steps joined by
-     * a short arrow with an optional label. A row where there is room, a column where there is not.
+     * a short connector with an optional label. A row that wraps onto new lines when narrow.
      */
     type: 'vitops_flow',
     label: 'Flow',
@@ -1115,7 +1115,8 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'links',
-        label: 'Arrow labels (one line per gap, in order; a blank line is an arrow with no label)',
+        label:
+          'Connector labels (one line per gap, in order; a blank line is a connector with no label)',
         multiline: true,
       },
       {
@@ -1124,8 +1125,8 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         label: 'Direction',
         initial_value: 'auto',
         options: [
-          { label: 'Row when wide, column when narrow', value: 'auto' },
-          { label: 'Always a column', value: 'column' },
+          { label: 'In a row, wrapping onto new lines when narrow', value: 'auto' },
+          { label: 'Always a column, with down arrows', value: 'column' },
         ],
       },
       ...toneFields(),
