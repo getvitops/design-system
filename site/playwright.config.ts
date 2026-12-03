@@ -68,6 +68,11 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // The specs inject elements at runtime (`.switch`, `.link--icon`, `.table--sticky-header`) and read
+    // back their computed style, so they need the framework's whole stylesheet. The post-build purge
+    // drops every rule whose class is absent from the built HTML, which made four of them fail for a
+    // reason that had nothing to do with what they assert.
+    env: { VITOPS_PURGE_CSS: '0' },
   },
   // Each project's own `testMatch` narrows it to its one file — without this,
   // every project runs every spec by default, which would run the no-JS
