@@ -188,19 +188,24 @@ complete in the HTML. So the default is static, and the rule differs by project 
   only on the individual routes that genuinely need per-request work (a form `POST` handler,
   an auth-gated page, per-visitor content). Don't switch the whole site to `output: 'server'`
   for a couple of dynamic routes.
-- **An EmDash site:** `output: 'server'` is required (the admin, media/API routes, preview
-  and scheduled publishing all need a server), so prerendering is opt-in per route. Put
-  `export const prerender = true` on every page that doesn't need per-request data, and give
-  dynamic routes (`[slug].astro`, `[...slug].astro`) a `getStaticPaths()` that queries the
-  collection at build time. A route with no `prerender` export is re-rendered on every
-  request.
+- **An EmDash site:** `output: 'server'` with **route caching and no prerendering.** Public pages
+  render on demand and are cached at the edge; each route passes its EmDash `cacheHint` to
+  `setPageCache()` (`@getvitops/emdash/astro`), and a publish purges the tags it changed, so it is
+  live on the next request with no rebuild. Don't put `export const prerender = true` or
+  `getStaticPaths()` on a public route: that freezes widget areas, the design-system override and
+  content at build time. `vitopsHosting()` supplies the adapter and the cache.
 
-  A prerendered page reflects the database as of the last build, so publishing from the admin
-  needs a redeploy to appear. Leave a route server-rendered only where that is unacceptable —
-  the preview route, anything personalised, anything that must go live within seconds.
+Note `@astrojs/sitemap` lists prerendered routes only, so an on-demand route is missing from it.
+(EmDash serves its own sitemap from the database.)
 
-Note `@astrojs/sitemap` lists prerendered routes only, so an unmarked route on a server site
-is also missing from the sitemap. (EmDash serves its own sitemap from the database.)
+## CSS an editor can set from the CMS
+
+On an EmDash site an editor can restyle without a build, so prefer these over a code change, in
+order: **(0) a token override**: the `style` field on a block takes custom properties
+(`--p-card: 2rem`), and the design-system editor sets site-wide values; **(2) an HTML block**: Tier 1
+classes, shipped `wc-*` elements, inline `svg`, and its CSS tab (unscoped, so prefix selectors with
+the section's `anchor`). Neither needs a deploy. Site CSS in `src/site.css` is for what needs server
+data or logic. The `emdash-custom-blocks` skill has the full ladder.
 
 ## Fonts: vitops names them, it does not load them
 

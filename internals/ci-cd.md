@@ -118,7 +118,7 @@ Load-bearing, in the order they bite:
   `site-deploy-emdash.yml`'s `schema-from-url` runs `schema apply` after the core migrations and
   before the deploy (additive first, EmDash's own ordering), in the `production` environment, so it
   waits for the same reviewers. The template wires it to repository variables and restricts it to a
-  `push`, so a content-publish rebuild never touches the schema.
+  `push`, so only a code deploy touches the schema (a content publish needs no deploy).
 - **The back-merge compares trees, not ancestry.** Promotion merges `dev` into `main` with a merge
   commit, so `main` is never an ancestor of `dev` right after a release even though the content is
   identical; an ancestry check would open a no-op PR on every promote. `git merge-tree

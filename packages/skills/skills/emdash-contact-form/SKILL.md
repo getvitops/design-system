@@ -6,8 +6,8 @@ description: How the contact form works on this site — the on-demand `/api/tra
 # Contact form
 
 The `vitops_form` block posts a plain `<form method="post">` to `src/pages/api/track.ts`
-(`prerender = false`, built with `createConversionRoute()`). It is the one on-demand public route,
-and it also answers the conversion beacons.
+(built with `createConversionRoute()`). It is a POST, so the route cache never stores it, and it
+also answers the conversion beacons.
 
 - **No JavaScript needed.** The route answers a form post with a 303 back to the page plus
   `?sent=1#form-sent` or `?error=1#form-error`, and the block's two notices are revealed by that

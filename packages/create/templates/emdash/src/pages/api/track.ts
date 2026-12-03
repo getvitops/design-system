@@ -2,9 +2,9 @@
  * The site's one on-demand endpoint: contact-form posts (the `vitops_form` block) and the
  * conversion beacons (`<Tracking />`, `tel:`/`mailto:` clicks) all arrive here.
  *
- * Every public page is prerendered (see .agents/skills/emdash-content-and-deploys); this route sets
- * `prerender = false` because it has to run on each request. It is the one exception, and the
- * Cloudflare adapter handles it in the Worker beside the EmDash admin.
+ * Public pages are cached at the edge (see .agents/skills/emdash-content-and-deploys); this route
+ * is a POST that must run on each request, so it is never cached. The Cloudflare adapter handles it
+ * in the Worker beside the EmDash admin.
  *
  * Credentials are functions of the request, read from the Worker's bindings and never from
  * `vitops.json`:

@@ -97,8 +97,9 @@ reach earlier uses). `<VitopsWidgetArea>` renders one in the framework's vocabul
 chosen heading level, a menu as a labelled `<nav>` — and the `vitops_widgetArea` block places one
 in content. An area cannot hold another (a request-scoped depth counter cannot be kept honest
 while Astro streams children), and one holding a `core:*` component widget is handed whole to
-EmDash's renderer, whose per-widget renderer is not exported. Prerendered pages bake an area at
-build time, like menus.
+EmDash's renderer, whose per-widget renderer is not exported. The widget area tags its page
+(`getWidgetAreaWithCacheHint`), and EmDash purges that tag on every widget save, so an edit is live on
+the next request; a route that still prerenders bakes the area at build time, like menus.
 
 The `tailwind` format needs `@source` lines for the packages whose renderers carry classes:
 Tailwind v4 does not scan `node_modules`, so `font-display` (used only by `vitops_stats`) was never

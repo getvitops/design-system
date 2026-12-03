@@ -6,13 +6,16 @@
  * keeps one-line entries and `vp update` delivers the logic (the same move `vitops setup`
  * made for the template's old `init-github`/`init-hosting` scripts).
  *
- *   prepare-db        migrate and seed the LOCAL D1 the build prerenders from
+ * The scaffold renders pages on demand, so `prepare-db` and `check-prerender` now matter only to a
+ * site that still prerenders a route; `build` skips the check when the build wrote no pages.
+ *
+ *   prepare-db        migrate and seed the LOCAL D1 a prerendering build reads from
  *   check-prerender   fail if a prerendered page is not a real page
  *   form-template     copy a vitops_form block into site.templates
  *   build             `astro build`, then the same checks, plus a failure for any block with no renderer
  *   schema, db        move content between environments without losing the target's work (see emdash-env.ts)
  *
- * Why both exist: `astro build` prerenders every page inside a local workerd against a local D1
+ * Why both exist (for a prerendering site): `astro build` prerenders every page inside a local workerd against a local D1
  * (`.wrangler/state`), never the deployed database. The template sets
  * `migrations.runtime: 'check'`, so a build against a local database with pending migrations
  * prerenders EmDash's one-line "Database migrations are required" response into every page,
@@ -475,7 +478,23 @@ async function cmdBuild(argv: string[]) {
         '`@getvitops/emdash/astro` imports `emdash/ui` statically (an import cycle), and that the ' +
         'plugin is registered in astro.config.mjs.',
     );
+  // A site that renders on demand writes no HTML at build time, so there is nothing to check.
+  // The check stays for a site that still prerenders some route.
+  const root = argv.find((a) => !a.startsWith('-')) ?? 'dist/client';
+  if (!hasPrerenderedPages(root)) {
+    console.log('build: no prerendered pages (pages render on demand); skipping check-prerender.');
+    return;
+  }
   cmdCheckPrerender(argv);
+}
+
+/** Whether the build wrote any site page, ignoring the toolkit's own `vitops/` assets. */
+export function hasPrerenderedPages(root: string): boolean {
+  if (!existsSync(root)) return false;
+  for (const file of htmlFiles(root)) {
+    if (!relative(root, file).startsWith('vitops/')) return true;
+  }
+  return false;
 }
 
 /**

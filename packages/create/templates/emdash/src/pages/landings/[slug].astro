@@ -1,27 +1,23 @@
 ---
-import { getEmDashCollection } from 'emdash';
+import { getEmDashEntry } from 'emdash';
 import { Blocks, defineBlockComponents } from 'emdash/ui';
-import { blockTypeComponents } from '@getvitops/emdash/astro';
+import { blockTypeComponents, setPageCache } from '@getvitops/emdash/astro';
 import Layout from '../../layouts/Layout.astro';
 
 // Landing pages composed from sections. Each entry's `layout` field is a list of `vitops_section`
 // blocks, and every section's body can hold any of the Vitops blocks (hero, cards, tabs, …), so an
 // editor builds a whole page in the admin without a template per page.
 //
-// Prerendered like `pages`: every published entry becomes a static file at /landings/<slug>, built
-// from the content database, so an edit goes live on the next rebuild (see
-// .agents/skills/emdash-content-and-deploys). With no landing published there are no routes, which
-// is fine — nothing links here until you create one.
-export const prerender = true;
+// Rendered on demand and cached like `pages`: an entry is served at /landings/<slug>, and a publish
+// purges it (see .agents/skills/emdash-content-and-deploys). A slug with no entry is a 404.
+const slug = Astro.params.slug;
+if (!slug) return Astro.rewrite('/404');
 
-export async function getStaticPaths() {
-  const { entries, error } = await getEmDashCollection('landings');
-  // Fail the build rather than ship a site with a landing that silently has no page.
-  if (error) throw error;
-  return entries.map((entry) => ({ params: { slug: entry.id }, props: { page: entry } }));
-}
+const { entry: page, error, cacheHint } = await getEmDashEntry('landings', slug);
+if (error) throw error;
+setPageCache(Astro, cacheHint);
+if (!page) return Astro.rewrite('/404');
 
-const { page } = Astro.props;
 // `page.data` is `unknown` until `.emdash/types.ts` is generated, so the casts keep a fresh
 // scaffold passing `astro check`.
 const title = page.data.title as string | undefined;

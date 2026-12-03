@@ -20,6 +20,12 @@ describe('vitopsHosting', () => {
     expect(hosting.storage).toBeTruthy();
   }, 15000);
 
+  it('ships a route cache provider and rules for the public routes', async () => {
+    const hosting = await vitopsHosting();
+    expect(hosting.cache.provider).toBeTruthy();
+    expect(Object.keys(hosting.routeRules)).toEqual(['/', '/[...slug]', '/landings/[slug]']);
+  });
+
   it('passes cloudflare binding overrides through', async () => {
     const hosting = await vitopsHosting({
       cloudflare: { dbBinding: 'MY_DB', mediaBinding: 'MY_MEDIA', session: 'first-primary' },

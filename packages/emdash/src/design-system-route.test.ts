@@ -199,4 +199,16 @@ describe('designSystemOverrideFragment', () => {
       '--color-brand-500: #123456',
     );
   });
+
+  it('scopes the override as html:root so it beats a site’s own :root', async () => {
+    const { ctx, settingsSet } = fakeCtx({ method: 'GET' });
+    await settingsSet('designSystemPatch', {
+      patch: { colors: { palette: { brand: { anchors: { 500: '#123456' } } } } },
+      at: Date.now(),
+    });
+    const fragment = await designSystemOverrideFragment(ctx, { config });
+    const html = fragment && 'html' in fragment ? fragment.html : '';
+    expect(html).toContain('<style id="ds-overrides">html:root {');
+    expect(html).not.toMatch(/<style id="ds-overrides">:root/);
+  });
 });
