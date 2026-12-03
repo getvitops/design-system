@@ -385,6 +385,111 @@ const headings = SECTIONS.map(([slug, text]) => ({ depth: 2, slug, text }));
     <span class="counter__value">94%</span>
   </span>
 
+  <h3>Stats, figure beside the text</h3>
+  <p class="font-caption text-surface-muted">
+    <code>stats--inline</code> puts the figure left of its label and delta once the container is
+    32rem wide, and stacks below that. <code>--stats-max-inline-size</code> keeps one card from
+    stretching.
+  </p>
+  <ul
+    class="stats stats--tiles stats--inline"
+    role="list"
+    style="--stats-max-inline-size: 36rem; --stats-figure-size: 3rem"
+  >
+    <li class="stats__item">
+      <p class="stats__figure font-display">3 hours</p>
+      <p class="stats__label">Lost each week to switching between tools.</p>
+      <p class="stats__delta">Source: example survey</p>
+    </li>
+  </ul>
+
+  <h3>Steps, variants</h3>
+  <p class="font-caption text-surface-muted">
+    Default, <code>steps--grid steps--cards</code> (no connector between side-by-side cards) and
+    <code>steps--compact</code>.
+  </p>
+  <ol class="steps steps--row" role="list">
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Visit</h4>
+        <p class="steps__text">We walk the site.</p>
+      </div>
+    </li>
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Quote</h4>
+        <p class="steps__text">Itemised, in three days.</p>
+      </div>
+    </li>
+  </ol>
+  <ol class="steps steps--grid steps--cards" role="list">
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Call</h4>
+        <p class="steps__text">About 30 minutes.</p>
+      </div>
+    </li>
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Proposal</h4>
+        <p class="steps__text">Within three days.</p>
+      </div>
+    </li>
+  </ol>
+  <ol class="steps steps--compact" role="list">
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Intro</h4>
+        <p class="steps__text">Short.</p>
+      </div>
+    </li>
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Kickoff</h4>
+        <p class="steps__text">On the agreed date.</p>
+      </div>
+    </li>
+  </ol>
+
+  <h3>List marker</h3>
+  <p class="font-caption text-surface-muted">
+    <code>list--marker</code> shows any glyph from <code>--list-marker</code> in place of the tick:
+    one modifier and a property, not a class per glyph.
+  </p>
+  <ul class="list list--divided list--check list--marker" role="list" style='--list-marker: "–"'>
+    <li class="list__item">Logins set up when someone joins</li>
+    <li class="list__item">Shared email and files</li>
+  </ul>
+
+  <h3>Flow</h3>
+  <p class="font-caption text-surface-muted">
+    Boxed steps joined by a labelled connector. It wraps onto new lines by itself (drag the corner
+    to see it), so the connector is a line, not an arrow; <code>flow--column</code> forces a column
+    and draws a down arrow.
+  </p>
+  <div style="resize: horizontal; overflow: auto; max-inline-size: 100%; inline-size: 36rem">
+    <ol class="flow" role="list">
+      <li class="flow__item">
+        <div class="flow__node">
+          <span class="flow__label">Website form</span>
+          <span class="flow__sub">Example Co.</span>
+        </div>
+        <span class="flow__link">Built by Vitops</span>
+      </li>
+      <li class="flow__item">
+        <div class="flow__node">
+          <span class="flow__label">CRM</span>
+        </div>
+        <span class="flow__link"></span>
+      </li>
+      <li class="flow__item">
+        <div class="flow__node">
+          <span class="flow__label">Invoice</span>
+        </div>
+      </li>
+    </ol>
+  </div>
+
   <!-- ── Disclosure ────────────────────────────────────────────────────────── -->
   <h2 id="disclosure">Disclosure</h2>
   <p>
