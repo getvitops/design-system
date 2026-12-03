@@ -24,6 +24,7 @@ import CopyButton from './blocks/CopyButton.astro';
 import Details from './blocks/Details.astro';
 import Embed from './blocks/Embed.astro';
 import Entries from './blocks/Entries.astro';
+import Flow from './blocks/Flow.astro';
 import Form from './blocks/Form.astro';
 import Gallery from './blocks/Gallery.astro';
 import Hero from './blocks/Hero.astro';
@@ -74,6 +75,7 @@ export const blockComponents = {
   vitops_entries: Entries,
   vitops_pricing: Pricing,
   vitops_embed: Embed,
+  vitops_flow: Flow,
   vitops_form: Form,
   vitops_reviews: Reviews,
   vitops_nav: Nav,

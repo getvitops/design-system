@@ -65,6 +65,13 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
 - Labels: `badge` is static (status, count, category); `tag` may be editable or dismissable. Don't
   invent `chip` or `pill`. The button class is `btn`.
 
+## Block options and recipes
+
+Before writing CSS or a block type, check `recipes.md` (next to this file): the options blocks
+already expose (inline stats, attached sections, split alignment, card title element and marker,
+steps variants, flow) and scoped-CSS recipes for status rows, mock window frames and multi-column
+flows.
+
 ## Layout foundations — the answer, not a starting point
 
 | About to write…                                         | Write instead   |

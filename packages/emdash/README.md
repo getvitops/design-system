@@ -176,6 +176,7 @@ export default defineConfig({
 | Cards            | `vitops_cards`        | `<Cards />` — a grid of `.card`s, whole-card click with JS |
 | Marquee          | `vitops_marquee`      | `<Marquee />` — a continuously scrolling row               |
 | Logo             | `vitops_logo`         | `<Logo />` — one brand: an image and a name                |
+| Flow             | `vitops_flow`         | `.flow` — boxed steps joined by labelled arrows            |
 
 All blocks render accessible markup that works without JavaScript; the
 web components progressively enhance it. Each is a thin adapter over the matching

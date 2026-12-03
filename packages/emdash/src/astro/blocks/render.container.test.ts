@@ -13,6 +13,7 @@ import Callout from './Callout.astro';
 import Cards from './Cards.astro';
 import Embed from './Embed.astro';
 import Entries from './Entries.astro';
+import Flow from './Flow.astro';
 import Form from './Form.astro';
 import head from './head.stub.ts';
 import { SAMPLE_FORM_BLOCK } from './form.sample.ts';
@@ -261,6 +262,27 @@ describe('vitops_steps', () => {
     for (const cls of ['steps--grid', 'steps--cards', 'steps--compact', 'steps--animated'])
       expect(all).toContain(cls);
     expect(await render(Steps, { steps, fill: 'x" onload="y' })).not.toContain('onload');
+  });
+});
+
+describe('vitops_flow', () => {
+  const nodes = [{ label: 'Website form' }, { label: 'CRM', sub: 'Zoho' }, { label: 'Invoice' }];
+
+  it('is an ordered list of nodes with a labelled arrow after each but the last', async () => {
+    const html = await render(Flow, { nodes, links: 'Built by Vitops\n' });
+    expect(html).toContain('<ol');
+    expect(html.match(/flow__node/g)).toHaveLength(3);
+    // Two gaps: the first labelled, the second a blank (unlabelled) arrow; none after the last.
+    expect(html.match(/class="flow__link"/g)).toHaveLength(2);
+    expect(html).toContain('<span class="flow__link">Built by Vitops</span>');
+    expect(html).toContain('<span class="flow__link"></span>');
+    expect(html).toContain('<span class="flow__sub">Zoho</span>');
+    expect(html).not.toContain('flow--column');
+  });
+
+  it('forces a column only when asked, and renders nothing with no named node', async () => {
+    expect(await render(Flow, { nodes, direction: 'column' })).toContain('flow--column');
+    expect(await render(Flow, { nodes: [{ sub: 'x' }] })).not.toContain('flow');
   });
 });
 

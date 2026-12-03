@@ -62,21 +62,24 @@
     background-color: var(--tone-bg, transparent);
   }
 
-  /* Figure left, spanning every text line; the group, label and delta stack beside it. Narrow
-     containers keep the stacked order, so the figure never squeezes its text. */
-  &.stats--inline .stats__item {
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--stats-inline-gap, 1.75rem);
-    align-items: center;
+  /* Figure left, spanning every text line; the group, label and delta stack beside it. Only where
+     the container has room: in a narrow one the figure would squeeze its text into a sliver, so it
+     stays stacked above it. */
+  @container (min-width: 32rem) {
+    &.stats--inline .stats__item {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: var(--stats-inline-gap, 1.75rem);
+      align-items: center;
 
-    > .stats__figure {
-      grid-column: 1;
-      grid-row: 1 / span 3;
-      white-space: nowrap;
-    }
+      > .stats__figure {
+        grid-column: 1;
+        grid-row: 1 / span 3;
+        white-space: nowrap;
+      }
 
-    > :not(.stats__figure) {
-      grid-column: 2;
+      > :not(.stats__figure) {
+        grid-column: 2;
+      }
     }
   }
 }

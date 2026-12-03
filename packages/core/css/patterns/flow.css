@@ -1,0 +1,102 @@
+/**
+ * Flow — connected steps of a process or integration ("Website form → CRM", "Search → Ad
+ * group → Page"): boxed nodes joined by a short labelled arrow. It is an ordered list, so the
+ * order is announced with no CSS; the arrows are decoration, and a connector's label is real
+ * text inside the node it follows.
+ *
+ * A row when the container has room, a column (arrows turn down) when it does not, so a long
+ * flow never scrolls sideways on a phone. `--column` forces the column at any width.
+ */
+.flow {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  .flow__item {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    margin: 0;
+
+    &:last-child {
+      flex: 0 1 auto;
+    }
+  }
+
+  .flow__node {
+    display: grid;
+    gap: 0.125rem;
+    padding: var(--flow-node-padding, 0.5rem 0.875rem);
+    border: var(--b-card, var(--b-card-group, var(--b-default)));
+    border-radius: var(--br-card, var(--br-card-group, var(--br-default)));
+    background-color: var(--tone-bg, var(--color-bg-surface-muted, transparent));
+    color: var(--tone-fg, inherit);
+    text-align: center;
+  }
+
+  .flow__sub {
+    font-size: 0.875em;
+    opacity: 0.75;
+  }
+
+  .flow__link {
+    flex: 1;
+    min-inline-size: 2.5rem;
+    display: grid;
+    justify-items: center;
+    gap: 0.125rem;
+    padding-inline: 0.5rem;
+    color: var(--tone-solid, currentColor);
+    font-size: 0.75em;
+    text-align: center;
+
+    &::after {
+      content: '→' / '';
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+  }
+}
+
+@container (max-width: 39.99rem) {
+  .flow {
+    flex-direction: column;
+    align-items: stretch;
+
+    .flow__item {
+      flex-direction: column;
+      align-items: stretch;
+      flex: 0 0 auto;
+    }
+
+    .flow__link {
+      padding-block: 0.25rem;
+
+      &::after {
+        content: '↓' / '';
+      }
+    }
+  }
+}
+
+.flow.flow--column {
+  flex-direction: column;
+  align-items: stretch;
+
+  .flow__item {
+    flex-direction: column;
+    align-items: stretch;
+    flex: 0 0 auto;
+  }
+
+  .flow__link {
+    padding-block: 0.25rem;
+
+    &::after {
+      content: '↓' / '';
+    }
+  }
+}

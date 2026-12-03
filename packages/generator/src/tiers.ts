@@ -375,6 +375,23 @@ export const TIERS: Record<string, TierEntry> = {
     astro: a('Logo', 'css'),
     use: '`<Logo name image nameDisplay layout rowFrom />`: one brand, image + name. `name` is always required; `nameDisplay` `visible` (alt="" + text), `hidden` (alt = name, for a wordmark) or `tooltip` (alt = name, `aria-hidden` copy on hover/focus). Stacked by default; `layout="row"`, or `rowFrom="md"` (= `md-flex-row`) for a row from a container breakpoint; `layout="overlay"` puts the name on the mark; `nameFirst` reorders visually; `fill` lets a wordmark take its parent width. By hand: `.logo` > `img.logo__mark` + `.logo__name`.',
   },
+  // NOT generated: a connector between boxes has no token-cascade group, like `logo` and `counter`.
+  flow: {
+    emdash: ['vitops_flow'],
+    css: c(
+      [
+        'flow',
+        'flow__item',
+        'flow__node',
+        'flow__label',
+        'flow__sub',
+        'flow__link',
+        'flow--column',
+      ],
+      'patterns/flow.css',
+    ),
+    use: '`<ol class="flow">` of `<li class="flow__item">`, each a `.flow__node` (`.flow__label`, optional `.flow__sub`) and, except the last, a `.flow__link` whose text is the arrow label. A row where the container has room, a column (arrows turn down) where it does not; `flow--column` forces the column.',
+  },
   embed: {
     emdash: ['vitops_embed'],
     css: c(['embed', 'embed__frame', 'embed__placeholder'], 'patterns/embed.css'),

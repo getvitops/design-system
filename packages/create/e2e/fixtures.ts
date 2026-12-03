@@ -216,6 +216,11 @@ export const FIXTURES: Record<string, BlockFixture> = {
     fill: false,
     size: 'md',
   },
+  vitops_flow: {
+    nodes: [{ label: 'Website form', sub: 'Example Co.' }, { label: 'CRM' }, { label: 'Invoice' }],
+    links: 'Built by Vitops\n',
+    direction: 'auto',
+  },
   vitops_steps: {
     level: '3',
     layout: 'row',

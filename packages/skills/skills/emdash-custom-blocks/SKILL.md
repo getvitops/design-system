@@ -38,7 +38,11 @@ it needs a **deploy**, and **a block type cannot be renamed or deleted** once pa
    or a field on an existing block. Raise it against the toolchain (`getvitops/design-system`).
    **A bespoke section is never upstreamed**, even if a second site would want one: that site
    composes its own from the same primitives. The toolkit does not grow a component per UI
-   pattern.
+   pattern. A new block earns its place only when the pattern recurs across many kinds of site,
+   its content is structured data editors maintain field by field, hand-written HTML would drift
+   between copies, and its CSS stays small (about 1 KB gzipped: framework CSS ships to every site,
+   and on-demand CMS pages are never purged). Otherwise it is an option on an existing block, or a
+   scoped-CSS recipe: see `recipes.md` in the `emdash-building-pages` skill.
 
 A form, a section container, a stats row, a logo grid, a CTA band and a steps list are already
 upstream: compose them (rung 1) rather than rebuilding them.

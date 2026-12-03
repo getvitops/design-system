@@ -1092,6 +1092,46 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     ],
   },
   {
+    /**
+     * Connected nodes ("Website form → CRM", "Search → Ad group → Page"): boxed steps joined by
+     * a short arrow with an optional label. A row where there is room, a column where there is not.
+     */
+    type: 'vitops_flow',
+    label: 'Flow',
+    placeholder: 'Boxed steps joined by arrows: a process or an integration',
+    category: 'Sections',
+    fields: [
+      {
+        type: 'repeater',
+        action_id: 'nodes',
+        label: 'Steps',
+        item_label: 'step',
+        min_items: 2,
+        fields: [
+          { type: 'text_input', action_id: 'label', label: 'Name' },
+          { type: 'text_input', action_id: 'sub', label: 'Small line under the name (optional)' },
+        ],
+      },
+      {
+        type: 'text_input',
+        action_id: 'links',
+        label: 'Arrow labels (one line per gap, in order; a blank line is an arrow with no label)',
+        multiline: true,
+      },
+      {
+        type: 'select',
+        action_id: 'direction',
+        label: 'Direction',
+        initial_value: 'auto',
+        options: [
+          { label: 'Row when wide, column when narrow', value: 'auto' },
+          { label: 'Always a column', value: 'column' },
+        ],
+      },
+      ...toneFields(),
+    ],
+  },
+  {
     type: 'vitops_stats',
     label: 'Stats',
     placeholder: 'Headline figures that count up, or labelled tiles',
@@ -1617,6 +1657,7 @@ const ROW_TONE: Record<string, string> = {
   vitops_cards: 'cards',
   vitops_stats: 'stats',
   vitops_steps: 'steps',
+  vitops_flow: 'flow',
   vitops_hero: 'cards',
 };
 
