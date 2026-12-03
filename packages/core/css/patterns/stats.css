@@ -67,14 +67,16 @@
      stays stacked above it. */
   @container (min-width: 32rem) {
     &.stats--inline .stats__item {
-      grid-template-columns: auto minmax(0, 1fr);
+      /* `max-content`, not `auto`: the figure sits beside its text on one line. (An `auto` track
+         shrank to the longest word here, because the display role's `text-wrap: balance` sits in a
+         later layer and beats any `white-space: nowrap` set by this pattern.) */
+      grid-template-columns: max-content minmax(0, 1fr);
       column-gap: var(--stats-inline-gap, 1.75rem);
       align-items: center;
 
       > .stats__figure {
         grid-column: 1;
         grid-row: 1 / span 3;
-        white-space: nowrap;
       }
 
       > :not(.stats__figure) {
