@@ -353,7 +353,27 @@ export const TIERS: Record<string, TierEntry> = {
   logos: {
     emdash: ['vitops_logos'],
     css: c(['logos', 'logos__item', 'logos__name', 'logos--grayscale'], 'patterns/logos.css'),
-    use: '`<ul class="logos">` of `.logos__item` images (alt text = the name), or `.logos__name` text when there is no image. A still grid; `marquee` is the scrolling version.',
+    use: '`<ul class="logos">` of `.logos__item`, each holding a `.logo` (see `logo`); `--logos-height` sizes them. A bare image (alt = the name) or `.logos__name` text still works. A still grid; `marquee` is the scrolling version.',
+  },
+  // NOT generated, same reasoning as `counter`: a logo is a bare mark with no box, so none of the
+  // token-cascade groups fit it. A primitive: placed in `logos`, `marquee`, a banner or a tile.
+  logo: {
+    emdash: ['vitops_logo', 'vitops_logos'],
+    css: c(
+      [
+        'logo',
+        'logo__mark',
+        'logo__name',
+        'logo--row',
+        'logo--overlay',
+        'logo--name-first',
+        'logo--fill',
+        'logo--tooltip',
+      ],
+      'patterns/logo.css',
+    ),
+    astro: a('Logo', 'css'),
+    use: '`<Logo name image nameDisplay layout rowFrom />`: one brand, image + name. `name` is always required; `nameDisplay` `visible` (alt="" + text), `hidden` (alt = name, for a wordmark) or `tooltip` (alt = name, `aria-hidden` copy on hover/focus). Stacked by default; `layout="row"`, or `rowFrom="md"` (= `md-flex-row`) for a row from a container breakpoint; `layout="overlay"` puts the name on the mark; `nameFirst` reorders visually; `fill` lets a wordmark take its parent width. By hand: `.logo` > `img.logo__mark` + `.logo__name`.',
   },
   embed: {
     emdash: ['vitops_embed'],

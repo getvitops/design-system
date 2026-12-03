@@ -139,6 +139,7 @@ export default defineConfig({
 | Gallery          | `vitops_gallery`      | `<Gallery />` — thumbnail grid opening a lightbox carousel |
 | Cards            | `vitops_cards`        | `<Cards />` — a grid of `.card`s, whole-card click with JS |
 | Marquee          | `vitops_marquee`      | `<Marquee />` — a continuously scrolling row               |
+| Logo             | `vitops_logo`         | `<Logo />` — one brand: an image and a name                |
 
 All blocks render accessible markup that works without JavaScript; the
 web components progressively enhance it. Each is a thin adapter over the matching

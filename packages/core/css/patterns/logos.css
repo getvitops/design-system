@@ -9,6 +9,10 @@
  *
  * An entry with no image is its name set as text (`.logos__name`): a partner without a wordmark
  * still belongs in the row. The name is sized from the same `--logos-height` so it reads as a mark.
+ *
+ * Each item may instead hold a `.logo` (logo.css), the primitive for one brand: image and name
+ * stacked, in a row, z-stacked or as a tooltip. `.logos` sets its height and name size from
+ * `--logos-height`. `.logos__name` and the bare `img` rule stay for hand-written markup.
  */
 .logos {
   display: flex;
@@ -33,6 +37,11 @@
     object-fit: contain;
   }
 
+  .logos__item .logo {
+    --logo-height: var(--logos-height, 2.5rem);
+    --logo-name-size: calc(var(--logos-height, 2.5rem) * 0.55);
+  }
+
   .logos__name {
     /* `.font-heading` (utilities layer) reads --heading-fs and beats a plain `font-size` here. */
     --heading-fs: calc(var(--logos-height, 2.5rem) * 0.55);
@@ -43,16 +52,16 @@
     text-wrap: balance;
   }
 
-  &.logos--grayscale .logos__item .logos__name {
+  &.logos--grayscale .logos__item :is(.logos__name, .logo__name) {
     opacity: 0.7;
     transition: opacity 0.2s;
   }
 
-  &.logos--grayscale .logos__item:is(:hover, :focus-within) .logos__name {
+  &.logos--grayscale .logos__item:is(:hover, :focus-within) :is(.logos__name, .logo__name) {
     opacity: 1;
   }
 
-  &.logos--grayscale .logos__item img {
+  &.logos--grayscale .logos__item :is(img, .logo__mark) {
     filter: grayscale(1);
     opacity: 0.7;
     transition:
@@ -60,7 +69,7 @@
       opacity 0.2s;
   }
 
-  &.logos--grayscale .logos__item:is(:hover, :focus-within) img {
+  &.logos--grayscale .logos__item:is(:hover, :focus-within) :is(img, .logo__mark) {
     filter: none;
     opacity: 1;
   }

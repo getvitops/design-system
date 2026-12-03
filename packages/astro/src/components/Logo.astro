@@ -1,0 +1,110 @@
+---
+/**
+ * A `.logo`: one brand mark, an image and a name. Placement-agnostic: put it in a `.logos` row,
+ * a marquee, a banner, a tile or a footer.
+ *
+ *   <Logo name="Acme" image="/acme-icon.svg" />                        stacked, name shown
+ *   <Logo name="Acme" image={wordmark} nameDisplay="hidden" fill />    a wordmark filling its parent
+ *   <Logo name="Acme" image="/acme-icon.svg" layout="row" rowFrom="md" />  stacked, a row from md
+ *   <Logo name="Acme" image="/acme.svg" nameDisplay="tooltip" href="/acme" />
+ *   <Logo name="Acme" image="/acme-hero.jpg" layout="overlay" />       name on top of the mark
+ *
+ * Tier 3 with no JS of its own: the pattern is `patterns/logo.css`. (`js/tooltip.ts` only adds
+ * Escape-to-dismiss for `nameDisplay="tooltip"`.)
+ *
+ * **`name` is always required**, because it is the one fact a brand has. What `nameDisplay` decides
+ * is where the accessible name comes from, so it is never read twice and never missing:
+ *
+ *   - `visible`  (default) the mark is decorative (`alt=""`) and the name is the visible text.
+ *   - `hidden`   no visible name; the mark's `alt` is the name. For wordmarks, where the image
+ *                already says it.
+ *   - `tooltip`  the mark's `alt` is the name, and a `aria-hidden` copy is revealed on hover and
+ *                keyboard focus. Give it an `href` so keyboard users can reach it; an `overflow:
+ *                hidden` ancestor (a marquee) clips it.
+ *
+ * With no `image` the name is always shown, whatever `nameDisplay` says.
+ *
+ * `rowFrom` is the container breakpoint (`sm` 30rem, `md` 48rem, `lg` 64rem) where a stacked logo
+ * becomes a row. It is the existing `<bp>-flex-row` utility, so it follows the nearest container,
+ * not the viewport, and every logo in one row flips together.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import ResponsiveImage from './ResponsiveImage.astro';
+
+export interface Props extends Omit<HTMLAttributes<'span'>, 'name'> {
+  /** The brand name. Required: it is the visible text or the image's alt, per `nameDisplay`. */
+  name: string;
+  /** The mark. A plain URL, or an `astro:assets` import (rendered through `<Picture>`). */
+  image?: string | ImageMetadata;
+  /** Makes the whole logo a link. */
+  href?: string;
+  /** Where the name shows up. Default `visible`; forced to `visible` when there is no `image`. */
+  nameDisplay?: 'visible' | 'hidden' | 'tooltip';
+  /** `stack` (default): mark over name. `row`: side by side. `overlay`: name on top of the mark. */
+  layout?: 'stack' | 'row' | 'overlay';
+  /** A stacked logo becomes a row from this container breakpoint. Ignored unless `layout="stack"`. */
+  rowFrom?: 'sm' | 'md' | 'lg';
+  /** Put the name before the mark (above it in a stack). Visual only. Ignored for `overlay`. */
+  nameFirst?: boolean;
+  /** Let the mark take the width its parent gives it (a wordmark). */
+  fill?: boolean;
+  /** Normalise the mark to one height, any CSS length (sets `--logo-height`). */
+  height?: string;
+  /** Skip lazy loading, for a logo above the fold. */
+  eager?: boolean;
+}
+
+const {
+  name,
+  image,
+  href,
+  nameDisplay = 'visible',
+  layout = 'stack',
+  rowFrom,
+  nameFirst = false,
+  fill = false,
+  height,
+  eager = false,
+  class: className,
+  style,
+  ...rest
+} = Astro.props;
+
+const display = image ? nameDisplay : 'visible';
+const Tag = href ? 'a' : 'span';
+const ownStyle = height ? `--logo-height: ${height}` : undefined;
+const styleAttr = [ownStyle, typeof style === 'string' ? style : undefined]
+  .filter(Boolean)
+  .join('; ');
+---
+
+<Tag
+  href={href}
+  class:list={[
+    'logo',
+    layout === 'row' && 'logo--row',
+    layout === 'overlay' && 'logo--overlay',
+    layout === 'stack' && rowFrom && `${rowFrom}-flex-row`,
+    nameFirst && layout !== 'overlay' && 'logo--name-first',
+    fill && 'logo--fill',
+    display === 'tooltip' && 'logo--tooltip',
+    className,
+  ]}
+  style={styleAttr || undefined}
+  {...rest}
+>
+  {image && (
+    <ResponsiveImage
+      class="logo__mark"
+      src={image}
+      alt={display === 'visible' ? '' : name}
+      loading={eager ? undefined : 'lazy'}
+    />
+  )}
+  {display === 'visible' && <span class="logo__name">{name}</span>}
+  {display === 'tooltip' && (
+    <span class="logo__name" aria-hidden="true">
+      {name}
+    </span>
+  )}
+</Tag>

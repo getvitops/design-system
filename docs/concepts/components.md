@@ -57,7 +57,7 @@ emit its tag.
 | `cluster` | css | `.cluster` plus an alignment variant. |
 | `code` | css | Element selectors on `pre`/`code`; no class needed. |
 | `color-field` | wc | Not written by hand: `renderProjectionHtml` wraps a `color` widget in it. The text input is the whole fallback (and the only submitted control); the picker is `<wc-oklch-color-picker>`, the control the theme editor uses. Load it with `<ConfigForm colorPicker>` or `import "@getvitops/core/color-field"`. Its own bundle: the picker is a Lit element with a canvas, which a form with no colour field should not download. |
-| `color-scheme-toggle` | css · wc · bricks | `<wc-color-scheme-toggle></wc-color-scheme-toggle>`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. |
+| `color-scheme-toggle` | css · wc · bricks | `<wc-color-scheme-toggle></wc-color-scheme-toggle>`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. While scripts run and the element has not upgraded yet its ~15.5rem × 2.3rem box is reserved (`--color-scheme-toggle-reserve-inline` / `-block` to resize), so it does not shift the header. |
 | `color-wheel` | wc | Not shipped. Registered by its own module and imported by nothing yet, so the tag is inert in a consumer project. |
 | `combobox` | css · wc · astro | `<Combobox name inputId options={[…]} />` with your own `<label for>`. With no JS it is an `<input list>` + `<datalist>`: native autocomplete. What is typed is what is submitted, so it suggests and does not constrain; use `<select>` for a closed set. Do NOT wrap it in `<wc-combobox>`: it emits its own. By hand: `<wc-combobox class="combobox"><input class="combobox__input" list="x"><datalist id="x">…</datalist></wc-combobox>`. |
 | `comment` | css | `.comment` inside `.comment-thread`. |
@@ -87,7 +87,8 @@ emit its tag.
 | `link` | css · emdash | `<a>` gets it at zero specificity; `.link` for other tags. `.stretched-link` makes one link cover its positioned ancestor (whole-card click, no JS — but the card text stops being selectable); `.raised` lifts content back above that overlay. |
 | `list` | css | `.facet-list` / `.filtered-list`. |
 | `location-pages` | astro · emdash | `<LocationPage location={…} defaultLocale>` and `<ServicePage service={…} defaultLocale providerName>`: one `organization.locations` / `organization.services` entry as a page (name, address, hours table, photos, offers) plus its `LocalBusiness` / `Service` JSON-LD, with a slot for your own copy. In EmDash, `vitops_location` places one location in content (a build-time import of `organization.locations`, `virtual:getvitops/organization`, served by `vitops()`). Nothing scaffolds the route: write `src/pages/locations/[slug].astro` with `getStaticPaths()` over the record and `resolveSlug()` from `@getvitops/astro/schemas/graph-adapters.ts` (the idiom is in LocationPage's docblock). The key of the record, not the `slug`, is the entry's identity. |
-| `logos` | css · emdash | `<ul class="logos">` of `.logos__item` images (alt text = the name), or `.logos__name` text when there is no image. A still grid; `marquee` is the scrolling version. |
+| `logo` | css · astro · emdash | `<Logo name image nameDisplay layout rowFrom />`: one brand, image + name. `name` is always required; `nameDisplay` `visible` (alt="" + text), `hidden` (alt = name, for a wordmark) or `tooltip` (alt = name, `aria-hidden` copy on hover/focus). Stacked by default; `layout="row"`, or `rowFrom="md"` (= `md-flex-row`) for a row from a container breakpoint; `layout="overlay"` puts the name on the mark; `nameFirst` reorders visually; `fill` lets a wordmark take its parent width. By hand: `.logo` > `img.logo__mark` + `.logo__name`. |
+| `logos` | css · emdash | `<ul class="logos">` of `.logos__item`, each holding a `.logo` (see `logo`); `--logos-height` sizes them. A bare image (alt = the name) or `.logos__name` text still works. A still grid; `marquee` is the scrolling version. |
 | `marquee` | css · wc · astro · emdash | `<Marquee>` around one `.marquee__content`, or `<wc-marquee>` by hand. Scrolls via CSS alone; JS only removes the seam. |
 | `masonry` | css | `.masonry` — CSS columns based. |
 | `masthead` | css · astro | `<Masthead config={site}>` from `site.chrome.masthead` (position `static\|sticky\|fixed`, surface `solid\|glass\|transparent`, layout `full\|inset\|floating`, `inset` and `height` lengths — fluid ones like `clamp(3.5rem, 8cqi, 4.5rem)` are fine — elevation shadow/border, and `states`: a partial look per scroll state — `atStart`, `atEnd`, `scrollingToEnd`, `scrollingToStart`, later wins, animated — taking `layout`, `height`, `inset`, `surface`, `elevation` (or `false`) and `hidden`; e.g. a full-width banner at the top that floats once scrolled, a bar hidden until first scroll, hide-on-scroll). A prop overrides one field for a layout. A state that hides the bar at the start, or changes its size or layout, makes it `fixed`. Slots `brand` (default: `organization.logo` linked to `brandHref`, `logo={false}` to omit), default (the `<SiteNav>`), `actions`. Pure CSS: states are `scroll-state()` queries that only override a settled bar, so a browser without them (Firefox today) shows a visible, solid, elevated one. It never takes `role="banner"`: a body-level `<header>` already is the landmark, and `.banner` means the announcement bar. |
@@ -197,6 +198,7 @@ is tooling and opt-in per consumer.
 | `@getvitops/astro/components/Icon.astro` | `icon` | tier-1 markup — no web component |
 | `@getvitops/astro/components/LocationPage.astro` | `location-pages` | tier-1 markup — no web component |
 | `@getvitops/astro/components/ServicePage.astro` | `location-pages` | tier-1 markup — no web component |
+| `@getvitops/astro/components/Logo.astro` | `logo` | tier-1 markup — no web component |
 | `@getvitops/astro/components/Marquee.astro` | `marquee` | the `<wc-marquee>` tag, fallback inside |
 | `@getvitops/astro/components/Masthead.astro` | `masthead` | tier-1 markup — no web component |
 | `@getvitops/astro/components/NavShell.astro` | `navshell` | tier-1 markup — no web component |
@@ -266,6 +268,8 @@ from `vitopsBlockTypes()`. Its body accepts every `vitops_*` block below.
 | `vitops_imageCompare` | `image-compare` | tier-1 markup |
 | `vitops_actionLink` | `link` | tier-1 markup |
 | `vitops_location` | `location-pages` | `<LocationPage />`, `<ServicePage />` |
+| `vitops_logo` | `logo` | `<Logo />` |
+| `vitops_logos` | `logo` | `<Logo />` |
 | `vitops_logos` | `logos` | tier-1 markup |
 | `vitops_marquee` | `marquee` | `<Marquee />` |
 | `vitops_testimonial` | `pull-quote` | tier-1 markup |
@@ -324,7 +328,7 @@ rules that generate them all.
 | `centered` | `layout.css` | `centered`, `spotlight`, `breakout`, `fullbleed` | — |
 | `cluster` | `patterns/cluster.css` | `cluster`, `cluster-between`, `cluster-start` | — |
 | `code` | `patterns/code.css` | — | — |
-| `color-scheme-toggle` | `patterns/icon.css` | — | — |
+| `color-scheme-toggle` | `patterns/color-scheme-toggle.css` | — | — |
 | `combobox` | `patterns/combobox.css` | `combobox`, `combobox__input`, `combobox__listbox`, `combobox__option`, `combobox__empty` | declared |
 | `comment` | `patterns/comment.css` | `comment`, `comment__author`, `comment-thread` | declared |
 | `consent` | `patterns/consent.css` | `consent`, `consent__body`, `consent__options`, `consent__actions` | — |
@@ -349,6 +353,7 @@ rules that generate them all.
 | `lightbox` | `patterns/lightbox.css` | `lightbox-dialog`, `lightbox-dialog__track`, `lightbox-dialog__close` | declared |
 | `link` | `patterns/anchor-link.css` | `link`, `skip-link`, `stretched-link`, `raised` | declared |
 | `list` | `patterns/list.css` | `facet-list`, `filtered-list` | declared |
+| `logo` | `patterns/logo.css` | `logo`, `logo__mark`, `logo__name`, `logo--row`, `logo--overlay`, `logo--name-first`, `logo--fill`, `logo--tooltip` | — |
 | `logos` | `patterns/logos.css` | `logos`, `logos__item`, `logos__name`, `logos--grayscale` | — |
 | `marquee` | `patterns/marquee.css` | `marquee`, `marquee__content`, `marquee__item` | — |
 | `masonry` | `patterns/masonry.css` | `masonry`, `masonry__item` | — |

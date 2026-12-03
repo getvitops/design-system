@@ -1,0 +1,144 @@
+/**
+ * Logo — one brand mark: an image and a name. A primitive, unaware of where it sits (a
+ * `.logos` row, a marquee, a banner, a media tile, a footer); it sizes from its own knobs and
+ * from the container it is placed in.
+ *
+ *   <span class="logo">
+ *     <img class="logo__mark" src="acme.svg" alt="" />
+ *     <span class="logo__name">Acme</span>
+ *   </span>
+ *
+ * DOM order is always mark then name, so reading order never depends on layout; every
+ * arrangement below is visual. `<a class="logo" href>` makes the whole unit a link.
+ *
+ * NAME. The name is the one required fact, and an image is optional. How it is shown is a
+ * markup choice, and each one gets the accessible name from exactly one place:
+ *   - visible   mark `alt=""`, a `.logo__name` beside it. The name is the text.
+ *   - hidden    mark `alt="Acme"`, no `.logo__name`. For a wordmark, where the image already
+ *               says the name; the alt is the name, so a second copy would be read twice.
+ *   - tooltip   `.logo--tooltip`: mark `alt="Acme"`, `.logo__name[aria-hidden]` revealed on
+ *               hover or keyboard focus. Needs a focusable `.logo` (a link) for keyboard users.
+ *   - name only no mark: `.logo__name` alone.
+ * `<Logo>` (`@getvitops/astro`) applies those rules; hand-written markup must follow them.
+ *
+ * LAYOUT. Stacked (mark over name) is the base, which is the small-screen arrangement.
+ *   - `.logo--row`        side by side at every width
+ *   - `md-flex-row`       stacked, then a row from the md container breakpoint (also `sm-`/`lg-`).
+ *                         The existing utilities, so "row at md" means the same in every format.
+ *   - `.logo--name-first` the name before the mark (above in a stack), visually only
+ *   - `.logo--overlay`    z-stacked: the name sits on top of the mark, over a scrim
+ *
+ * SIZE. `.logo__mark` is its natural size, capped at its parent. `--logo-height` normalises a
+ * set of marks to one height (what `.logos` does); `.logo--fill` makes a wordmark take the
+ * width its parent gives it instead.
+ *
+ * TOOLTIP LIMIT. The revealed name is positioned, not top-layer, so an `overflow: hidden`
+ * ancestor (`.marquee`) clips it. Escape dismisses it (WCAG 1.4.13) through `js/tooltip.ts`,
+ * which sets `data-dismissed`; without JS it still shows on hover and focus, and cannot be
+ * dismissed.
+ *
+ * Knobs: --logo-gap, --logo-height, --logo-width, --logo-name-size, --logo-name-place,
+ * --logo-scrim.
+ */
+.logo {
+  --_logo-dir: column;
+
+  display: inline-flex;
+  flex-direction: var(--_logo-dir);
+  align-items: center;
+  justify-content: center;
+  gap: var(--logo-gap, 0.5rem);
+  position: relative;
+  max-inline-size: 100%;
+  color: inherit;
+  text-decoration: none;
+
+  .logo__mark {
+    display: block;
+    inline-size: var(--logo-width, auto);
+    block-size: var(--logo-height, auto);
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    object-fit: contain;
+  }
+
+  .logo__name {
+    /* `.font-heading` (utilities layer) reads --heading-fs and beats a plain `font-size`. */
+    --heading-fs: var(--logo-name-size, 1em);
+    font-size: var(--heading-fs);
+    line-height: 1.1;
+    font-weight: 600;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  &.logo--row {
+    --_logo-dir: row;
+  }
+
+  &.logo--name-first .logo__name {
+    order: -1;
+  }
+
+  &.logo--fill {
+    display: flex;
+    inline-size: 100%;
+    --logo-width: 100%;
+  }
+
+  /* Z-stacked: both children share one grid cell, the name above the mark. */
+  &.logo--overlay {
+    display: inline-grid;
+    place-items: center;
+
+    .logo__mark,
+    .logo__name {
+      grid-area: 1 / 1;
+    }
+
+    .logo__name {
+      z-index: 1;
+      place-self: var(--logo-name-place, center);
+      padding: 0.15em 0.5em;
+      border-radius: var(--br-default, 0.25rem);
+      background: var(--logo-scrim, color-mix(in oklch, var(--color-bg-surface) 72%, transparent));
+      color: var(--color-text-surface);
+    }
+  }
+
+  /* The name, revealed. Not `.tooltip`: that is a top-layer popover that needs a trigger and a
+     handler; this is a child of a positioned box, which is all a label needs. */
+  &.logo--tooltip .logo__name {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 50%;
+    translate: -50% 0.35rem;
+    z-index: 2;
+    inline-size: max-content;
+    max-inline-size: 16rem;
+    padding: var(--p-tooltip, var(--p-tooltip-group, var(--p-default, 0.375rem 0.625rem)));
+    border-radius: var(--br-tooltip, var(--br-tooltip-group, var(--br-default, 0.25rem)));
+    box-shadow: var(--ds-tooltip, var(--ds-tooltip-group, var(--ds-default, none)));
+    background: var(--color-text-surface);
+    color: var(--color-bg-surface);
+    font-size: var(--fs-tooltip, var(--fs-tooltip-group, var(--fs-default, 0.875rem)));
+    font-weight: 400;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.15s,
+      visibility 0.15s;
+  }
+
+  &.logo--tooltip:is(:hover, :focus-within):not([data-dismissed]) .logo__name {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &.logo--tooltip .logo__name {
+      transition: none;
+    }
+  }
+}

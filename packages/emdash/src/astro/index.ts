@@ -26,6 +26,7 @@ import Gallery from './blocks/Gallery.astro';
 import Hero from './blocks/Hero.astro';
 import ImageCompare from './blocks/ImageCompare.astro';
 import Location from './blocks/Location.astro';
+import Logo from './blocks/Logo.astro';
 import Logos from './blocks/Logos.astro';
 import Marquee from './blocks/Marquee.astro';
 import Nav from './blocks/Nav.astro';
@@ -55,6 +56,7 @@ export const blockComponents = {
   vitops_hero: Hero,
   vitops_marquee: Marquee,
   vitops_location: Location,
+  vitops_logo: Logo,
   vitops_logos: Logos,
   vitops_steps: Steps,
   vitops_stats: Stats,

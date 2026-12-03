@@ -29,10 +29,27 @@ import Field from '@getvitops/astro/components/Field.astro';
 import Counter from '@getvitops/astro/components/Counter.astro';
 import Format from '@getvitops/astro/components/Format.astro';
 import Gallery from '@getvitops/astro/components/Gallery.astro';
+import Logo from '@getvitops/astro/components/Logo.astro';
 import Range from '@getvitops/astro/components/Range.astro';
 import Tabs from '@getvitops/astro/components/Tabs.astro';
 import Docs from '../layouts/Docs.astro';
 import designSystem from '../../../src/design-system.json';
+
+// Inline SVG stand-ins so the Logo demos need no asset files: a square mark, and a wide wordmark.
+const svg = (body: string, w: number, h: number) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`,
+  )}`;
+const logoMark = svg(
+  '<rect width="64" height="64" rx="14" fill="#3b6fd4"/><circle cx="32" cy="32" r="14" fill="#fff"/>',
+  64,
+  64,
+);
+const logoWordmark = svg(
+  '<rect width="240" height="64" rx="10" fill="#1f2937"/><text x="120" y="42" font-family="sans-serif" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">ACME</text>',
+  240,
+  64,
+);
 
 const ds = designSystem as unknown as {
   colors: { roles: Record<string, unknown> };
@@ -1134,6 +1151,40 @@ const headings = SECTIONS.map(([slug, text]) => ({ depth: 2, slug, text }));
   <p class="font-caption text-surface-muted">
     Hover to pause (<code>marquee--pause-hover</code>).
   </p>
+
+  <h3>Logo</h3>
+  <p class="font-caption text-surface-muted">
+    One brand: an image and a name. <code>name</code> is always required;
+    <code>nameDisplay</code> decides whether it is the visible text, the alt (a wordmark) or a
+    tooltip.
+  </p>
+  <div class="flex flex-wrap gap-8 items-start">
+    <Logo name="Stacked" image={logoMark} height="3rem" />
+    <Logo name="Row" image={logoMark} height="3rem" layout="row" />
+    <Logo name="Name first" image={logoMark} height="3rem" nameFirst />
+    <Logo name="Overlay" image={logoWordmark} height="3rem" layout="overlay" />
+    <Logo name="Wordmark, name hidden" image={logoWordmark} height="2rem" nameDisplay="hidden" />
+    <Logo name="Tooltip" image={logoMark} height="3rem" nameDisplay="tooltip" href="#logo" />
+    <Logo name="Name only" />
+  </div>
+  <p class="font-caption text-surface-muted">
+    Stacked, then a row from the md <em>container</em> breakpoint (<code>rowFrom="md"</code>); drag
+    the corner to resize. A wordmark with <code>fill</code> takes the width its parent gives it.
+  </p>
+  <div
+    class="card"
+    style="container-type: inline-size; resize: horizontal; overflow: auto; max-inline-size: 100%; inline-size: 40rem;"
+  >
+    <div class="flex flex-wrap gap-8 items-center">
+      <Logo name="Responsive" image={logoMark} height="3rem" rowFrom="md" />
+      <div style="inline-size: 12rem">
+        <Logo name="Acme" image={logoWordmark} nameDisplay="hidden" fill />
+      </div>
+    </div>
+  </div>
+  <a id="logo" class="sr-only" href="#logo">
+    Logo demo
+  </a>
 
   <h3>Multi field</h3>
   <wc-multifield

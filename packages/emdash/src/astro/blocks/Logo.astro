@@ -1,0 +1,48 @@
+---
+/**
+ * One brand mark on the framework's `.logo` primitive: a thin adapter over `@getvitops/astro`'s
+ * `<Logo />`, which owns the markup and the accessible-name rules (the visible name, the alt, or
+ * a tooltip). A logo needs a name: with no name there is nothing to read or to link, so nothing
+ * renders.
+ */
+import Logo from '@getvitops/astro/components/Logo.astro';
+import { rootAttrs } from './attrs.ts';
+import { resolveBlockValue, safeHref, text } from './value.ts';
+
+interface Value {
+  name?: string;
+  image?: string;
+  href?: string;
+  nameDisplay?: string;
+  layout?: string;
+  rowFrom?: string;
+  nameFirst?: boolean;
+  fill?: boolean;
+  size?: string;
+}
+
+const HEIGHTS: Record<string, string> = { sm: '1.75rem', md: '2.5rem', lg: '3.5rem' };
+const NAME_DISPLAY = ['visible', 'hidden', 'tooltip'] as const;
+const LAYOUTS = ['stack', 'row', 'overlay'] as const;
+const BREAKPOINTS = ['sm', 'md', 'lg'] as const;
+
+const value = resolveBlockValue<Value>(Astro.props);
+const name = text(value.name);
+const image = safeHref(value.image) || undefined;
+const root = rootAttrs(value);
+---
+
+{name && (
+  <Logo
+    {...root}
+    name={name}
+    image={image}
+    href={safeHref(value.href) || undefined}
+    nameDisplay={NAME_DISPLAY.find((d) => d === value.nameDisplay)}
+    layout={LAYOUTS.find((l) => l === value.layout)}
+    rowFrom={BREAKPOINTS.find((bp) => bp === value.rowFrom)}
+    nameFirst={Boolean(value.nameFirst)}
+    fill={Boolean(value.fill)}
+    height={HEIGHTS[text(value.size)]}
+  />
+)}

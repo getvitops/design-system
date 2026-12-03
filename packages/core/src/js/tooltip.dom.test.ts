@@ -111,3 +111,27 @@ describe('a toggletip', () => {
     expect(el('more-tip').hasAttribute('data-pinned')).toBe(false);
   });
 });
+
+describe('a .logo--tooltip name', () => {
+  it('Escape dismisses it while focus is inside, and leaving the logo restores it', () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<a class="logo logo--tooltip" id="logo" href="/x"><span class="logo__name" aria-hidden="true">Acme</span></a>',
+    );
+    const logo = el('logo');
+    logo.focus();
+    escape();
+    expect(logo.hasAttribute('data-dismissed')).toBe(true);
+    fire(logo, 'focusout');
+    expect(logo.hasAttribute('data-dismissed')).toBe(false);
+  });
+
+  it('leaves a logo the pointer and focus are not on alone', () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<a class="logo logo--tooltip" id="logo" href="/x"><span class="logo__name">Acme</span></a>',
+    );
+    escape();
+    expect(el('logo').hasAttribute('data-dismissed')).toBe(false);
+  });
+});

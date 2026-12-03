@@ -17,6 +17,7 @@ import Form from './Form.astro';
 import head from './head.stub.ts';
 import { SAMPLE_FORM_BLOCK } from './form.sample.ts';
 import Hero from './Hero.astro';
+import Logo from './Logo.astro';
 import Logos from './Logos.astro';
 import Pricing from './Pricing.astro';
 import Stats from './Stats.astro';
@@ -119,7 +120,25 @@ describe('vitops_logos', () => {
     expect(html).toContain('aria-label="Key partners"');
     expect(html).toContain('logos--grayscale');
     expect(html).toContain('alt="Acme"');
-    expect(html).toContain('<a href="/acme">');
+    expect(html).toContain('<a href="/acme" class="logo"');
+  });
+
+  it('defaults an image entry to a hidden name, and honours nameDisplay per entry', async () => {
+    const html = await render(Logos, {
+      logos: [
+        { image: '/a.svg', alt: 'Acme' },
+        { image: '/b.svg', alt: 'Beta', nameDisplay: 'visible' },
+        { image: '/c.svg', alt: 'Gamma', nameDisplay: 'tooltip' },
+      ],
+      layout: 'row',
+      rowFrom: 'md',
+    });
+    expect(html).toContain('alt="Acme"');
+    expect(html).toContain('<span class="logo__name">Beta</span>');
+    expect(html).toContain('logo--tooltip');
+    expect(html).toContain('logo--row');
+    // `rowFrom` is ignored for a row.
+    expect(html).not.toContain('md-flex-row');
   });
 
   it('shows the name as text when an entry has no image, linked or not', async () => {
@@ -131,15 +150,44 @@ describe('vitops_logos', () => {
         { image: '', alt: '' },
       ],
     });
-    expect(html).toContain('<span class="logos__name font-heading">Acme Partners</span>');
-    expect(html).toContain('<span class="logos__name font-heading">Beta Group</span>');
-    expect(html).toContain('<a href="/acme"><span');
+    expect(html).toContain('<span class="logo__name">Acme Partners</span>');
+    expect(html).toContain('<span class="logo__name">Beta Group</span>');
+    expect(html).toContain('<a href="/acme" class="logo"');
     expect(html).toContain('alt="Gamma"');
     expect(html.match(/logos__item/g)).toHaveLength(3);
   });
 
   it('renders nothing with no logos', async () => {
     expect((await render(Logos, { logos: [] })).trim()).toBe('');
+  });
+});
+
+describe('vitops_logo', () => {
+  it('renders one brand through <Logo>, validating every closed field', async () => {
+    const html = await render(Logo, {
+      name: 'Acme',
+      image: '/a.svg',
+      nameDisplay: 'hidden',
+      layout: 'bogus',
+      rowFrom: 'md',
+      fill: true,
+      size: 'lg',
+    });
+    expect(html).toContain('alt="Acme"');
+    expect(html).toContain('md-flex-row');
+    expect(html).toContain('logo--fill');
+    expect(html).toContain('--logo-height: 3.5rem');
+  });
+
+  it('drops an unsafe image or link, and renders nothing without a name', async () => {
+    const html = await render(Logo, {
+      name: 'Acme',
+      image: 'javascript:alert(1)',
+      href: 'javascript:x',
+    });
+    expect(html).not.toContain('javascript:');
+    expect(html).toContain('<span class="logo__name">Acme</span>');
+    expect((await render(Logo, { image: '/a.svg' })).trim()).toBe('');
   });
 });
 

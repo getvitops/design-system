@@ -78,6 +78,7 @@
     "src/components/ReviewCard.astro",
     "src/components/ReviewCardBody.astro",
     "src/components/Marquee.astro",
+    "src/components/Logo.astro",
     "src/components/ContactForm.astro",
     "src/components/footer.ts"
   ],
@@ -151,6 +152,7 @@
     "./components/tree.ts": "./src/components/tree.ts",
     "./components/ReviewCard.astro": "./src/components/ReviewCard.astro",
     "./components/Marquee.astro": "./src/components/Marquee.astro",
+    "./components/Logo.astro": "./src/components/Logo.astro",
     "./schemas/*": "./src/schemas/*",
     "./package.json": "./package.json"
   },
