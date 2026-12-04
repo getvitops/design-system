@@ -37,6 +37,7 @@ Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change
 
 - **Pricing plan cards stack to one column in a narrow container** (`@getvitops/core`, `generator`; **all formats**). The grid had no narrow breakpoint, so a two-plan row stayed two-up on a phone.
 - **EmDash's native table follows the site's surface and border tokens** (`@getvitops/core`, `generator`; **all formats**) instead of light fallback colours, which were wrong on a dark scheme.
+- **The CSS purge keeps the theme editor's rules when a page mounts `<wc-theme-editor>`** (`@getvitops/utils`; `css`/`tailwind` formats, **all formats** of the CSS it protects). The editor renders its markup at runtime and its bundle was never scanned, so its `.ed-*` rules were purged: group titles lost their layout and every icon painted as a solid square. The bundle is scanned only when a built page contains the element; a page without it is purged as before. **Migration:** none; rebuild.
 - **The `data-dismissed` state is on the CSS-purge safelist** (`@getvitops/utils`), so the purge keeps `.logo--tooltip`'s Escape-dismiss rule.
 - **The `docs:e2e` specs run against the unpurged stylesheet** (repo only; nothing ships). Four specs inject elements at runtime and failed only because the purge had dropped those rules.
 

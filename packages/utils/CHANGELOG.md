@@ -4,6 +4,8 @@
 
 ### Patch Changes
 
+- **The CSS purge keeps the theme editor's rules when a page mounts `<wc-theme-editor>`** (`./purge`; `css`/`tailwind` formats, **all formats** of the pattern CSS it protects). The editor renders its section, icon and toolbar markup at runtime and its bundle was never scanned, so its `.ed-*` rules were purged: group titles lost their layout and every icon mask painted as a solid square. The bundle is now scanned only when a built page contains `<wc-theme-editor`; a page without it is purged as before. **Migration:** none; rebuild.
+- **`data-dismissed` is on the purge safelist**, so `.logo--tooltip`'s Escape-dismiss rule is kept.
 - @getvitops/config@9.0.0-alpha.16
 
 ## 9.0.0-alpha.15

@@ -88,11 +88,15 @@ export async function purgeBuildOutput(options: PurgeBuildOptions): Promise<Purg
   for (const html of pages.values())
     for (const match of html.matchAll(/href="(\/_astro\/[^"]+\.css)"/g)) linked.add(match[1]!);
 
-  // The theme editor is tooling and its classes are not on any visitor-facing page.
-  const js = walk(join(clientDir, options.scriptsDir ?? 'vitops'), '.js')
-    .filter((file) => !/[\\/]editor\.js$/.test(file))
-    .map((file) => readFileSync(file, 'utf8'));
   const html = [...pages.values()];
+  // The theme editor is opt-in tooling, so its bundle is scanned only when a built page mounts
+  // `<wc-theme-editor>`. It renders its section, icon and toolbar markup at runtime, so without
+  // this its rules are purged and the panel loses its layout and its icon masks (each icon then
+  // paints as a solid square).
+  const usesEditor = html.some((page) => page.includes('<wc-theme-editor'));
+  const js = walk(join(clientDir, options.scriptsDir ?? 'vitops'), '.js')
+    .filter((file) => usesEditor || !/[\\/]editor\.js$/.test(file))
+    .map((file) => readFileSync(file, 'utf8'));
 
   const reports: PurgeSheetReport[] = [];
   for (const href of linked) {
