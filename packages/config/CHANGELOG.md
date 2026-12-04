@@ -1,5 +1,7 @@
 # @getvitops/config
 
+## 9.0.0-alpha.16
+
 ## 9.0.0-alpha.15
 
 ## 9.0.0-alpha.14

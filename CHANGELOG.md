@@ -11,6 +11,35 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## 9.0.0-alpha.16 (+ `@getvitops/emdash` 2.0.0-alpha.17, `@getvitops/create` 0.9.0-alpha.13, `@getvitops/skills` 0.1.0-alpha.7) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/config` or `@getvitops/vite`** beyond the `fixed` version bump, and `@getvitops/utils` changes only by the purge-safelist entry under Fixed. Two things change behaviour for an existing EmDash site: public pages render on demand (the template; a site migrates by hand, below) and `sub` in `vitops_section` now renders `*accent*`. Every new block option defaults to the previous output.
+
+**Breaking / behaviour changes**
+
+- **EmDash pages render on demand and are cached at the edge, so a publish is live on the next request** (`@getvitops/emdash`, `astro`, `cli`, `create`; no CSS change, **all formats unaffected**). The scaffolded template no longer prerenders its content routes. **Migration for an existing site:** delete the `prerender` exports and `getStaticPaths`, add `cache` / `routeRules` from `vitopsHosting()` plus `toolbar: 'client'` to `astro.config.mjs`, add `src/middleware.ts` (`vitopsHeaders`, `designSavePurge`), and drop `pull-content`, `prepare-local-db`, `prepare-db` in the deploy scripts and the `emdash-publish` dispatch trigger. The reusable workflows run those scripts only when the site defines them, so an un-migrated site keeps deploying. Details are in the `@getvitops/emdash` and `@getvitops/astro` changelogs.
+- **`vitops_section` is block-type version 3** (`@getvitops/emdash`, `create`). Adds `attach` and `split_align`; versions 1 and 2 stay as shipped. **Migration:** re-seed, or run the site's `apply-block-types`, to add the two fields; existing sections render as before. **Behaviour change:** the lead-in (`sub`) now renders `*accent*` like the heading, so a lead-in containing literal asterisks shows an accent.
+
+**Added**
+
+- **The HTML block renders with the whole framework** (`@getvitops/emdash`). An inline HTML block gets Tier 1 classes, shipped `wc-*` elements, inline `svg`, `button` / `details` / `dialog`, `aria-*` and its `css` field (emitted unscoped: prefix selectors with a section `anchor`). A CSS field with `url(`, `@import`, `@font-face`, a `\` escape or `<` is dropped whole. Anyone who can edit content may write HTML-block CSS, as in EmDash.
+- **Options on existing blocks** (`@getvitops/core`, `generator`, `emdash`; pattern CSS reaches **all formats**):
+  - `vitops_stats` `layout: inline` puts the figure beside its text (`.stats--inline`, `--stats-max-inline-size`).
+  - `vitops_section` `attach: close | flush` closes the gap to the section above (the section above trims its own padding through `:has()`, so nothing overlaps; an engine without `:has()` keeps the larger gap), and `split_align: title` starts a split section's body level with the heading.
+  - `vitops_cards`: the title element can be `p` or `span`; per-card `eyebrow` and checklist `marker`; blank lines in a body make paragraphs (one paragraph keeps its single `<p>`); tags no longer stretch into tall ovals.
+  - `vitops_steps`: `layout: grid`, `variant`, `size: compact` and `fill: scroll` (the existing `steps--animated`, now reachable without `className`).
+  - `.list--marker` with `--list-marker`, `--callout-text-measure`, `--callout-title-size`, `--details-marker-color`.
+- **`vitops_flow` block and the `.flow` pattern** (`@getvitops/emdash`, `core`, `generator`; **all formats**, about 0.5 KB gzipped). Boxed steps joined by a labelled connector line; it wraps onto new lines by itself, and `flow--column` forces a column with down arrows.
+- **`.logo` primitive, `<Logo>` and the `vitops_logo` block** (`@getvitops/core`, `astro`, `emdash`, `generator`; **all formats**). One brand mark, an image and a name, placed in a `.logos` row, a marquee, a banner or a footer. `vitops_logos` renders each entry through `<Logo>` and gains a per-entry `nameDisplay` (`visible` | `hidden` | `tooltip`); the tooltip name dismisses on Escape through `deferred.js`. **Migration:** none; existing `vitops_logos` content renders as before, and a linked entry's `<a>` now carries `class="logo"`.
+- **`@getvitops/skills`:** `emdash-building-pages` gains `recipes.md` (block options and scoped-CSS recipes for status rows, mock window frames and multi-column flows); `emdash-custom-blocks` states the bar for a new block and the HTML-block ladder.
+
+**Fixed**
+
+- **Pricing plan cards stack to one column in a narrow container** (`@getvitops/core`, `generator`; **all formats**). The grid had no narrow breakpoint, so a two-plan row stayed two-up on a phone.
+- **EmDash's native table follows the site's surface and border tokens** (`@getvitops/core`, `generator`; **all formats**) instead of light fallback colours, which were wrong on a dark scheme.
+- **The `data-dismissed` state is on the CSS-purge safelist** (`@getvitops/utils`), so the purge keeps `.logo--tooltip`'s Escape-dismiss rule.
+- **The `docs:e2e` specs run against the unpurged stylesheet** (repo only; nothing ships). Four specs inject elements at runtime and failed only because the purge had dropped those rules.
+
 ## 9.0.0-alpha.15 (+ `@getvitops/emdash` 2.0.0-alpha.16, `@getvitops/create` 0.9.0-alpha.12) — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. `@getvitops/config` and `@getvitops/vite` carry **no consumer-facing change** beyond the `fixed` version bump. Two defaults change for existing sites (on-demand component loading and CSS purge, below); both have a one-line opt-out. Migrations are listed against the entries that need them.
