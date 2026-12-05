@@ -242,6 +242,21 @@ describe('deliverToCampaigns — Zoho Campaigns', () => {
     expect(result?.ok).toBe(true);
   });
 
+  it('routes the Canadian data centre to campaigns.zohocloud.ca', async () => {
+    const fetchMock = handler(() => json({ status: 'success', code: '0', message: 'ok' }));
+    await deliverToCampaigns(
+      form({ email: 'a@b.ca', subscribe: 'on' }),
+      { ...zohoConfig, zohoCampaigns: { dataCenter: 'ca' } },
+      {
+        credentials: zohoCreds,
+        fetch: fetchMock as unknown as typeof fetch,
+      },
+    );
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]![0]).toContain('accounts.zohocloud.ca/oauth/v2/token');
+    expect(calls[1]![0]).toBe('https://campaigns.zohocloud.ca/api/v1.1/json/listsubscribe');
+  });
+
   it('classifies on the body, because Zoho answers 200 for failures', async () => {
     const fetchMock = handler(() =>
       json({ status: 'error', code: '2001', message: 'List not found' }, 200),

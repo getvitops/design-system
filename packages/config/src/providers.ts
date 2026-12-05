@@ -52,8 +52,7 @@ export const CAMPAIGN_PROVIDERS = ['zoho-campaigns', 'sendfox'] as const;
 export type CampaignProviderConfig = (typeof CAMPAIGN_PROVIDERS)[number];
 
 /**
- * Zoho data centres whose Campaigns API host is documented. A narrower list than
- * `BIGIN_DATA_CENTERS` on purpose: Zoho's Campaigns docs name no Canadian host, and a guessed
- * one would fail at first submission rather than at validation.
+ * Zoho data centres whose Campaigns API host is known. `ca` is `campaigns.zohocloud.ca`, verified
+ * against a live Canadian account rather than Zoho's docs (which name no Canadian host).
  */
-export const ZOHO_CAMPAIGNS_DATA_CENTERS = ['com', 'eu', 'in', 'com.au', 'jp'] as const;
+export const ZOHO_CAMPAIGNS_DATA_CENTERS = ['com', 'ca', 'eu', 'in', 'com.au', 'jp'] as const;
