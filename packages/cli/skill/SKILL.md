@@ -143,6 +143,8 @@ never stale and always names the project's actual tokens. (If `vitops` isn't on 
   applying them one at a time compounds them); everything else it reports needs a decision
   and is left alone.
 - Every subcommand takes `-h` / `--help`.
+- Judging whether a design is good, or deciding something the system doesn't cover, is in the
+  `vitops-ux-laws` skill (Laws of UX). It is not a step in ordinary styling work.
 
 **The config may be a `design-system.json` or the site config that embeds one.** Every
 `--input` (and the Vite plugin / Astro integration equivalent) accepts either; a site

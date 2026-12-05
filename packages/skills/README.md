@@ -49,6 +49,7 @@ Names carry scope: `emdash-*` only apply to an EmDash site, `vitops-*` to any si
 | `vitops-accessibility`       | Everyday accessibility practice plus dated AODA / federal / Quebec / EU topic files            |
 | `vitops-privacy`             | CASL, PIPEDA, Quebec Law 25, other provinces and GDPR, tied to the consent gate and legal docs |
 | `emdash-building-pages`      | Authoring pages from `vitops_*` blocks: nesting, page opener, escape hatches, `site.chrome`    |
+| `vitops-ux-laws`             | Judging whether a design is good, or deciding what the system doesn't cover, via Laws of UX    |
 
 The `vitops-design-system` skill still ships with `@getvitops/cli` and is linked by `vitops agents`.
 
