@@ -91,12 +91,24 @@ describe('validateConfig on site.campaigns', () => {
     ).toBeGreaterThan(0);
   });
 
-  test('rejects a Canadian Zoho Campaigns data centre, whose API host is undocumented', () => {
+  test('accepts the Canadian Zoho Campaigns data centre', () => {
     expect(
       errorsFor(
         fixture({
           provider: 'zoho-campaigns',
           zohoCampaigns: { dataCenter: 'ca' },
+          lists: { b: { label: 'B', zohoCampaigns: { listKey: 'k' } } },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('rejects a Zoho Campaigns data centre with no known API host', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'zoho-campaigns',
+          zohoCampaigns: { dataCenter: 'sa' },
           lists: { b: { label: 'B', zohoCampaigns: { listKey: 'k' } } },
         }),
       ).length,
