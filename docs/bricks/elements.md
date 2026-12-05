@@ -313,8 +313,8 @@ shows the two columns stacked (upgrade happens client-side via dist/elements.js)
 ## Color Scheme Toggle — `vitops-color-scheme-toggle` · not nestable
 
 Renders the <wc-color-scheme-toggle> Lit component (src/web-components/WCColorSchemeToggle.ts):
-a segmented System / Light / Dark theme toggle, hidden until JS loads. Optionally seed
-the initial `scheme`.
+a System / Light / Dark theme toggle (buttons or dropdown, with or without text), hidden until
+JS loads. Optionally seed the initial `scheme`.
 
 Non-nestable: PHP render() runs in the builder canvas too, so the toggle upgrades
 live while editing.
@@ -322,6 +322,8 @@ live while editing.
 **Controls**
 
 - **Initial scheme** (select, placeholder `System`) — Options: `System`, `Light`, `Dark`.
+- **Form** (select, placeholder `Buttons`) — Options: `Buttons`, `Dropdown`, `Dropdown on narrow, buttons on wide`.
+- **Text** (select, placeholder `When there is room`) — Options: `When there is room`, `Always`, `Icons only`.
 
 **Keywords:** color, scheme, theme, dark, light, toggle.
 
