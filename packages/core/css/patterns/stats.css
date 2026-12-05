@@ -61,4 +61,32 @@
     border-radius: var(--br-card, var(--br-card-group, var(--br-default)));
     background-color: var(--tone-bg, transparent);
   }
+
+  /* Figure left, spanning every text line; the group, label and delta stack beside it. Only where
+     the container has room: in a narrow one the figure would squeeze its text into a sliver, so it
+     stays stacked above it. */
+  @container (min-width: 32rem) {
+    &.stats--inline .stats__item {
+      /* `max-content`, not `auto`: the figure sits beside its text on one line. (An `auto` track
+         shrank to the longest word here, because the display role's `text-wrap: balance` sits in a
+         later layer and beats any `white-space: nowrap` set by this pattern.) */
+      grid-template-columns: max-content minmax(0, 1fr);
+      column-gap: var(--stats-inline-gap, 1.75rem);
+      align-items: center;
+
+      > .stats__figure {
+        grid-column: 1;
+        grid-row: 1 / span 3;
+      }
+
+      > :not(.stats__figure) {
+        grid-column: 2;
+      }
+    }
+  }
+}
+
+/* A lone card (a single stat that belongs to the paragraph above it) should not stretch the row. */
+.stats:has(> :only-child) {
+  max-inline-size: var(--stats-max-inline-size, none);
 }

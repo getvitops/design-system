@@ -36,6 +36,7 @@ import {
   type TypographyRole,
   blockSet,
   decls,
+  journeyRules,
   STATE_DEFAULT,
   BREAKPOINTS,
   gapUtilities,
@@ -89,7 +90,7 @@ export interface GenerateOptions {
    * The config to build from — a path, or an already-parsed object.
    *
    * **Either kind is accepted.** A bare `design-system.json`, or the larger
-   * `Config` that embeds one (commonly `company.json` / `site.json`), in
+   * `Config` that embeds one (commonly `company.json` / `vitops.json`), in
    * which case the design system is `designSystem.themes[theme]` with its
    * `extends` chain resolved. The two are told apart by shape, not by filename —
    * see `isConfig`.
@@ -366,6 +367,10 @@ function emitTailwind(ctx: TwCtx): string {
     );
     util.push(`@utility flip-${name} {\n${decls(flip)}\n}`);
   }
+  // Composed journeys (`fade-slide-journey`) — the css path emits these as
+  // `.<parts>-journey`; same rules, same source (`journeyRules`).
+  for (const j of journeyRules(ds.animations))
+    util.push(`@utility ${j.name} {\n${decls(j.decls)}\n}`);
   util.push(`\n/* Split — internal fractions (pair split with a ratio) */`);
   // The `.split` PATTERN itself is not here — it is emitted into `@layer
   // components` with the rest of the structure, so `flex-col` beats it by layer
@@ -388,6 +393,7 @@ function emitTailwind(ctx: TwCtx): string {
     `@utility split-reverse {\n  reading-flow: flex-visual;\n  & > :first-child { order: 1; }\n}`,
   );
   const RATIOS: [number, number][] = [
+    [1, 1],
     [1, 2],
     [2, 1],
     [1, 3],
@@ -541,7 +547,7 @@ body {
    argument (0-1-1), so this beats the paragraph-to-list pairs above (0-1-2 would not tie it).
    Classless \`ul\`/\`ol\` stay prose. A form's own \`.rhythm\` holds \`div\` fields, which are not listed,
    so its tight field spacing is untouched. */
-.rhythm > * + :is(wc-cards, ul[class], ol[class], details, form, table, figure, .accordion, .section__body) {
+.rhythm > * + :is(wc-cards, ul[class], ol[class], details, form, table, figure, .accordion, .section__body, .form-block, .callout, .logos-block) {
   margin-top: calc(var(--rhythm-base) * var(--rhythm-block));
 }
 /* A row of buttons after the lead. */
@@ -549,8 +555,10 @@ body {
   margin-top: calc(var(--rhythm-base) * var(--rhythm-block-action));
 }
 /* A bare link is inline, and an inline box ignores \`margin-top\`, so it sat flush under the
-   paragraph above. Buttons (\`.cta\`, \`.btn\`) are inline-flex and already space. */
-.rhythm > :where(a:not(.cta, .btn)) {
+   paragraph above. Buttons (\`.cta\`, \`.btn\`) are inline-flex and already space.
+   Not on a \`<p>\`: it holds only phrasing content, so its links are inline text and blockifying
+   them breaks the sentence onto one line per link. */
+.rhythm:not(p) > :where(a:not(.cta, .btn)) {
   display: block;
   inline-size: fit-content;
 }
@@ -613,6 +621,21 @@ body {
 }
 .split > :nth-child(2):last-child {
   flex-basis: ${splitBasis('--_split-b')};
+}
+/* Stacks the pair below md of the nearest container, in every format (mirrors layout.css). */
+.split-responsive {
+  @container (width < 48rem) {
+    flex-direction: column;
+    --_flex-direction: column;
+    & > *,
+    & > :first-child,
+    & > :last-child,
+    & > :first-child:nth-last-child(2),
+    & > :nth-child(2):last-child {
+      flex: 0 0 auto;
+      inline-size: 100%;
+    }
+  }
 }
 }
 `);

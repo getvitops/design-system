@@ -143,12 +143,18 @@ never stale and always names the project's actual tokens. (If `vitops` isn't on 
   applying them one at a time compounds them); everything else it reports needs a decision
   and is left alone.
 - Every subcommand takes `-h` / `--help`.
+- Judging whether a design is good, or deciding something the system doesn't cover, is in the
+  `vitops-ux-laws` skill (Laws of UX). It is not a step in ordinary styling work.
 
 **The config may be a `design-system.json` or the site config that embeds one.** Every
 `--input` (and the Vite plugin / Astro integration equivalent) accepts either; a site
 config holds the design system at `designSystem.themes.<name>`, selected with `--theme`.
-If this project keeps its tokens inside a `company.json` / `site.json`, point `--input`
+If this project keeps its tokens inside a `company.json` / `vitops.json`, point `--input`
 there — do not create a second file for the tooling's sake.
+
+The default config is `vitops.json`. Older sites called it `site.json`: if a command says
+`site.json was renamed to vitops.json`, run the `git mv` it prints and update the imports and
+`input` options that name the old file.
 
 ## Which tier provides a pattern
 
@@ -184,19 +190,24 @@ complete in the HTML. So the default is static, and the rule differs by project 
   only on the individual routes that genuinely need per-request work (a form `POST` handler,
   an auth-gated page, per-visitor content). Don't switch the whole site to `output: 'server'`
   for a couple of dynamic routes.
-- **An EmDash site:** `output: 'server'` is required (the admin, media/API routes, preview
-  and scheduled publishing all need a server), so prerendering is opt-in per route. Put
-  `export const prerender = true` on every page that doesn't need per-request data, and give
-  dynamic routes (`[slug].astro`, `[...slug].astro`) a `getStaticPaths()` that queries the
-  collection at build time. A route with no `prerender` export is re-rendered on every
-  request.
+- **An EmDash site:** `output: 'server'` with **route caching and no prerendering.** Public pages
+  render on demand and are cached at the edge; each route passes its EmDash `cacheHint` to
+  `setPageCache()` (`@getvitops/emdash/astro`), and a publish purges the tags it changed, so it is
+  live on the next request with no rebuild. Don't put `export const prerender = true` or
+  `getStaticPaths()` on a public route: that freezes widget areas, the design-system override and
+  content at build time. `vitopsHosting()` supplies the adapter and the cache.
 
-  A prerendered page reflects the database as of the last build, so publishing from the admin
-  needs a redeploy to appear. Leave a route server-rendered only where that is unacceptable —
-  the preview route, anything personalised, anything that must go live within seconds.
+Note `@astrojs/sitemap` lists prerendered routes only, so an on-demand route is missing from it.
+(EmDash serves its own sitemap from the database.)
 
-Note `@astrojs/sitemap` lists prerendered routes only, so an unmarked route on a server site
-is also missing from the sitemap. (EmDash serves its own sitemap from the database.)
+## CSS an editor can set from the CMS
+
+On an EmDash site an editor can restyle without a build, so prefer these over a code change, in
+order: **(0) a token override**: the `style` field on a block takes custom properties
+(`--p-card: 2rem`), and the design-system editor sets site-wide values; **(2) an HTML block**: Tier 1
+classes, shipped `wc-*` elements, inline `svg`, and its CSS tab (unscoped, so prefix selectors with
+the section's `anchor`). Neither needs a deploy. Site CSS in `src/site.css` is for what needs server
+data or logic. The `emdash-custom-blocks` skill has the full ladder.
 
 ## Fonts: vitops names them, it does not load them
 

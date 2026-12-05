@@ -1,6 +1,6 @@
 /**
  * End-to-end: scaffold an EmDash site, give it pages that use EVERY block, build it, serve the
- * prerendered output and run `vitops audit` against it.
+ * built Worker (on-demand rendering, like production) and run `vitops audit` against it.
  *
  *   node scripts/e2e-audit.mjs [--warn] [--pause] [--no-keep] [--audit-only | --serve-only]
  *                              [--pages /a,/b] [--out <dir>] [--port <n>] [--keep]
@@ -14,10 +14,12 @@
  * plugin Portable Text block and a `/landings/showcase` page composed of `vitops_section` block
  * types. The overlay seed is validated with `emdash seed --validate` before the build.
  *
- * Serving: the build's `dist/client` is served by `scripts/lib/static-server.mjs`, which also
- * applies `public/_headers`, so the report-only CSP and the security headers the audit runs
- * under are the real ones. Not `astro preview` (unverified against the Cloudflare adapter) and
- * not `wrangler dev` (needs workerd; everything audited is prerendered, so files are faithful).
+ * Serving: `astro preview` runs the built Worker in workerd against the local D1 that
+ * `vitops emdash prepare-db` migrated and seeded, so pages render on demand exactly as in
+ * production. The report-only CSP and security headers come from the site's own
+ * `src/middleware.ts`, which applies `public/_headers`. Edge-cache behaviour (purge on publish,
+ * `cf-cache-status`) is NOT exercised here: `astro dev`/preview have no Cloudflare cache, so check
+ * that on a deployed `-dev` worker.
  *
  * Exit code: the audit's (non-zero when a budget fails), or 1 when a setup step fails. `--warn`
  * is passed through, so findings are reported without failing — what CI uses today.
@@ -47,7 +49,6 @@ import {
   run,
   startRegistry,
 } from './lib/scaffold.mjs';
-import { serveStatic } from './lib/static-server.mjs';
 
 const TAG = 'e2e-audit';
 const argv = process.argv.slice(2);
@@ -72,6 +73,24 @@ if (pause && process.env.CI) {
 if (flag('audit-only') && serveOnly) {
   console.error(`[${TAG}] --audit-only and --serve-only are mutually exclusive`);
   process.exit(2);
+}
+
+/** `astro preview` on the built site, resolved once it answers `/`. */
+async function servePreview(cwd, port) {
+  const bin = existsSync(join(cwd, 'node_modules/.bin/astro'))
+    ? join(cwd, 'node_modules/.bin/astro')
+    : 'astro';
+  const child = spawn(bin, ['preview', '--port', String(port), '--host', '127.0.0.1'], {
+    cwd,
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  const url = `http://127.0.0.1:${port}`;
+  await until(
+    async () => (await fetch(`${url}/`)).status === 200,
+    `astro preview at ${url}`,
+    120_000,
+  );
+  return { url, stop: () => child.kill() };
 }
 
 const log = (m) => console.log(`\n[${TAG}] ${m}`);
@@ -121,8 +140,7 @@ try {
     copyFileSync(from, join(site, rel));
   }
 
-  // 3. Install, validate the overlaid seed, build. `pull-content` is skipped: the build
-  // prerenders from the seeded local D1, which is the content under test.
+  // 3. Install, validate the overlaid seed, seed the local D1 the preview reads, build.
   const step = (cmd, args, opts) => {
     const r = run(cmd, args, { cwd: site, tag: TAG, ...opts });
     if (!r.ok) throw new Error(`\`${cmd} ${args.join(' ')}\` failed`);
@@ -130,17 +148,15 @@ try {
   };
   step('vp', ['install']);
   step('vp', ['exec', 'emdash', 'seed', '--validate', 'seed/seed.json']);
-  // The template's own pre-build step: migrates and seeds the LOCAL D1 the build prerenders from.
-  step('vpr', ['prepare-local-db']);
+  // Migrates and seeds the LOCAL D1 (.wrangler/state) through `astro dev`'s dev-bypass setup. The
+  // pages render on demand from it, so it is the content under test. A build no longer reads it.
+  step('vp', ['exec', 'vitops', 'emdash', 'prepare-db']);
   step('vpr', ['build']);
 
-  // 4. Serve the prerendered output.
-  const client = join(site, 'dist', 'client');
-  if (!existsSync(join(client, 'index.html')))
-    throw new Error(`no prerendered ${client}/index.html`);
+  // 4. Serve the built Worker.
   const port = Number(opt('port')) || (await freePort());
-  server = await serveStatic(client, port);
-  log(`serving ${client} at ${server.url} (${server.headerRules} _headers rule(s) applied)`);
+  server = await servePreview(site, port);
+  log(`serving the built Worker at ${server.url}`);
 
   // 5. The audit, with this checkout's built CLI.
   if (!serveOnly) {

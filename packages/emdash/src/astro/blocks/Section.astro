@@ -50,6 +50,8 @@ interface Value {
   secondary_href?: string;
   stack?: string;
   backdrop?: unknown;
+  attach?: string;
+  split_align?: string;
 }
 
 const WIDTHS: Record<string, string> = {
@@ -58,6 +60,15 @@ const WIDTHS: Record<string, string> = {
   fullbleed: 'fullbleed',
 };
 
+// `attach` pulls a section toward the one above it (a link strip or stat card that belongs to a
+// panel). Closed table: a class name is never built from a field value.
+const ATTACH: Record<string, string> = {
+  close: 'region--attach-close',
+  flush: 'region--attach-flush',
+};
+
+// Passed down by `<VitopsContent components={…}>` so a site's block overrides reach blocks inside a band.
+const components = (Astro.props as { components?: Record<string, unknown> }).components;
 const value = resolveBlockValue<Value>(Astro.props);
 const kicker = text(value.kicker);
 const heading = text(value.heading);
@@ -72,6 +83,12 @@ const solid = Boolean(value.solid);
 const layout = text(value.layout);
 const width = WIDTHS[text(value.width)];
 const headingRuns = accentRuns(heading);
+// `sub` takes the same `*accent*` marks as the heading.
+const subRuns = accentRuns(sub);
+const attach = ATTACH[text(value.attach)];
+// Only a split layout has columns to align; with `title` the kicker moves out of the head (and
+// into the first grid row), so the body can start level with the heading.
+const alignTitle = layout === 'split' && text(value.split_align) === 'title';
 const ctaLabel = text(value.cta_label);
 const ctaHref = safeHref(value.cta_href);
 const secondaryLabel = text(value.secondary_label);
@@ -102,19 +119,30 @@ import { rootAttrs } from './attrs.ts';
         tone.style && solid && 'tone--solid',
         backdrop && 'section--backdrop',
         layout === 'split' && 'section--split',
+        alignTitle && 'section--align-title',
         layout === 'center' && 'section--center',
+        attach,
       ],
       joinStyle(tone.style),
     )}
   >
     {backdrop && (
-      <BlockImage class="section__backdrop" src={backdrop} alt="" loading="lazy" decoding="async" />
+      <BlockImage
+        class="section__backdrop"
+        src={backdrop}
+        alt=""
+        ratio="16:9"
+        displayWidth={1920}
+        loading="lazy"
+        decoding="async"
+      />
     )}
     <div class="centered">
       <div class:list={['section__inner', width, stacked && 'rhythm']}>
+        {alignTitle && kicker && <p class="section__kicker font-eyebrow">{kicker}</p>}
         {hasHead && (
           <header class="section__head">
-            {kicker && <p class="section__kicker font-eyebrow">{kicker}</p>}
+            {!alignTitle && kicker && <p class="section__kicker font-eyebrow">{kicker}</p>}
             {heading && (
               <Heading class="section__title font-title">
                 {headingRuns.map((run) =>
@@ -122,7 +150,11 @@ import { rootAttrs } from './attrs.ts';
                 )}
               </Heading>
             )}
-            {sub && <p class="section__sub font-lead">{sub}</p>}
+            {sub && (
+              <p class="section__sub font-lead">
+                {subRuns.map((run) => (run.accent ? <em class="accent">{run.text}</em> : run.text))}
+              </p>
+            )}
             {hasActions && (
               <p class="section__actions cluster">
                 {ctaLabel && ctaHref && (
@@ -141,7 +173,7 @@ import { rootAttrs } from './attrs.ts';
         )}
         {body.length > 0 && (
           <div class="section__body">
-            <PortableText value={body} />
+            <PortableText value={body} components={components as never} />
             {missing.map((type) => (
               <template data-vitops-unrendered={type} />
             ))}

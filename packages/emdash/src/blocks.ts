@@ -18,6 +18,7 @@
 
 import type { PortableTextBlockConfig } from 'emdash';
 import { SEMANTIC_ICON_OPTIONS } from './icon-options.ts';
+import { REVEALS } from './astro/blocks/reveal.ts';
 import { SEMANTIC_TONES } from './astro/blocks/tone.ts';
 import { THEME_ROLES } from './block-types.ts';
 
@@ -81,6 +82,31 @@ function toneFields(): BlockKitFieldDef[] {
   ];
 }
 
+/**
+ * The staggered-entrance select for blocks made of repeated items (Cards, Steps, Stats). Its
+ * values are `REVEALS`' keys (`astro/blocks/reveal.ts` owns the classes; a test pins the two).
+ */
+function revealField(): BlockKitFieldDef {
+  const labels: Record<keyof typeof REVEALS, string> = {
+    fade: 'Fade in, one after another',
+    slide: 'Slide up, one after another',
+    'fade-slide': 'Fade and slide up, one after another',
+  };
+  return {
+    type: 'select',
+    action_id: 'reveal',
+    label: 'Entrance (items animate in as they scroll into view)',
+    initial_value: '',
+    options: [
+      { label: 'None', value: '' },
+      ...(Object.keys(REVEALS) as (keyof typeof REVEALS)[]).map((k) => ({
+        label: labels[k],
+        value: k,
+      })),
+    ],
+  };
+}
+
 /** Route that lists the site's widget areas for `vitops_widgetArea`'s `area` select. */
 export const WIDGET_AREAS_ROUTE = 'widget-areas/list';
 
@@ -129,6 +155,19 @@ const levelField = (initial: string): BlockKitFieldDef => ({
   label: 'Heading level',
   initial_value: initial,
   options: ['2', '3', '4', '5', '6'].map((n) => ({ label: `h${n}`, value: n })),
+});
+
+/** A card's title: a heading at h2–h6, or `p`/`span` when it is only a label and must stay out of the outline. */
+const cardTitleField = (initial: string): BlockKitFieldDef => ({
+  type: 'select',
+  action_id: 'level',
+  label: 'Title element (p or span: styled like a heading but not in the outline)',
+  initial_value: initial,
+  options: [
+    ...['2', '3', '4', '5', '6'].map((n) => ({ label: `h${n}`, value: n })),
+    { label: 'p (not a heading)', value: 'p' },
+    { label: 'span (not a heading)', value: 'span' },
+  ],
 });
 
 /**
@@ -385,6 +424,17 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         label: 'Thumbnail aspect ratio',
         initial_value: '1',
       },
+      {
+        type: 'select',
+        action_id: 'thumbSize',
+        label: 'Thumbnail size',
+        initial_value: 'small',
+        options: [
+          { label: 'Small', value: 'small' },
+          { label: 'Medium', value: 'medium' },
+          { label: 'Large', value: 'large' },
+        ],
+      },
       { type: 'toggle', action_id: 'loop', label: 'Wrap around at the ends', initial_value: false },
     ],
   },
@@ -401,11 +451,13 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         item_label: 'card',
         min_items: 1,
         fields: [
+          { type: 'text_input', action_id: 'eyebrow', label: 'Small label above the title' },
           { type: 'text_input', action_id: 'title', label: 'Title' },
           {
             type: 'text_input',
             action_id: 'body',
-            label: 'Text (write [link text](/url) for an inline link)',
+            label:
+              'Text (write [link text](/url) for an inline link; a blank line starts a new paragraph)',
             multiline: true,
           },
           { type: 'text_input', action_id: 'image', label: 'Image URL' },
@@ -429,9 +481,21 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           },
           {
             type: 'text_input',
+            action_id: 'tags',
+            label: 'Tags (panel style; one per line)',
+            multiline: true,
+          },
+          {
+            type: 'text_input',
             action_id: 'checklist',
             label: 'Checklist (panel style; one item per line)',
             multiline: true,
+          },
+          {
+            type: 'text_input',
+            action_id: 'marker',
+            label:
+              'Checklist marker (panel style; one or two characters instead of the tick, e.g. –)',
           },
           { type: 'text_input', action_id: 'ctaLabel', label: 'Button text (panel style)' },
           { type: 'text_input', action_id: 'ctaHref', label: 'Button URL (panel style)' },
@@ -447,7 +511,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           { label: 'Panels (tinted, with checklist and button)', value: 'panel' },
         ],
       },
-      levelField('3'),
+      cardTitleField('3'),
       ...toneFields(),
       {
         type: 'select',
@@ -461,6 +525,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           { label: '4', value: '4' },
         ],
       },
+      revealField(),
     ],
   },
   {
@@ -669,7 +734,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'location',
-        label: 'Location key (an organization.locations key from site.json; blank = the first)',
+        label: 'Location key (an organization.locations key from vitops.json; blank = the first)',
       },
       levelField('2'),
       ...toneFields(),
@@ -720,6 +785,36 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Centered', value: 'centered' },
           { label: 'Text and image side by side', value: 'split' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'align',
+        label: 'Text alignment (side by side)',
+        initial_value: 'center',
+        options: [
+          { label: 'Centered', value: 'center' },
+          { label: 'Left', value: 'start' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'width',
+        label: 'Width (side by side)',
+        initial_value: 'fullbleed',
+        options: [
+          { label: 'Edge to edge', value: 'fullbleed' },
+          { label: 'Page width, rounded image', value: 'spotlight' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'secondaryVariant',
+        label: 'Second button style',
+        initial_value: 'link',
+        options: [
+          { label: 'Text link', value: 'link' },
+          { label: 'Outlined button', value: 'btn' },
         ],
       },
       {
@@ -777,6 +872,75 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     ],
   },
   {
+    type: 'vitops_logo',
+    label: 'Logo',
+    placeholder: 'One brand: an image and a name',
+    category: 'Media',
+    fields: [
+      { type: 'text_input', action_id: 'name', label: 'Name' },
+      { type: 'text_input', action_id: 'image', label: 'Image URL (leave empty to show the name)' },
+      { type: 'text_input', action_id: 'href', label: 'Link URL (optional)' },
+      {
+        type: 'select',
+        action_id: 'nameDisplay',
+        label: 'Show the name',
+        initial_value: 'visible',
+        options: [
+          { label: 'Beside the logo', value: 'visible' },
+          { label: 'Hidden: the image already says it (wordmark)', value: 'hidden' },
+          { label: 'Tooltip on hover or focus', value: 'tooltip' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'layout',
+        label: 'Arrangement',
+        initial_value: 'stack',
+        options: [
+          { label: 'Name below the logo', value: 'stack' },
+          { label: 'Name beside the logo', value: 'row' },
+          { label: 'Name on top of the logo', value: 'overlay' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'rowFrom',
+        label: 'Name beside the logo from (below the logo before that)',
+        initial_value: '',
+        options: [
+          { label: 'Not responsive', value: '' },
+          { label: 'Small containers', value: 'sm' },
+          { label: 'Medium containers', value: 'md' },
+          { label: 'Large containers', value: 'lg' },
+        ],
+      },
+      {
+        type: 'toggle',
+        action_id: 'nameFirst',
+        label: 'Name before the logo',
+        initial_value: false,
+      },
+      {
+        type: 'toggle',
+        action_id: 'fill',
+        label: 'Fill the available width',
+        initial_value: false,
+      },
+      {
+        type: 'select',
+        action_id: 'size',
+        label: 'Logo height',
+        initial_value: '',
+        options: [
+          { label: 'Natural size', value: '' },
+          { label: 'Small', value: 'sm' },
+          { label: 'Medium', value: 'md' },
+          { label: 'Large', value: 'lg' },
+        ],
+      },
+    ],
+  },
+  {
     type: 'vitops_logos',
     label: 'Logos',
     placeholder: 'A still row of partner or client logos',
@@ -807,9 +971,42 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           {
             type: 'text_input',
             action_id: 'alt',
-            label: 'Name (alt text, or the text shown with no image)',
+            label: 'Name (alt text, shown text or tooltip, per the setting below)',
+          },
+          {
+            type: 'select',
+            action_id: 'nameDisplay',
+            label: 'Show the name',
+            initial_value: 'hidden',
+            options: [
+              { label: 'Hidden: the image already says it', value: 'hidden' },
+              { label: 'Beside the logo', value: 'visible' },
+              { label: 'Tooltip on hover or focus', value: 'tooltip' },
+            ],
           },
           { type: 'text_input', action_id: 'href', label: 'Link URL (optional)' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'layout',
+        label: 'Name position',
+        initial_value: 'stack',
+        options: [
+          { label: 'Below the logo', value: 'stack' },
+          { label: 'Beside the logo', value: 'row' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'rowFrom',
+        label: 'Beside the logo from (below the logo before that)',
+        initial_value: '',
+        options: [
+          { label: 'Not responsive', value: '' },
+          { label: 'Small containers', value: 'sm' },
+          { label: 'Medium containers', value: 'md' },
+          { label: 'Large containers', value: 'lg' },
         ],
       },
       { type: 'toggle', action_id: 'grayscale', label: 'Grey until hovered', initial_value: false },
@@ -857,6 +1054,79 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Stacked', value: 'column' },
           { label: 'Side by side when wide', value: 'row' },
+          { label: 'Cards in two columns when wide (no connector)', value: 'grid' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'variant',
+        label: 'Look',
+        initial_value: 'plain',
+        options: [
+          { label: 'Plain', value: 'plain' },
+          { label: 'Each step in a card', value: 'cards' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'size',
+        label: 'Size',
+        initial_value: 'default',
+        options: [
+          { label: 'Default', value: 'default' },
+          { label: 'Compact (small markers, dividers)', value: 'compact' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'fill',
+        label: 'As you scroll',
+        initial_value: 'none',
+        options: [
+          { label: 'Static', value: 'none' },
+          { label: 'Markers fill and the line draws as each step scrolls in', value: 'scroll' },
+        ],
+      },
+      revealField(),
+      ...toneFields(),
+    ],
+  },
+  {
+    /**
+     * Connected nodes ("Website form → CRM", "Search → Ad group → Page"): boxed steps joined by
+     * a short connector with an optional label. A row that wraps onto new lines when narrow.
+     */
+    type: 'vitops_flow',
+    label: 'Flow',
+    placeholder: 'Boxed steps joined by arrows: a process or an integration',
+    category: 'Sections',
+    fields: [
+      {
+        type: 'repeater',
+        action_id: 'nodes',
+        label: 'Steps',
+        item_label: 'step',
+        min_items: 2,
+        fields: [
+          { type: 'text_input', action_id: 'label', label: 'Name' },
+          { type: 'text_input', action_id: 'sub', label: 'Small line under the name (optional)' },
+        ],
+      },
+      {
+        type: 'text_input',
+        action_id: 'links',
+        label:
+          'Connector labels (one line per gap, in order; a blank line is a connector with no label)',
+        multiline: true,
+      },
+      {
+        type: 'select',
+        action_id: 'direction',
+        label: 'Direction',
+        initial_value: 'auto',
+        options: [
+          { label: 'In a row, wrapping onto new lines when narrow', value: 'auto' },
+          { label: 'Always a column, with down arrows', value: 'column' },
         ],
       },
       ...toneFields(),
@@ -911,11 +1181,22 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         ],
       },
       {
+        type: 'select',
+        action_id: 'layout',
+        label: 'Figure placement',
+        initial_value: 'stacked',
+        options: [
+          { label: 'Above the text', value: 'stacked' },
+          { label: 'Beside the text', value: 'inline' },
+        ],
+      },
+      {
         type: 'toggle',
         action_id: 'animate',
         label: 'Count up when scrolled into view',
         initial_value: true,
       },
+      revealField(),
       ...toneFields(),
     ],
   },
@@ -1135,6 +1416,23 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         type: 'text_input',
         action_id: 'action',
         label: 'Where the form posts (leave empty for /api/track)',
+      },
+      {
+        type: 'text_input',
+        action_id: 'subscribeList',
+        label:
+          'Email list to join (a list key from the site settings, e.g. waitlist; leave empty for none)',
+      },
+      {
+        type: 'text_input',
+        action_id: 'subscribeLabel',
+        label: 'Words next to the tick box, or the sign-up statement (empty: "Email me updates")',
+      },
+      {
+        type: 'toggle',
+        action_id: 'subscribeOnly',
+        label: 'Sign-up form only (the button itself is the opt-in; no tick box)',
+        initial_value: false,
       },
       ...toneFields(),
     ],
@@ -1360,6 +1658,7 @@ const ROW_TONE: Record<string, string> = {
   vitops_cards: 'cards',
   vitops_stats: 'stats',
   vitops_steps: 'steps',
+  vitops_flow: 'flow',
   vitops_hero: 'cards',
 };
 

@@ -136,3 +136,27 @@ table,
 }
 
 /* `<wc-entries>`' own display and its enhanced views are in entries.css. */
+
+/* EmDash's native table (`.emdash-table`, in `.emdash-table-wrapper`) already scrolls sideways and
+   keeps its own column widths. Its scoped styles colour it from generic names with light fallbacks
+   (#ddd, #f5f5f5, #fafafa), which are wrong on a dark scheme, so the three colours are restated in
+   the site's own tokens. Not a renderer override, and no token redefined (that namespace belongs to
+   the generator). */
+.emdash-table-wrapper .emdash-table {
+  th,
+  td {
+    border-color: var(--color-border-surface-muted);
+  }
+
+  th {
+    background: var(--color-bg-surface-muted);
+  }
+
+  tbody tr:nth-child(even) {
+    background: var(--color-bg-surface);
+  }
+
+  tbody tr:hover {
+    background: var(--color-bg-surface-muted);
+  }
+}

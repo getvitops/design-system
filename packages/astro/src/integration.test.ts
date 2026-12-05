@@ -214,8 +214,8 @@ describe('site.seo as the source of <Seo /> defaults', () => {
     };
     cfg.organization.name = 'Acme';
     cfg.site.seo = { titleTemplate: '%s · Acme', openGraph: { locale: 'en_CA' } };
-    writeFileSync(join(dir, 'site.json'), JSON.stringify(cfg));
-    const h = harness({ site: { input: 'site.json' } }, { root: pathToFileURL(`${dir}/`) });
+    writeFileSync(join(dir, 'vitops.json'), JSON.stringify(cfg));
+    const h = harness({ site: { input: 'vitops.json' } }, { root: pathToFileURL(`${dir}/`) });
     await h.run();
     expect(headData(h.updates).seo).toMatchObject({
       siteName: 'Acme',
@@ -228,9 +228,9 @@ describe('site.seo as the source of <Seo /> defaults', () => {
     const dir = mkdtempSync(join(tmpdir(), 'vitops-seo-'));
     const cfg = defaultSiteConfig() as unknown as { site: Record<string, unknown> };
     cfg.site.seo = { titleTemplate: '%s · Acme', siteName: 'Acme' };
-    writeFileSync(join(dir, 'site.json'), JSON.stringify(cfg));
+    writeFileSync(join(dir, 'vitops.json'), JSON.stringify(cfg));
     const h = harness(
-      { site: { input: 'site.json' }, seo: { siteName: 'Override' } },
+      { site: { input: 'vitops.json' }, seo: { siteName: 'Override' } },
       { root: pathToFileURL(`${dir}/`) },
     );
     await h.run();
@@ -541,6 +541,70 @@ describe('vitops({ analytics, consent })', () => {
     expect(headData(h.updates).consentPolicyUrl).toBe('/legal/cookies');
   });
 
+  it('defaults the banner link to /cookies on a config-driven site, and lets policyUrl win', async () => {
+    // The generated notice is written to `cookie-notice.*` but belongs at the short route the
+    // rest of the toolchain assumes. Only a site that reads a config gets the default: without
+    // one nothing generates the page, so a default would be a dead link.
+    const dir = mkdtempSync(join(tmpdir(), 'vitops-'));
+    writeFileSync(join(dir, 'vitops.json'), JSON.stringify({ site: {} }));
+    const ctx = { root: pathToFileURL(`${dir}/`), publicDir: pathToFileURL(`${dir}/public/`) };
+
+    const dflt = harness({ consent: true, site: { input: 'vitops.json' } }, ctx);
+    await dflt.run();
+    expect(headData(dflt.updates).consentPolicyUrl).toBe('/cookies');
+
+    const own = harness(
+      { consent: { policyUrl: '/legal/cookies' }, site: { input: 'vitops.json' } },
+      ctx,
+    );
+    await own.run();
+    expect(headData(own.updates).consentPolicyUrl).toBe('/legal/cookies');
+
+    const bare = harness({ consent: true }, scratch());
+    await bare.run();
+    expect(headData(bare.updates).consentPolicyUrl).toBeNull();
+  });
+
+  it('loads elements on demand by default, and eagerly when asked', async () => {
+    const auto = harness({}, scratch());
+    await auto.run();
+    expect(headData(auto.updates).componentLoading).toBe('auto');
+
+    const eager = harness({ componentLoading: 'eager' }, scratch());
+    await eager.run();
+    expect(headData(eager.updates).componentLoading).toBe('eager');
+  });
+
+  it('copies the loader, both entries, per-element modules and shared chunks', async () => {
+    const dir = scratch();
+    const h = harness({}, dir);
+    await h.run();
+    const dest = join(fileURLToPath(dir.publicDir), 'vitops');
+    // Skipped rather than failed when core hasn't been built (the integration warns then).
+    if (existsSync(dest)) {
+      for (const f of ['loader.js', 'elements.js', 'elements/manifest.json', 'chunks'])
+        expect(existsSync(join(dest, f)), f).toBe(true);
+      expect(existsSync(join(dest, 'polyfills'))).toBe(false);
+    }
+  });
+
+  it('omits the stored colour-scheme bootstrap on a dark-only site', async () => {
+    // A dark-only build emits no light appearance, so a `light` value saved by another Vitops site
+    // on the same origin (localhost ports are shared) would render every untoned band white.
+    const dir = mkdtempSync(join(tmpdir(), 'vitops-'));
+    const ctx = { root: pathToFileURL(`${dir}/`), publicDir: pathToFileURL(`${dir}/public/`) };
+    const cfg = defaultSiteConfig() as unknown as { designSystem: Record<string, unknown> };
+    cfg.designSystem.defaultColorScheme = 'dark';
+    writeFileSync(join(dir, 'vitops.json'), JSON.stringify(cfg));
+    const dark = harness({ site: { input: 'vitops.json' } }, ctx);
+    await dark.run();
+    expect(headData(dark.updates).darkOnly).toBe(true);
+
+    const bare = harness({}, scratch());
+    await bare.run();
+    expect(headData(bare.updates).darkOnly).toBe(false);
+  });
+
   it('copies consent.js even with webComponents off', async () => {
     // The gate decides whether third-party tags run, so switching off the element
     // runtime must not silently switch off consent along with it.
@@ -563,7 +627,7 @@ describe('vitops({ analytics, consent })', () => {
    */
   it('warns when a provider is missing from the site config the legal docs render from', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vitops-'));
-    const input = join(dir, 'site.json');
+    const input = join(dir, 'vitops.json');
     writeFileSync(
       input,
       JSON.stringify({ site: { analytics: { plausibleDomain: 'example.com' } } }),
@@ -581,7 +645,7 @@ describe('vitops({ analytics, consent })', () => {
 
   it('stays quiet when the site config declares every configured provider', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vitops-'));
-    const input = join(dir, 'site.json');
+    const input = join(dir, 'vitops.json');
     writeFileSync(input, JSON.stringify({ site: { analytics: { clarityId: 'abc' } } }));
 
     const h = harness(

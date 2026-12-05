@@ -1,0 +1,92 @@
+/**
+ * Flow — connected steps of a process or integration ("Website form → CRM", "Search → Ad
+ * group → Page"): boxed nodes joined by a short connector that may carry a label. It is an
+ * ordered list, so the order is announced with no CSS; the connector line is decoration, and a
+ * connector's label is real text inside the node it follows.
+ *
+ * It wraps by itself: nodes sit in a row while they fit and flow onto the next line when they
+ * do not, in a wide page or a narrow cell alike. No container query, so it never depends on an
+ * ancestor being a container. Because a wrapped node may sit beside its neighbour or under it,
+ * the connector is a direction-neutral line, never an arrow. `--column` forces one node per row
+ * and, as the direction is then known, draws a down arrow.
+ */
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--flow-gap, 0.75rem 0);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  .flow__item {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+  }
+
+  .flow__node {
+    display: grid;
+    gap: 0.125rem;
+    min-inline-size: 0;
+    padding: var(--flow-node-padding, 0.5rem 0.875rem);
+    border: var(--b-card, var(--b-card-group, var(--b-default)));
+    border-radius: var(--br-card, var(--br-card-group, var(--br-default)));
+    background-color: var(--tone-bg, var(--color-bg-surface-muted, transparent));
+    color: var(--tone-fg, inherit);
+    text-align: center;
+  }
+
+  .flow__sub {
+    font-size: 0.875em;
+    opacity: 0.75;
+  }
+
+  /* The connector: a line between this node and the next, its label (if any) above it. */
+  .flow__link {
+    display: grid;
+    justify-items: center;
+    gap: 0.125rem;
+    min-inline-size: var(--flow-link-size, 2.5rem);
+    max-inline-size: 8rem;
+    padding-inline: 0.5rem;
+    color: var(--tone-solid, currentColor);
+    font-size: 0.75em;
+    line-height: 1.2;
+    text-align: center;
+
+    &::after {
+      content: '';
+      inline-size: 100%;
+      border-block-start: 2px solid currentColor;
+      opacity: 0.5;
+    }
+  }
+
+  /* One node per row, a down arrow between them. */
+  &.flow--column {
+    flex-direction: column;
+    align-items: stretch;
+
+    .flow__item {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .flow__link {
+      max-inline-size: none;
+      padding-block: 0.25rem;
+
+      &::after {
+        content: '↓' / '';
+        inline-size: auto;
+        border: 0;
+        font-size: 1.25rem;
+        line-height: 1;
+        opacity: 1;
+      }
+    }
+  }
+}

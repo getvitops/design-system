@@ -13,10 +13,12 @@ import Callout from './Callout.astro';
 import Cards from './Cards.astro';
 import Embed from './Embed.astro';
 import Entries from './Entries.astro';
+import Flow from './Flow.astro';
 import Form from './Form.astro';
 import head from './head.stub.ts';
 import { SAMPLE_FORM_BLOCK } from './form.sample.ts';
 import Hero from './Hero.astro';
+import Logo from './Logo.astro';
 import Logos from './Logos.astro';
 import Pricing from './Pricing.astro';
 import Stats from './Stats.astro';
@@ -42,6 +44,47 @@ describe('vitops_cards', () => {
     },
   ];
 
+  it('can render the title as a p or span so a label stays out of the outline', async () => {
+    for (const el of ['p', 'span'])
+      expect(await render(Cards, { cards, level: el })).toContain(
+        `<${el} class="card__title font-heading">Cut costs</${el}>`,
+      );
+    // Not a way to invent an element.
+    const odd = await render(Cards, { cards, level: 'script' });
+    expect(odd).toContain('<h3 class="card__title');
+    expect(odd).not.toContain('<script');
+  });
+
+  it('adds an eyebrow, a multi-paragraph body and a checklist marker only when given', async () => {
+    const plain = await render(Cards, { cards, variant: 'panel' });
+    expect(plain).not.toContain('card__eyebrow');
+    expect(plain).not.toContain('card__body');
+    expect(plain).not.toContain('list--marker');
+
+    const rich = await render(Cards, {
+      variant: 'panel',
+      cards: [
+        {
+          eyebrow: '5 people',
+          title: 'Set up',
+          body: 'First.\n\nSecond.',
+          checklist: 'one\ntwo',
+          marker: '–',
+        },
+      ],
+    });
+    expect(rich).toContain('<p class="card__eyebrow font-eyebrow">5 people</p>');
+    expect(rich).toContain('<div class="card__body"><p>');
+    expect(rich).toContain('list--marker');
+    // Astro escapes the quotes in the attribute; the browser reads them back as the CSS string.
+    expect(rich).toContain('--list-marker: &quot;–&quot;');
+    // The glyph lands inside a CSS string: quotes and braces never get through.
+    for (const marker of ['"x', "';}", '\\', 'abc'])
+      expect(
+        await render(Cards, { variant: 'panel', cards: [{ title: 'T', checklist: 'a', marker }] }),
+      ).not.toContain('list--marker');
+  });
+
   it('renders the title as a heading at the chosen level (U19), not a paragraph', async () => {
     const html = await render(Cards, { cards, level: '4' });
     expect(html).toContain('<h4 class="card__title font-heading">Cut costs</h4>');
@@ -59,11 +102,25 @@ describe('vitops_cards', () => {
     const html = await render(Cards, {
       variant: 'panel',
       tone: 'brand-primary',
-      cards: [{ title: 'Pillar', checklist: 'one\ntwo', ctaLabel: 'Go', ctaHref: '/go' }],
+      cards: [
+        {
+          title: 'Pillar',
+          body: 'Managed IT',
+          tags: 'IT\nSupport',
+          checklist: 'one\ntwo',
+          ctaLabel: 'Go',
+          ctaHref: '/go',
+        },
+      ],
     });
     expect(html).toContain('class="card subgrid-card tone tone--tint"');
     expect(html).toContain('--tone-bg: var(--color-bg-brand-primary-muted');
-    expect(html).toContain('<li>one</li>');
+    expect(html).toContain('class="list list--divided list--check"');
+    expect(html).toContain('<li class="list__item">one</li>');
+    expect(html).toContain('<li class="tag">IT</li>');
+    expect(html).toContain('subgrid-responsive');
+    // title, body, tags, checklist and button: five tracks, or the extras spill over the footer.
+    expect(html).toContain('--subgrid-card-rows: 5');
     expect(html).toContain('class="cta" href="/go"');
     // A panel holds its own button, so it is not a click-forwarding <wc-cards>.
     expect(html).not.toContain('<wc-cards');
@@ -105,7 +162,25 @@ describe('vitops_logos', () => {
     expect(html).toContain('aria-label="Key partners"');
     expect(html).toContain('logos--grayscale');
     expect(html).toContain('alt="Acme"');
-    expect(html).toContain('<a href="/acme">');
+    expect(html).toContain('<a href="/acme" class="logo"');
+  });
+
+  it('defaults an image entry to a hidden name, and honours nameDisplay per entry', async () => {
+    const html = await render(Logos, {
+      logos: [
+        { image: '/a.svg', alt: 'Acme' },
+        { image: '/b.svg', alt: 'Beta', nameDisplay: 'visible' },
+        { image: '/c.svg', alt: 'Gamma', nameDisplay: 'tooltip' },
+      ],
+      layout: 'row',
+      rowFrom: 'md',
+    });
+    expect(html).toContain('alt="Acme"');
+    expect(html).toContain('<span class="logo__name">Beta</span>');
+    expect(html).toContain('logo--tooltip');
+    expect(html).toContain('logo--row');
+    // `rowFrom` is ignored for a row.
+    expect(html).not.toContain('md-flex-row');
   });
 
   it('shows the name as text when an entry has no image, linked or not', async () => {
@@ -117,15 +192,44 @@ describe('vitops_logos', () => {
         { image: '', alt: '' },
       ],
     });
-    expect(html).toContain('<span class="logos__name font-heading">Acme Partners</span>');
-    expect(html).toContain('<span class="logos__name font-heading">Beta Group</span>');
-    expect(html).toContain('<a href="/acme"><span');
+    expect(html).toContain('<span class="logo__name">Acme Partners</span>');
+    expect(html).toContain('<span class="logo__name">Beta Group</span>');
+    expect(html).toContain('<a href="/acme" class="logo"');
     expect(html).toContain('alt="Gamma"');
     expect(html.match(/logos__item/g)).toHaveLength(3);
   });
 
   it('renders nothing with no logos', async () => {
     expect((await render(Logos, { logos: [] })).trim()).toBe('');
+  });
+});
+
+describe('vitops_logo', () => {
+  it('renders one brand through <Logo>, validating every closed field', async () => {
+    const html = await render(Logo, {
+      name: 'Acme',
+      image: '/a.svg',
+      nameDisplay: 'hidden',
+      layout: 'bogus',
+      rowFrom: 'md',
+      fill: true,
+      size: 'lg',
+    });
+    expect(html).toContain('alt="Acme"');
+    expect(html).toContain('md-flex-row');
+    expect(html).toContain('logo--fill');
+    expect(html).toContain('--logo-height: 3.5rem');
+  });
+
+  it('drops an unsafe image or link, and renders nothing without a name', async () => {
+    const html = await render(Logo, {
+      name: 'Acme',
+      image: 'javascript:alert(1)',
+      href: 'javascript:x',
+    });
+    expect(html).not.toContain('javascript:');
+    expect(html).toContain('<span class="logo__name">Acme</span>');
+    expect((await render(Logo, { image: '/a.svg' })).trim()).toBe('');
   });
 });
 
@@ -141,6 +245,44 @@ describe('vitops_steps', () => {
     expect(html).toContain('steps--row');
     expect(html).toContain('<h4 class="steps__title font-heading">Call</h4>');
     expect(html).toContain('--tone-solid: var(--color-bg-success-solid');
+  });
+
+  it('adds grid, cards, compact and scroll fill only when asked, from closed tables', async () => {
+    const steps = [{ title: 'Call' }, { title: 'Build' }];
+    const plain = await render(Steps, { steps });
+    for (const cls of ['steps--grid', 'steps--cards', 'steps--compact', 'steps--animated'])
+      expect(plain).not.toContain(cls);
+    const all = await render(Steps, {
+      steps,
+      layout: 'grid',
+      variant: 'cards',
+      size: 'compact',
+      fill: 'scroll',
+    });
+    for (const cls of ['steps--grid', 'steps--cards', 'steps--compact', 'steps--animated'])
+      expect(all).toContain(cls);
+    expect(await render(Steps, { steps, fill: 'x" onload="y' })).not.toContain('onload');
+  });
+});
+
+describe('vitops_flow', () => {
+  const nodes = [{ label: 'Website form' }, { label: 'CRM', sub: 'Zoho' }, { label: 'Invoice' }];
+
+  it('is an ordered list of nodes with a labelled arrow after each but the last', async () => {
+    const html = await render(Flow, { nodes, links: 'Built by Vitops\n' });
+    expect(html).toContain('<ol');
+    expect(html.match(/flow__node/g)).toHaveLength(3);
+    // Two gaps: the first labelled, the second a blank (unlabelled) arrow; none after the last.
+    expect(html.match(/class="flow__link"/g)).toHaveLength(2);
+    expect(html).toContain('<span class="flow__link">Built by Vitops</span>');
+    expect(html).toContain('<span class="flow__link"></span>');
+    expect(html).toContain('<span class="flow__sub">Zoho</span>');
+    expect(html).not.toContain('flow--column');
+  });
+
+  it('forces a column only when asked, and renders nothing with no named node', async () => {
+    expect(await render(Flow, { nodes, direction: 'column' })).toContain('flow--column');
+    expect(await render(Flow, { nodes: [{ sub: 'x' }] })).not.toContain('flow');
   });
 });
 
@@ -168,6 +310,14 @@ describe('vitops_stats', () => {
   it('ignores an invented state', async () => {
     const html = await render(Stats, { stats: [{ value: '1', state: 'x" onload="y' }] });
     expect(html).not.toContain('onload');
+  });
+
+  it('puts the figure beside the text only when layout is inline', async () => {
+    expect(await render(Stats, { stats })).not.toContain('stats--inline');
+    expect(await render(Stats, { stats, layout: 'stacked' })).not.toContain('stats--inline');
+    expect(await render(Stats, { stats, variant: 'tiles', layout: 'inline' })).toContain(
+      'stats--inline',
+    );
   });
 });
 
@@ -201,6 +351,22 @@ describe('vitops_entries', () => {
     expect(html).toContain('<h4>Mon</h4>');
     expect(html).toContain('<dt>Open</dt>');
     expect(html).toContain('<dd>9</dd>');
+  });
+
+  it('renders a whole-value [label](url) as a link, never as raw Markdown', async () => {
+    const html = await render(Entries, {
+      entries: [
+        {
+          heading: 'Ottawa',
+          pairs:
+            'Phone | [(613) 255-3250](tel:+16132553250)\nHours | 9 to **5**\nNote | see [map](https://x.ca) now',
+        },
+      ],
+    });
+    expect(html).toContain('<dd><a class="link" href="tel:+16132553250">(613) 255-3250</a></dd>');
+    expect(html).toContain('<dd>9 to 5</dd>');
+    expect(html).toContain('<dd>see map now</dd>');
+    expect(html).not.toContain('](');
   });
 
   it('rejects a breakpoint that is not a CSS length', async () => {
@@ -618,6 +784,41 @@ describe('vitops_section', () => {
     expect(html).toContain('alt="Acme"');
   }, 60_000);
 
+  it('accents the lead-in like the heading, and attaches or aligns only on request', async () => {
+    const { default: Section } = await import('./Section.astro');
+    const container = await AstroContainer.create();
+    const go = async (value: object) =>
+      container.renderToString(Section as unknown as Component, { props: { value } });
+    const plain = await go({
+      kicker: 'K',
+      heading: 'H',
+      sub: 'Say *this* loudly',
+      layout: 'split',
+    });
+    expect(plain).toContain('<em class="accent">this</em>');
+    expect(plain).not.toContain('*this*');
+    expect(plain).not.toContain('region--attach');
+    expect(plain).not.toContain('section--align-title');
+    // The kicker stays inside the head unless the body is asked to start level with the title.
+    expect(plain).toMatch(/<header class="section__head">\s*<p class="section__kicker/);
+
+    const attached = await go({ heading: 'H', attach: 'close' });
+    expect(attached).toContain('region--attach-close');
+    // Closed table: an invented value never becomes a class name.
+    expect(await go({ heading: 'H', attach: 'x" onload="y' })).not.toContain('onload');
+    expect(await go({ heading: 'H', attach: 'wild' })).not.toContain('region--attach');
+
+    const aligned = await go({ kicker: 'K', heading: 'H', layout: 'split', split_align: 'title' });
+    expect(aligned).toContain('section--align-title');
+    expect(aligned).toMatch(
+      /<p class="section__kicker[^>]*>K<\/p>\s*<header class="section__head">/,
+    );
+    // No columns, nothing to align: a stacked section ignores the option.
+    expect(await go({ kicker: 'K', heading: 'H', split_align: 'title' })).not.toContain(
+      'section--align-title',
+    );
+  }, 60_000);
+
   it('puts a decorative backdrop image behind the band, from a URL or an object', async () => {
     const { default: Section } = await import('./Section.astro');
     const container = await AstroContainer.create();
@@ -687,6 +888,49 @@ describe('vitops_form', () => {
     expect(html).toContain('<option value="Design">Design</option>');
     expect(html).toContain('type="checkbox"');
     expect(html).toContain('Send message');
+  });
+
+  describe('email-list opt-in', () => {
+    it('renders an unticked checkbox and the list key for the sample form', async () => {
+      const html = await renderForm(SAMPLE_FORM_BLOCK);
+      expect(html).toContain('<input type="hidden" name="list" value="newsletter">');
+      expect(html).toMatch(/<input type="checkbox" name="subscribe" value="yes">/);
+      expect(html).not.toMatch(/name="subscribe"[^>]*checked/);
+      expect(html).toContain('Add me to your newsletter');
+    });
+
+    it('renders no opt-in at all without a list', async () => {
+      const html = await renderForm({ ...SAMPLE_FORM_BLOCK, subscribeList: '' });
+      expect(html).not.toContain('name="subscribe"');
+      expect(html).not.toContain('name="list"');
+    });
+
+    it('a signup-only form has a hidden consent field and a visible statement, no checkbox', async () => {
+      const html = await renderForm({
+        ...SAMPLE_FORM_BLOCK,
+        subscribeList: 'waitlist',
+        subscribeLabel: '',
+        subscribeOnly: true,
+      });
+      expect(html).toContain('<input type="hidden" name="subscribe" value="yes">');
+      expect(html).toContain('<input type="hidden" name="list" value="waitlist">');
+      expect(html).not.toMatch(/<input type="checkbox" name="subscribe"/);
+      expect(html).toContain('You can unsubscribe at any time.');
+    });
+
+    it('renames an author field that would shadow the opt-in names', async () => {
+      const html = await renderForm({
+        ...SAMPLE_FORM_BLOCK,
+        fields: [{ label: 'List', type: 'text' }],
+      });
+      expect(html.match(/name="list"/g)).toHaveLength(1);
+      expect(html).toContain('name="list_2"');
+    });
+
+    it('drops an unsafe list key rather than submitting a different list', async () => {
+      const html = await renderForm({ ...SAMPLE_FORM_BLOCK, subscribeList: 'a/b' });
+      expect(html).not.toContain('name="subscribe"');
+    });
   });
 
   it('renders "tick any number" as a fieldset of checkboxes sharing one name', async () => {
@@ -960,6 +1204,27 @@ describe('vitops_band', () => {
   }, 60_000);
 });
 
+describe('<VitopsContent components>', () => {
+  it('reaches blocks outside a band and blocks inside one', async () => {
+    const { default: Content } = await import('../VitopsContent.astro');
+    const { default: Override } = await import('./override.stub.astro');
+    const container = await AstroContainer.create();
+    const custom = (key: string, label: string) => ({ _type: 'site_custom', _key: key, label });
+    const html = await container.renderToString(Content as unknown as Component, {
+      props: {
+        components: { type: { site_custom: Override } },
+        value: [
+          custom('a', 'outside'),
+          { _type: 'vitops_band', _key: 'b', heading: 'Band', level: '2' },
+          custom('c', 'inside'),
+        ],
+      },
+    });
+    expect(html).toContain('<mark data-override>outside</mark>');
+    expect(html).toContain('<mark data-override>inside</mark>');
+  }, 60_000);
+});
+
 describe('vitops_testimonial', () => {
   const base = { quote: 'Great work.', author: 'Dana R.', role: 'Homeowner', rating: '5' };
 
@@ -1011,5 +1276,149 @@ describe('vitops_location', () => {
     expect(
       (await render(Location, { location: 'nope' })).replace(/<!--.*?-->/g, '').trim(),
     ).toMatch(/^(<p>.*<\/p>)?$/);
+  });
+});
+
+describe('vitops_gallery thumbnail size', () => {
+  const images = [{ src: '/a.jpg', alt: 'A' }];
+
+  it('maps the size select onto --gallery-thumb-size', async () => {
+    const { default: Gallery } = await import('./Gallery.astro');
+    expect(await render(Gallery, { images, thumbSize: 'medium' })).toContain(
+      '--gallery-thumb-size: 13rem',
+    );
+    expect(await render(Gallery, { images, thumbSize: 'large' })).toContain(
+      '--gallery-thumb-size: 20rem',
+    );
+  });
+
+  it('leaves the pattern default for small, and lets the style field win', async () => {
+    const { default: Gallery } = await import('./Gallery.astro');
+    expect(await render(Gallery, { images, thumbSize: 'small' })).not.toContain(
+      '--gallery-thumb-size',
+    );
+    const html = await render(Gallery, {
+      images,
+      thumbSize: 'medium',
+      style: '--gallery-thumb-size: 8rem',
+    });
+    expect(html.lastIndexOf('--gallery-thumb-size: 8rem')).toBeGreaterThan(
+      html.indexOf('--gallery-thumb-size: 13rem'),
+    );
+  });
+});
+
+describe('themeAttrs', () => {
+  it('merges the element’s own classes into the one class it returns', async () => {
+    const { themeAttrs } = await import('../index.ts');
+    const t = themeAttrs('surface', 'centered region');
+    expect(t.class?.split(' ')).toEqual(expect.arrayContaining(['centered', 'region']));
+    expect(t.class?.split(' ').length).toBeGreaterThan(2);
+    expect(t.style).toBeTruthy();
+  });
+
+  it('is just the classes when there is no theme', async () => {
+    const { themeAttrs } = await import('../index.ts');
+    expect(themeAttrs(undefined, 'centered')).toEqual({ class: 'centered' });
+    expect(themeAttrs(undefined)).toEqual({});
+  });
+});
+
+describe('vitops_hero split options', () => {
+  const split = {
+    heading: 'Move well',
+    layout: 'split',
+    image: '/hero.jpg',
+    imageAlt: 'A gym',
+    primaryLabel: 'Join',
+    primaryHref: '/join',
+    secondaryLabel: 'Tour',
+    secondaryHref: '/tour',
+  };
+
+  it('defaults: full bleed, centred text from classes (no inline layout styles), stacks on mobile', async () => {
+    const html = await render(Hero, split);
+    expect(html).toContain('class="split split-responsive"');
+    expect(html).toContain('hero__text');
+    expect(html).toContain('hero__media');
+    expect(html).toContain('fullbleed');
+    expect(html).not.toContain('justify-items:center');
+    expect(html).not.toContain('hero--start');
+    expect(html).not.toContain('hero--spotlight');
+    expect(html).toContain('<a class="link" href="/tour">');
+  });
+
+  it('align start, spotlight width and an outlined second button', async () => {
+    const html = await render(Hero, {
+      ...split,
+      align: 'start',
+      width: 'spotlight',
+      secondaryVariant: 'btn',
+    });
+    expect(html).toContain('hero--start');
+    expect(html).toContain('spotlight hero--spotlight');
+    expect(html).not.toContain('fullbleed');
+    expect(html).toContain('<a class="btn" href="/tour">');
+  });
+
+  it('the options do nothing to a centred hero', async () => {
+    const html = await render(Hero, {
+      ...split,
+      layout: 'centered',
+      align: 'start',
+      width: 'spotlight',
+    });
+    expect(html).not.toContain('hero--');
+    expect(html).not.toContain('split');
+  });
+});
+
+describe('reveal (staggered entrance)', () => {
+  const cards = [
+    { title: 'One', body: 'a' },
+    { title: 'Two', body: 'b' },
+  ];
+  const steps = [{ title: 'First' }, { title: 'Second' }];
+  const stats = [
+    { value: '10', label: 'a' },
+    { value: '20', label: 'b' },
+  ];
+  const count = (html: string, needle: string) => html.split(needle).length - 1;
+
+  it.each([
+    ['cards', Cards, { cards }, 'card subgrid-card'],
+    ['steps', Steps, { steps }, 'steps__item'],
+    ['stats', Stats, { stats }, 'stats__item'],
+  ] as const)(
+    '%s: puts .stagger on the root and effect + driver on every item',
+    async (_name, component, props, itemClass) => {
+      const html = await render(component, { ...props, reveal: 'fade-slide' });
+      expect(html).toMatch(/class="[^"]*\bstagger\b/);
+      expect(count(html, `${itemClass} fade-in slide-up animate-view`)).toBe(2);
+    },
+  );
+
+  it.each([
+    ['cards', Cards, { cards }],
+    ['steps', Steps, { steps }],
+    ['stats', Stats, { stats }],
+  ] as const)('%s: adds nothing when unset or unrecognised', async (_name, component, props) => {
+    for (const reveal of [undefined, '', 'bogus', 'constructor']) {
+      const html = await render(component, { ...props, reveal });
+      expect(html).not.toContain('stagger');
+      expect(html).not.toContain('animate-view');
+    }
+  });
+
+  it('offers exactly the reveals the renderer understands', async () => {
+    const { BLOCKS } = await import('../../blocks.ts');
+    const { REVEALS } = await import('./reveal.ts');
+    for (const type of ['vitops_cards', 'vitops_steps', 'vitops_stats']) {
+      const field = BLOCKS.find((b) => b.type === type)?.fields?.find(
+        (f) => f.action_id === 'reveal',
+      ) as { options: { value: string }[] } | undefined;
+      expect(field, `${type} declares reveal`).toBeDefined();
+      expect(field?.options.map((o) => o.value)).toEqual(['', ...Object.keys(REVEALS)]);
+    }
   });
 });

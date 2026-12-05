@@ -57,7 +57,7 @@ emit its tag.
 | `cluster` | css | `.cluster` plus an alignment variant. |
 | `code` | css | Element selectors on `pre`/`code`; no class needed. |
 | `color-field` | wc | Not written by hand: `renderProjectionHtml` wraps a `color` widget in it. The text input is the whole fallback (and the only submitted control); the picker is `<wc-oklch-color-picker>`, the control the theme editor uses. Load it with `<ConfigForm colorPicker>` or `import "@getvitops/core/color-field"`. Its own bundle: the picker is a Lit element with a canvas, which a form with no colour field should not download. |
-| `color-scheme-toggle` | css · wc · bricks | `<wc-color-scheme-toggle></wc-color-scheme-toggle>`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. |
+| `color-scheme-toggle` | css · wc · bricks | `<wc-color-scheme-toggle></wc-color-scheme-toggle>`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. While scripts run and the element has not upgraded yet its ~15.5rem × 2.3rem box is reserved (`--color-scheme-toggle-reserve-inline` / `-block` to resize), so it does not shift the header. |
 | `color-wheel` | wc | Not shipped. Registered by its own module and imported by nothing yet, so the tag is inert in a consumer project. |
 | `combobox` | css · wc · astro | `<Combobox name inputId options={[…]} />` with your own `<label for>`. With no JS it is an `<input list>` + `<datalist>`: native autocomplete. What is typed is what is submitted, so it suggests and does not constrain; use `<select>` for a closed set. Do NOT wrap it in `<wc-combobox>`: it emits its own. By hand: `<wc-combobox class="combobox"><input class="combobox__input" list="x"><datalist id="x">…</datalist></wc-combobox>`. |
 | `comment` | css | `.comment` inside `.comment-thread`. |
@@ -76,6 +76,7 @@ emit its tag.
 | `embed` | css · emdash | `.embed` around an `<iframe class="embed__frame" data-consent="marketing" data-consent-src="…">` with NO `src`, and a `.embed__placeholder`. The consent runtime assigns the address after the grant; the placeholder holds a real link. Never give the iframe a live `src`. |
 | `entries` | css · wc · astro · bricks · emdash | `<Entries entries={[{ heading, pairs: [{ term, value }] }]} />` — it emits `<wc-entries>` itself, so do NOT add your own wrapper. By hand: `<wc-entries>` around `<h3>` + `<dl>` pairs. The tier-2 exemplar: semantic pairs with no JS, a table with it. |
 | `field` | css · wc · astro | `<Field label help error optional><input name … /></Field>`: the label nests the control, so no `id`/`for` is needed. With no JS it is a labelled control and a server `error` is already under it. It is not form-associated: the native control still submits, validates and takes focus. Do NOT wrap it in `<wc-field>`: it emits its own. By hand: `<wc-field class="field"><label class="field__control"><span class="field__label">Name</span><input name="n"></label><small class="field__help">…</small></wc-field>`. Use `.form-group` for a field whose label and control are siblings. |
+| `flow` | css · emdash | `<ol class="flow">` of `<li class="flow__item">`, each a `.flow__node` (`.flow__label`, optional `.flow__sub`) and, except the last, a `.flow__link` whose text is the arrow label. It wraps by itself (no container query), so the connector is a direction-neutral line; `flow--column` forces one node per row and draws a down arrow. |
 | `format` | wc · astro | `<Format type="relative" value="2026-11-03T14:05:00Z">November 3, 2026</Format>`: the slot is the no-JS text, and `title` keeps it after upgrade. `type` is `relative`, `date`, `datetime`, `time`, `number`, `percent` or `currency` (needs `currency="CAD"`). `fields="year"` shows only those date parts and `now` formats the current date instead of `value` (`<Format type="date" fields="year" now>2026</Format>`). Anything it cannot format is left as written. Do NOT wrap it in `<wc-format>`: it emits its own. By hand: `<wc-format type="relative"><time datetime="…">text</time></wc-format>`. |
 | `forms` | css · astro · emdash | Wrap text controls in `.form-group` or `.input-group` — a bare `<input>` gets browser defaults. For a contact or enquiry form use `<ContactForm />` (name, email, phone, message, or `fields={[{ label, type, required }]}`): a real `<form method="post">` to `createConversionRoute()` with the honeypot and, when `site.security.turnstile.siteKey` is set, Turnstile. Do not hand-write that form: the route drops a field named `phone` (it is the tel-click payload) and treats `website`/`honeypot` as bot traps, and `<ContactForm>` submits a phone as `tel`. In EmDash, `vitops_form` is the same form with editor-defined fields. |
 | `gallery` | css · wc · astro · emdash | `<Gallery images={…} label="…" />` — it emits `<wc-gallery>` wrapping a `<Carousel />` (which emits its own `<wc-carousel>`) itself, so do NOT add your own wrapper around either. Each thumbnail is a plain `<a href="#slide-id">` into the carousel's own `<li id="slide-id">` inside a single `<dialog class="lightbox-dialog">` (see `lightbox`), so it is a working modal lightbox — WITH prev/next — before any script runs. Stepping between images is the carousel's job, not the gallery's. |
@@ -87,7 +88,8 @@ emit its tag.
 | `link` | css · emdash | `<a>` gets it at zero specificity; `.link` for other tags. `.stretched-link` makes one link cover its positioned ancestor (whole-card click, no JS — but the card text stops being selectable); `.raised` lifts content back above that overlay. |
 | `list` | css | `.facet-list` / `.filtered-list`. |
 | `location-pages` | astro · emdash | `<LocationPage location={…} defaultLocale>` and `<ServicePage service={…} defaultLocale providerName>`: one `organization.locations` / `organization.services` entry as a page (name, address, hours table, photos, offers) plus its `LocalBusiness` / `Service` JSON-LD, with a slot for your own copy. In EmDash, `vitops_location` places one location in content (a build-time import of `organization.locations`, `virtual:getvitops/organization`, served by `vitops()`). Nothing scaffolds the route: write `src/pages/locations/[slug].astro` with `getStaticPaths()` over the record and `resolveSlug()` from `@getvitops/astro/schemas/graph-adapters.ts` (the idiom is in LocationPage's docblock). The key of the record, not the `slug`, is the entry's identity. |
-| `logos` | css · emdash | `<ul class="logos">` of `.logos__item` images (alt text = the name), or `.logos__name` text when there is no image. A still grid; `marquee` is the scrolling version. |
+| `logo` | css · astro · emdash | `<Logo name image nameDisplay layout rowFrom />`: one brand, image + name. `name` is always required; `nameDisplay` `visible` (alt="" + text), `hidden` (alt = name, for a wordmark) or `tooltip` (alt = name, `aria-hidden` copy on hover/focus). Stacked by default; `layout="row"`, or `rowFrom="md"` (= `md-flex-row`) for a row from a container breakpoint; `layout="overlay"` puts the name on the mark; `nameFirst` reorders visually; `fill` lets a wordmark take its parent width. By hand: `.logo` > `img.logo__mark` + `.logo__name`. |
+| `logos` | css · emdash | `<ul class="logos">` of `.logos__item`, each holding a `.logo` (see `logo`); `--logos-height` sizes them. A bare image (alt = the name) or `.logos__name` text still works. A still grid; `marquee` is the scrolling version. |
 | `marquee` | css · wc · astro · emdash | `<Marquee>` around one `.marquee__content`, or `<wc-marquee>` by hand. Scrolls via CSS alone; JS only removes the seam. |
 | `masonry` | css | `.masonry` — CSS columns based. |
 | `masthead` | css · astro | `<Masthead config={site}>` from `site.chrome.masthead` (position `static\|sticky\|fixed`, surface `solid\|glass\|transparent`, layout `full\|inset\|floating`, `inset` and `height` lengths — fluid ones like `clamp(3.5rem, 8cqi, 4.5rem)` are fine — elevation shadow/border, and `states`: a partial look per scroll state — `atStart`, `atEnd`, `scrollingToEnd`, `scrollingToStart`, later wins, animated — taking `layout`, `height`, `inset`, `surface`, `elevation` (or `false`) and `hidden`; e.g. a full-width banner at the top that floats once scrolled, a bar hidden until first scroll, hide-on-scroll). A prop overrides one field for a layout. A state that hides the bar at the start, or changes its size or layout, makes it `fixed`. Slots `brand` (default: `organization.logo` linked to `brandHref`, `logo={false}` to omit), default (the `<SiteNav>`), `actions`. Pure CSS: states are `scroll-state()` queries that only override a settled bar, so a browser without them (Firefox today) shows a visible, solid, elevated one. It never takes `role="banner"`: a body-level `<header>` already is the landmark, and `.banner` means the announcement bar. |
@@ -131,7 +133,7 @@ emit its tag.
 | `tooltip` | css · astro | `<Tooltip id label>text</Tooltip>` for what a control does, `<Tooltip toggle>` for a "?" that reveals more than a phrase (touch and screen readers). Not an element: the markup is `.tooltip-trigger` + a `.tooltip` popover, linked by `popovertarget` (the no-JS click toggle), and `deferred.js` adds hover, keyboard focus and Escape, a per-pair anchor, `role="tooltip"`, and `aria-describedby` (plain) or `aria-expanded` (toggletip). |
 | `tree` | css · wc · astro · emdash | `<Tree items={…} />` — it emits `<wc-tree>` itself, so do NOT add your own wrapper. In EmDash, `vitops_tree` takes an indented outline (one node per line, indent to nest, `\| badge` for a chip) and builds the tree from it; it never sets `descriptionHtml`. |
 | `turnstile` | css · wc · emdash | `<wc-turnstile sitekey="…">` inside a `<form>`, around a paragraph saying the spam check needs JavaScript. Pair it with `createConversionRoute({ turnstile })`; the `vitops_form` block does both. |
-| `widget-area` | css · emdash | Editor-managed regions: `<VitopsWidgetArea name="footer-columns" />` (`@getvitops/emdash/astro`) renders an area from Widgets in the admin — titled groups, a menu as a labelled `<nav>`, content as Portable Text. In a page, the `vitops_widgetArea` block places one. An area holding a `core:*` component widget falls back to EmDash's own renderer, and an area cannot hold another. Prerendered pages show an edit after the next deploy. |
+| `widget-area` | css · emdash | Editor-managed regions: `<VitopsWidgetArea name="footer-columns" />` (`@getvitops/emdash/astro`) renders an area from Widgets in the admin — titled groups, a menu as a labelled `<nav>`, content as Portable Text. In a page, the `vitops_widgetArea` block places one. An area holding a `core:*` component widget falls back to EmDash's own renderer, and an area cannot hold another. Saving a widget or area purges every cached page that shows it, so an edit is live on the next request with no deploy. |
 
 ## Web components
 
@@ -197,6 +199,7 @@ is tooling and opt-in per consumer.
 | `@getvitops/astro/components/Icon.astro` | `icon` | tier-1 markup — no web component |
 | `@getvitops/astro/components/LocationPage.astro` | `location-pages` | tier-1 markup — no web component |
 | `@getvitops/astro/components/ServicePage.astro` | `location-pages` | tier-1 markup — no web component |
+| `@getvitops/astro/components/Logo.astro` | `logo` | tier-1 markup — no web component |
 | `@getvitops/astro/components/Marquee.astro` | `marquee` | the `<wc-marquee>` tag, fallback inside |
 | `@getvitops/astro/components/Masthead.astro` | `masthead` | tier-1 markup — no web component |
 | `@getvitops/astro/components/NavShell.astro` | `navshell` | tier-1 markup — no web component |
@@ -261,11 +264,14 @@ from `vitopsBlockTypes()`. Its body accepts every `vitops_*` block below.
 | `vitops_banner` | `dismissable` | tier-1 markup |
 | `vitops_embed` | `embed` | tier-1 markup |
 | `vitops_entries` | `entries` | `<Entries />` |
+| `vitops_flow` | `flow` | tier-1 markup |
 | `vitops_form` | `forms` | `<ContactForm />` |
 | `vitops_gallery` | `gallery` | `<Gallery />` |
 | `vitops_imageCompare` | `image-compare` | tier-1 markup |
 | `vitops_actionLink` | `link` | tier-1 markup |
 | `vitops_location` | `location-pages` | `<LocationPage />`, `<ServicePage />` |
+| `vitops_logo` | `logo` | `<Logo />` |
+| `vitops_logos` | `logo` | `<Logo />` |
 | `vitops_logos` | `logos` | tier-1 markup |
 | `vitops_marquee` | `marquee` | `<Marquee />` |
 | `vitops_testimonial` | `pull-quote` | tier-1 markup |
@@ -324,7 +330,7 @@ rules that generate them all.
 | `centered` | `layout.css` | `centered`, `spotlight`, `breakout`, `fullbleed` | — |
 | `cluster` | `patterns/cluster.css` | `cluster`, `cluster-between`, `cluster-start` | — |
 | `code` | `patterns/code.css` | — | — |
-| `color-scheme-toggle` | `patterns/icon.css` | — | — |
+| `color-scheme-toggle` | `patterns/color-scheme-toggle.css` | — | — |
 | `combobox` | `patterns/combobox.css` | `combobox`, `combobox__input`, `combobox__listbox`, `combobox__option`, `combobox__empty` | declared |
 | `comment` | `patterns/comment.css` | `comment`, `comment__author`, `comment-thread` | declared |
 | `consent` | `patterns/consent.css` | `consent`, `consent__body`, `consent__options`, `consent__actions` | — |
@@ -340,6 +346,7 @@ rules that generate them all.
 | `embed` | `patterns/embed.css` | `embed`, `embed__frame`, `embed__placeholder` | — |
 | `entries` | `patterns/entries.css` | `entries__table`, `entries__scroll`, `entries__nav` | — |
 | `field` | `patterns/forms.css` | `field`, `field__control`, `field__label`, `field__help`, `field__error`, `field__counter` | — |
+| `flow` | `patterns/flow.css` | `flow`, `flow__item`, `flow__node`, `flow__label`, `flow__sub`, `flow__link`, `flow--column` | — |
 | `forms` | `patterns/forms.css` | `form-group`, `input-group`, `fieldset`, `custom-check` | declared |
 | `gallery` | `patterns/gallery.css` | `gallery`, `gallery__item`, `gallery__trigger`, `gallery__thumb` | declared |
 | `grouped` | `patterns/grouped.css` | `group`, `group-inline`, `bordered` | — |
@@ -349,6 +356,7 @@ rules that generate them all.
 | `lightbox` | `patterns/lightbox.css` | `lightbox-dialog`, `lightbox-dialog__track`, `lightbox-dialog__close` | declared |
 | `link` | `patterns/anchor-link.css` | `link`, `skip-link`, `stretched-link`, `raised` | declared |
 | `list` | `patterns/list.css` | `facet-list`, `filtered-list` | declared |
+| `logo` | `patterns/logo.css` | `logo`, `logo__mark`, `logo__name`, `logo--row`, `logo--overlay`, `logo--name-first`, `logo--fill`, `logo--tooltip` | — |
 | `logos` | `patterns/logos.css` | `logos`, `logos__item`, `logos__name`, `logos--grayscale` | — |
 | `marquee` | `patterns/marquee.css` | `marquee`, `marquee__content`, `marquee__item` | — |
 | `masonry` | `patterns/masonry.css` | `masonry`, `masonry__item` | — |

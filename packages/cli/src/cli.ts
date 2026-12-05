@@ -4,19 +4,20 @@
  *
  *   vitops generate  --input <json> --format <bricks|css|tailwind|design[,…]> --out <dir>
  *   vitops init      [--out design-system.json] [--force] [--site [--name <n>] [--url <u>]]
- *   vitops validate  <design-system.json|site.json>
+ *   vitops validate  <design-system.json|vitops.json>
  *   vitops favicon   --input <svg|png> --out <dir> [--low-res <svg|png>] [--background <hex>]
  *   vitops agents    [--input <json>] [--out AGENTS.md] [--docs-dir <dir>]
  *   vitops docs      [topic] [--input <json>] [--all]
  *   vitops lint      [--input <json>] [--format <fmt>] [--src <dir>]
- *   vitops legal     [--input <site.json>] [--doc <name>] [--format <md|html|portable-text>] [--out <dir>]
- *   vitops robots    [--input <site.json>] [--site-env <name>] [--out <dir>]
- *   vitops reviews   [--input <site.json>] [--location <key>] [--dry] [--check] [--out <dir>]
+ *   vitops legal     [--input <vitops.json>] [--doc <name>] [--format <md|html|portable-text>] [--out <dir>]
+ *   vitops robots    [--input <vitops.json>] [--site-env <name>] [--out <dir>]
+ *   vitops reviews   [--input <vitops.json>] [--location <key>] [--dry] [--check] [--out <dir>]
  *   vitops search    setup [--domain <name>] [--dry] [--check]  |  notify [--dry] [--all] [--check]
  *   vitops ads       setup [--provider <name>] [--dry] [--check]  |  tags  |  lint
  *   vitops setup     repo | hosting | domain | search | ads | all [--dry] [--check]
  *   vitops email     setup [domain] [--dry] [--check]  |  check [--strict] [--skip]
- *   vitops emdash    prepare-db  |  check-prerender [dir]
+ *   vitops emdash    prepare-db  |  check-prerender [dir]  |  build [dir]  |  form-template  |  check-seed
+ *                    schema diff|apply|export  |  db copy|snapshot|…   (`vitops emdash --help` has them all)
  *   vitops media     [--raw <dir>] [--out <dir>] [--force] [--dry]
  *   vitops audit     [--url <base>] [--build] [--pages <list>] [--warn] [--out <dir>]
  *
@@ -111,11 +112,13 @@ import {
   readJsonOrFail,
   siteConfig,
   SITE_OPTS,
+  withRenameHint,
   writeOut,
 } from './commands/shared.ts';
 import { cmdSearch } from './commands/search.ts';
 import { cmdAds } from './commands/ads.ts';
 import { cmdAudit } from './commands/audit.ts';
+import { cmdCampaigns } from './commands/campaigns.ts';
 import { cmdCrm } from './commands/crm.ts';
 import { cmdEmail } from './commands/email.ts';
 import { cmdEmdash } from './commands/emdash.ts';
@@ -135,7 +138,7 @@ import {
 } from './agents.ts';
 import { COMMANDS, HELP, helpFor, wantsHelp } from './help.ts';
 import { lintCss } from './lint-css.ts';
-import { fixMainLayout, lintMainLayout } from './lint-layout.ts';
+import { fixMainLayout, LAYOUT_RULES, lintFooterLayout, lintMainLayout } from './lint-layout.ts';
 import { lintMarkup } from './lint-markup.ts';
 import { applyRenames, lintTokens } from './lint-tokens.ts';
 import { lintSource, vocabulary } from './lint.ts';
@@ -165,7 +168,7 @@ async function cmdGenerate(argv: string[]) {
     allowPositionals: false,
   });
   const input = resolve(values.input as string);
-  if (!existsSync(input)) fail(`config not found: ${input}`);
+  if (!existsSync(input)) fail(withRenameHint(`config not found: ${input}`));
   const site = values.site ? resolve(values.site as string) : undefined;
   if (site && !existsSync(site)) fail(`site config not found: ${site}`);
   const formats = (values.format as string)
@@ -195,7 +198,7 @@ async function cmdGenerate(argv: string[]) {
 
 /**
  * `vitops init` writes a starter `design-system.json`; `--site` writes a starter
- * `site.json` instead — the umbrella `Config` that embeds the design system under
+ * `vitops.json` instead — the umbrella `Config` that embeds the design system under
  * `designSystem.themes.default`, since there is no file-level `extends` and a
  * scaffolded config can't merely reference a sibling file (see `defaultSiteConfig`'s
  * docblock in `@getvitops/generator`). `--name`/`--url` fill the two facts a
@@ -215,7 +218,9 @@ function cmdInit(argv: string[]) {
     },
     allowPositionals: false,
   });
-  const out = resolve((values.out as string) ?? (values.site ? 'site.json' : 'design-system.json'));
+  const out = resolve(
+    (values.out as string) ?? (values.site ? 'vitops.json' : 'design-system.json'),
+  );
   if (existsSync(out) && !values.force) fail(`${out} already exists (use --force to overwrite)`);
   if (values.site) {
     const config = defaultSiteConfig({
@@ -807,7 +812,7 @@ function generatorAssetsDir(): string {
 /**
  * Input path for the read-only commands (`docs`, `lint`) when `-i` is absent.
  *
- * `site.json` is the file `vitops init --site` and every scaffold write, so it
+ * `vitops.json` is the file `vitops init --site` and every scaffold write, so it
  * is the default; a bare `design-system.json` is the fallback for projects that
  * keep tokens on their own. An explicit `-i` is never second-guessed. If
  * neither exists the legacy name is returned so the "config not found" message
@@ -816,7 +821,7 @@ function generatorAssetsDir(): string {
 function defaultDesignInput(argv: string[], value: string): string {
   const explicit = argv.some((a) => a === '-i' || a === '--input' || a.startsWith('--input='));
   if (explicit) return value;
-  for (const name of ['site.json', 'design-system.json'])
+  for (const name of ['vitops.json', 'design-system.json'])
     if (existsSync(resolve(name))) return name;
   return value;
 }
@@ -969,7 +974,7 @@ function cmdLint(argv: string[]) {
   // design system by token rather than by class, and the half nothing checked.
   const renames = movedTokens(ds.colors.roles);
   const tokenFindings = lintTokens(cssFiles, renames);
-  const layoutFindings = lintMainLayout(files);
+  const layoutFindings = [...lintMainLayout(files), ...lintFooterLayout(files)];
   const findings = [
     ...lintSource(files, vocabulary(ds, roleClasses), format),
     ...lintCss(cssFiles, format),
@@ -1003,7 +1008,7 @@ function cmdLint(argv: string[]) {
       `✓ rewrote ${tokenFindings.length} token reference${tokenFindings.length === 1 ? '' : 's'} ` +
         `in ${byFile.size} file${byFile.size === 1 ? '' : 's'}` +
         (layoutFiles.size
-          ? `; removed .centered from <main> in ${layoutFiles.size} file${layoutFiles.size === 1 ? '' : 's'} (wrap hand-written page content in <div class="centered">)`
+          ? `; removed .centered from <main>/<SiteFooter> in ${layoutFiles.size} file${layoutFiles.size === 1 ? '' : 's'} (wrap hand-written page content in <div class="centered">)`
           : '') +
         (remaining
           ? `\n! ${remaining} other finding${remaining === 1 ? '' : 's'} need a decision — ` +
@@ -1039,7 +1044,10 @@ function cmdLint(argv: string[]) {
 
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const parts: string[] = [];
-  if (errors.length) parts.push(count(errors.length, 'unresolvable class', 'unresolvable classes'));
+  const layoutErrors = errors.filter((f) => LAYOUT_RULES.has(f.cls));
+  const classErrors = errors.length - layoutErrors.length;
+  if (classErrors) parts.push(count(classErrors, 'unresolvable class', 'unresolvable classes'));
+  if (layoutErrors.length) parts.push(count(layoutErrors.length, 'layout error', 'layout errors'));
   if (suggestions.length) parts.push(count(suggestions.length, 'suggestion', 'suggestions'));
   const failing = errors.length > 0 || (values.strict === true && suggestions.length > 0);
   console.error(
@@ -1055,19 +1063,13 @@ function cmdLint(argv: string[]) {
  *
  * Keyed to SHAPE, not just to the filename — `resolveInput` already tells a
  * design system from the config that embeds one, and consumers name that file
- * whatever they like (`company.json`, `site.json`). The candidate list is
- * ordered, and a tie is resolved by taking the first: this only ever supplies a
- * default that the run then prints, so a wrong guess is visible rather than
- * silent, and `-i` overrides it.
+ * whatever they like (`company.json`, `vitops.json`). The candidate list is
+ * ordered, and a tie is resolved by taking the first. This is the normal path for
+ * a scaffolded site (whose config is `vitops.json`), so it is silent; the path it
+ * picks is written into the managed block, and `-i` overrides it.
  */
 function discoverConfig(cwd: string): string | undefined {
-  const candidates = [
-    'design-system.json',
-    'vitops.json',
-    'site.json',
-    'company.json',
-    'organization.json',
-  ];
+  const candidates = ['design-system.json', 'vitops.json', 'company.json', 'organization.json'];
   for (const name of candidates) {
     const p = resolve(cwd, name);
     if (!existsSync(p)) continue;
@@ -1107,11 +1109,10 @@ function cmdAgents(rawArgv: string[]) {
     const found = discoverConfig(process.cwd());
     if (found) {
       inputRel = found;
-      console.warn(`  ⚠ no design-system.json here — using ${found} (pass -i to choose another)`);
     } else {
       fail(
-        `config not found: ${resolve(inputRel)}\n` +
-          `  This command writes the path into ${values.out}, so it will not guess one. ` +
+        withRenameHint(`config not found: ${resolve(inputRel)}`) +
+          `\n  This command writes the path into ${values.out}, so it will not guess one. ` +
           `Pass -i <path> if your tokens live elsewhere (a site config works), or run \`vitops init\`.`,
       );
     }
@@ -1227,6 +1228,8 @@ async function main() {
       return cmdAds(rest);
     case 'crm':
       return cmdCrm(rest);
+    case 'campaigns':
+      return cmdCampaigns(rest);
     case 'email':
       return cmdEmail(rest);
     case 'emdash':

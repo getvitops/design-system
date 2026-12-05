@@ -11,6 +11,96 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## 9.0.0-alpha.16 (+ `@getvitops/emdash` 2.0.0-alpha.17, `@getvitops/create` 0.9.0-alpha.13, `@getvitops/skills` 0.1.0-alpha.7) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/config` or `@getvitops/vite`** beyond the `fixed` version bump, and `@getvitops/utils` changes only by the purge-safelist entry under Fixed. Two things change behaviour for an existing EmDash site: public pages render on demand (the template; a site migrates by hand, below) and `sub` in `vitops_section` now renders `*accent*`. Every new block option defaults to the previous output.
+
+**Breaking / behaviour changes**
+
+- **EmDash pages render on demand and are cached at the edge, so a publish is live on the next request** (`@getvitops/emdash`, `astro`, `cli`, `create`; no CSS change, **all formats unaffected**). The scaffolded template no longer prerenders its content routes. **Migration for an existing site:** delete the `prerender` exports and `getStaticPaths`, add `cache` / `routeRules` from `vitopsHosting()` plus `toolbar: 'client'` to `astro.config.mjs`, add `src/middleware.ts` (`vitopsHeaders`, `designSavePurge`), and drop `pull-content`, `prepare-local-db`, `prepare-db` in the deploy scripts and the `emdash-publish` dispatch trigger. The reusable workflows run those scripts only when the site defines them, so an un-migrated site keeps deploying. Details are in the `@getvitops/emdash` and `@getvitops/astro` changelogs.
+- **`vitops_section` is block-type version 3** (`@getvitops/emdash`, `create`). Adds `attach` and `split_align`; versions 1 and 2 stay as shipped. **Migration:** re-seed, or run the site's `apply-block-types`, to add the two fields; existing sections render as before. **Behaviour change:** the lead-in (`sub`) now renders `*accent*` like the heading, so a lead-in containing literal asterisks shows an accent.
+
+**Added**
+
+- **The HTML block renders with the whole framework** (`@getvitops/emdash`). An inline HTML block gets Tier 1 classes, shipped `wc-*` elements, inline `svg`, `button` / `details` / `dialog`, `aria-*` and its `css` field (emitted unscoped: prefix selectors with a section `anchor`). A CSS field with `url(`, `@import`, `@font-face`, a `\` escape or `<` is dropped whole. Anyone who can edit content may write HTML-block CSS, as in EmDash.
+- **Options on existing blocks** (`@getvitops/core`, `generator`, `emdash`; pattern CSS reaches **all formats**):
+  - `vitops_stats` `layout: inline` puts the figure beside its text (`.stats--inline`, `--stats-max-inline-size`).
+  - `vitops_section` `attach: close | flush` closes the gap to the section above (the section above trims its own padding through `:has()`, so nothing overlaps; an engine without `:has()` keeps the larger gap), and `split_align: title` starts a split section's body level with the heading.
+  - `vitops_cards`: the title element can be `p` or `span`; per-card `eyebrow` and checklist `marker`; blank lines in a body make paragraphs (one paragraph keeps its single `<p>`); tags no longer stretch into tall ovals.
+  - `vitops_steps`: `layout: grid`, `variant`, `size: compact` and `fill: scroll` (the existing `steps--animated`, now reachable without `className`).
+  - `.list--marker` with `--list-marker`, `--callout-text-measure`, `--callout-title-size`, `--details-marker-color`.
+- **`vitops_flow` block and the `.flow` pattern** (`@getvitops/emdash`, `core`, `generator`; **all formats**, about 0.5 KB gzipped). Boxed steps joined by a labelled connector line; it wraps onto new lines by itself, and `flow--column` forces a column with down arrows.
+- **`.logo` primitive, `<Logo>` and the `vitops_logo` block** (`@getvitops/core`, `astro`, `emdash`, `generator`; **all formats**). One brand mark, an image and a name, placed in a `.logos` row, a marquee, a banner or a footer. `vitops_logos` renders each entry through `<Logo>` and gains a per-entry `nameDisplay` (`visible` | `hidden` | `tooltip`); the tooltip name dismisses on Escape through `deferred.js`. **Migration:** none; existing `vitops_logos` content renders as before, and a linked entry's `<a>` now carries `class="logo"`.
+- **`@getvitops/skills`:** `emdash-building-pages` gains `recipes.md` (block options and scoped-CSS recipes for status rows, mock window frames and multi-column flows); `emdash-custom-blocks` states the bar for a new block and the HTML-block ladder.
+
+**Fixed**
+
+- **Pricing plan cards stack to one column in a narrow container** (`@getvitops/core`, `generator`; **all formats**). The grid had no narrow breakpoint, so a two-plan row stayed two-up on a phone.
+- **EmDash's native table follows the site's surface and border tokens** (`@getvitops/core`, `generator`; **all formats**) instead of light fallback colours, which were wrong on a dark scheme.
+- **The CSS purge keeps the theme editor's rules when a page mounts `<wc-theme-editor>`** (`@getvitops/utils`; `css`/`tailwind` formats, **all formats** of the CSS it protects). The editor renders its markup at runtime and its bundle was never scanned, so its `.ed-*` rules were purged: group titles lost their layout and every icon painted as a solid square. The bundle is scanned only when a built page contains the element; a page without it is purged as before. **Migration:** none; rebuild.
+- **The `data-dismissed` state is on the CSS-purge safelist** (`@getvitops/utils`), so the purge keeps `.logo--tooltip`'s Escape-dismiss rule.
+- **The `docs:e2e` specs run against the unpurged stylesheet** (repo only; nothing ships). Four specs inject elements at runtime and failed only because the purge had dropped those rules.
+
+## 9.0.0-alpha.15 (+ `@getvitops/emdash` 2.0.0-alpha.16, `@getvitops/create` 0.9.0-alpha.12) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. `@getvitops/config` and `@getvitops/vite` carry **no consumer-facing change** beyond the `fixed` version bump. Two defaults change for existing sites (on-demand component loading and CSS purge, below); both have a one-line opt-out. Migrations are listed against the entries that need them.
+
+**Added**
+
+- **Web components load on demand** (`@getvitops/core`, `astro`, `emdash`, `generator`; **all formats**). Each `<wc-*>` element is its own module under `elements/<tag>.js`, and a new `loader.js` imports only the tags a page uses, plus their `static dependencies`. A page with one Lit element downloads about 11KB gzipped instead of about 38KB. `<Head />` loads `loader.js` by default; `vitops({ componentLoading: 'eager' })` (Astro) and `vitops_emdash({ elements: 'eager' })` keep the single `elements.js`. Bricks is unchanged and still enqueues `elements.js`. **Migration:** only if you import `@getvitops/core`'s `polyfills/*` chunk folder directly, which is now `chunks/`. A site's own `wc-*` tags are ignored by the loader, so load them yourself.
+- **Unused CSS is purged from Astro builds, on by default** (`@getvitops/astro`, `utils`; `css`/`tailwind` formats, `bricks` skipped). The integration scans prerendered HTML and the component bundles and writes a purged sheet under a new hashed name; on-demand routes keep the full sheet. **Migration:** opt out with `css: { purge: false }` or `VITOPS_PURGE_CSS=0`; delete any site-local PurgeCSS step. `@getvitops/utils` gains a `./purge` entry.
+- **`vitops audit --record`** (`@getvitops/cli`). Opt-in: on a passing run it writes `site.legal.accessibilityStatement.testedOn` and adds `automated` to `testing`. It never sets `conformance`.
+- **`window.vitopsAds.ready`** (`@getvitops/astro`). A promise that resolves once the Google tag has defined `gtag`, so a conversion-on-load script can await it instead of polling.
+- **Legal routes and a default cookie-notice link** (`@getvitops/generator`, `astro`). `LEGAL_PATHS` maps each document to `/privacy`, `/terms`, `/cookies`, `/accessibility`; `<CookieConsent>` links `/cookies` by default on a config-driven site. **Migration:** if your notice lives elsewhere, set `consent: { policyUrl }`.
+- **`Entrance` (`reveal`) field on the Cards, Steps and Stats blocks** (`@getvitops/emdash`). Unset renders as before.
+
+**Fixed**
+
+- **Block images become responsive AVIF** (`@getvitops/astro`, `emdash`; **all formats**). Astro's `site` is now derived from config so prerendered pages stop seeing `localhost`, Gallery, Carousel and Section backdrop images are transformed, and an untransformed block image logs a warning.
+- **`.animate-view` no longer leaves a tall element partly faded** (`@getvitops/core`, `generator`; **all formats**). The window is capped at 30vh / 45vh from the leading edge; short elements are unchanged.
+- **`<wc-color-scheme-toggle>` no longer shifts the page when it upgrades** (`@getvitops/core`, `generator`; **all formats**). Its box is reserved until the element is defined; CLS on the scaffolded mobile home page goes from 0.21 to 0.
+- **Composed animation journeys are emitted by the `tailwind` format** (`@getvitops/generator`; **tailwind only**). `fade-slide-journey` and friends were `css`/`bricks` only.
+- **Small upstream fixes** (`@getvitops/core`, `generator`, `astro`, `cli`; mostly **all formats**). `.section__body` no longer overflows, the footer no longer scrolls sideways on a phone, a toned `.form-block` reads as a card, `html` paints a ground colour, dark-only sites ignore a stored `light` choice, `colors.tint` is accepted in a theme, and the tailwind `.rhythm` gap includes `.form-block`, `.callout` and `.logos-block` (**tailwind only**).
+- **The privacy policy names the United States as SendFox's operator jurisdiction** (`@getvitops/generator`). Regenerate legal documents to pick it up. Zoho Bigin and Campaigns stay unset on purpose: Zoho's policy names the whole group as joint controllers.
+- **The EmDash starter's sitemap lists the homepage as `/`, not `/home`** (`@getvitops/emdash`, `create`).
+
+## 9.0.0-alpha.14 (+ `@getvitops/emdash` 2.0.0-alpha.15) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. `@getvitops/config`, `utils`, `cli`, `vite`, `astro` and `emdash` carry **no consumer-facing change** beyond the `fixed` version bump. No migrations.
+
+**Fixed**
+
+- **`<wc-range>` output no longer overlaps the dual-thumb track** (`@getvitops/core`, `generator`; **all formats**). `.range--dual` is a grid: track and inputs share row 1, the `<output>` sits beneath.
+- **`<wc-entries projection>` column nav** no longer scrolls the chosen column under the sticky row titles (`@getvitops/core`; JS only).
+- **`.rhythm` on a `<p>`** no longer turns the paragraph's own links into blocks (`@getvitops/core`, `generator`; **all formats**).
+- **Tooltips** appear next to their trigger (`anchor(end)`, not the invalid `anchor(block-end)`) and no longer dim the page with the popover scrim (`@getvitops/core`; **all formats**).
+
+## 9.0.0-alpha.13 (+ `@getvitops/emdash` 2.0.0-alpha.14, `@getvitops/create` 0.9.0-alpha.11, `@getvitops/skills` 0.1.0-alpha.6) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. `@getvitops/vite` carries **no consumer-facing change** beyond the `fixed` version bump, and `@getvitops/config` and `@getvitops/utils` carry none beyond the `site.campaigns` schema and the new `utils/campaigns` subpath listed below.
+
+**Breaking**
+
+- **The default config file is `vitops.json`, not `site.json`** (`@getvitops/generator`, `cli`, `emdash`, `create`, `skills`). The file holds the design system and the organization as well as the site, and the first two serve more than websites, so it is named for the toolchain. Its shape is unchanged and it is still recognised by shape (a top-level `designSystem` key), so a file you named something else keeps working. There is no fallback to the old name. **Migration:** `git mv site.json vitops.json`, then update every import or `input` that names `./site.json` (`astro.config.mjs`, `vite.config.ts`, `package.json` scripts). The CLI commands, `vitops emdash` and the reusable `site-deploy-emdash.yml` print that `git mv` line when they find a `site.json` that is a config and no `vitops.json`. `vitops lint --fix` does not rename files, so that message is the migration path. A client repo on the reusable workflow should rename the file in the same commit that picks up this release. The EmDash design-system editor now commits to `vitops.json`. New exports: `CONFIG_FILENAME` (Worker-safe, from `@getvitops/generator/config`) and `legacyConfigHint()` (Node-only). No CSS change.
+
+**Added**
+
+- **`site.campaigns`: email-list signups through Zoho Campaigns or SendFox** (`@getvitops/generator`, `config`, `cli`, `astro`, `emdash`, `utils`). It sits beside `site.crm` because a signup wants a stream of messages and carries different consent from an enquiry. A visitor is subscribed only when the opt-in field is ticked (the `marketing` cookie category is not the gate), a failed subscribe never fails the request, and with `site.crm` also set the contact records the opt-in as a fact. `<ContactForm>` and `vitops_form` take `subscribeList`, `subscribeLabel` and `subscribeOnly`; the legal documents raise the CASL paragraph and name the processor; `vitops campaigns check` verifies the configured list ids against the live account. HubSpot and Jobber providers are not shipped yet. No existing config or saved form needs migration. No CSS change.
+- **`vitops_hero` options** (`@getvitops/core`, `emdash`; **all formats**): Text alignment, Width (edge to edge, or page width with a rounded image) and Second button style. Defaults reproduce the previous look, and the text column and image no longer carry inline styles.
+- **`.split-responsive`** (`@getvitops/core`, **all formats**) stacks a `.split` below `md` with no utility class, so a block can ask for it in every format. `split-1-1` exists as a ratio, and `vitops lint` flags a `split-<a>-<b>` class that does not exist.
+- **`vitops_gallery` Thumbnail size** (`@getvitops/core`, `emdash`; **all formats**), and a one-image gallery fills its column.
+- **`vitops_cards` Tags** (`@getvitops/emdash`): one per line, rendered as `.tag` badges. The checklist becomes `list list--divided list--check`, so `<li>` gains `class="list__item"`, and card rows collapse to two then one column on narrow screens.
+- **`vitops_entries` links** (`@getvitops/astro`, `emdash`): a value that is exactly `[label](url)` renders as a link; `<Entries>` pairs take an optional `href`.
+- **`<VitopsContent components={…}>`** (`@getvitops/emdash`) forwards `<PortableText>`'s `components` to the text runs and to the blocks inside every band. `themeAttrs(theme, className?)` takes the element's own classes and returns one merged `class` (a second literal `class` was silently dropped by the browser).
+
+**Changed**
+
+- **`<SiteFooter>` owns its page track** (`@getvitops/astro`, `cli`, `create`, `core`; **all formats**). It renders an inner `.sitefooter__inner.centered` row (`width="content"`, the default; `width="full"` runs edge to edge). **Migration:** run `vitops lint --fix`; the new `SiteFooter.centered` error removes the `centered` class from `<SiteFooter class="centered">`. A site that styled `.sitefooter` as the flex container should retarget `.sitefooter__inner`. The lint summary now says "layout errors" for layout findings.
+
+**Fixed**
+
+- **Fixes from the vitops.ca build** (`@getvitops/core`, **all formats**): a bare link in `.section__body` is sized to its label instead of stretching; `.subgrid` and `.pricing-grid` use `minmax(0, 1fr)` tracks so wide content cannot overflow on mobile; `.rhythm` gives `.form-block`, `.callout` and `.logos-block` the block gap; and a `<select>` without `appearance: base-select` drops the native arrow so it no longer shows two chevrons.
+
 ## 9.0.0-alpha.12 (+ `@getvitops/emdash` 2.0.0-alpha.13) — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. Two CSS fixes found reviewing two sites on alpha.11. `@getvitops/emdash` carries **no consumer-facing change** (it only follows the toolchain version). `@getvitops/config`, `generator`, `utils`, `cli`, `vite` and `astro` carry no consumer-facing change beyond the `fixed` bump. `@getvitops/create` and `@getvitops/skills` are unchanged.

@@ -60,6 +60,29 @@ export function headingTag(
 }
 
 /**
+ * The element for a title that is not always a heading: `h2`–`h6`, or `p`/`span` when the title is
+ * only a label and the outline should not carry it (the role class still styles it). Cards use
+ * this, so a tile or a stage label need not become a heading. `h1` stays the page's.
+ */
+export function titleTag(
+  level: unknown,
+  fallback: 2 | 3 | 4 | 5 | 6 = 3,
+): 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'span' {
+  const value = typeof level === 'string' ? level.trim() : '';
+  return value === 'p' || value === 'span' ? value : headingTag(level, fallback);
+}
+
+/**
+ * A list marker glyph from an editor field: one or two characters, never a quote, backslash,
+ * brace, semicolon or angle bracket, because it lands inside a CSS string in a `style` attribute.
+ * Anything else is dropped (the default tick stays).
+ */
+export function markerGlyph(input: unknown): string {
+  const glyph = text(input);
+  return /^[^"'\\;{}<>\u0000-\u001f]{1,2}$/u.test(glyph) ? glyph : '';
+}
+
+/**
  * The element for a block that may own the page's title: `h1`–`h6`, or `p` when the heading is
  * visual only and the outline should not carry it (the role class still styles it). Hero and
  * section use this; every other block keeps `headingTag`'s `h2`–`h6`, so a page's `h1` only

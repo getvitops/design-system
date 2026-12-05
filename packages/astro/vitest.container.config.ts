@@ -25,6 +25,7 @@ export default getViteConfig({
       'src/components/pages.container-test.ts',
       'src/components/contact-form.container-test.ts',
       'src/components/chrome-organization.container-test.ts',
+      'src/components/logo.container-test.ts',
     ],
     environment: 'node',
   },

@@ -29,10 +29,27 @@ import Field from '@getvitops/astro/components/Field.astro';
 import Counter from '@getvitops/astro/components/Counter.astro';
 import Format from '@getvitops/astro/components/Format.astro';
 import Gallery from '@getvitops/astro/components/Gallery.astro';
+import Logo from '@getvitops/astro/components/Logo.astro';
 import Range from '@getvitops/astro/components/Range.astro';
 import Tabs from '@getvitops/astro/components/Tabs.astro';
 import Docs from '../layouts/Docs.astro';
 import designSystem from '../../../src/design-system.json';
+
+// Inline SVG stand-ins so the Logo demos need no asset files: a square mark, and a wide wordmark.
+const svg = (body: string, w: number, h: number) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`,
+  )}`;
+const logoMark = svg(
+  '<rect width="64" height="64" rx="14" fill="#3b6fd4"/><circle cx="32" cy="32" r="14" fill="#fff"/>',
+  64,
+  64,
+);
+const logoWordmark = svg(
+  '<rect width="240" height="64" rx="10" fill="#1f2937"/><text x="120" y="42" font-family="sans-serif" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">ACME</text>',
+  240,
+  64,
+);
 
 const ds = designSystem as unknown as {
   colors: { roles: Record<string, unknown> };
@@ -104,7 +121,7 @@ const headings = SECTIONS.map(([slug, text]) => ({ depth: 2, slug, text }));
   </div>
 
   <h3>Links</h3>
-  <p class="rhythm">
+  <p>
     A{' '}
     <a class="link" href="#controls">
       plain link
@@ -367,6 +384,111 @@ const headings = SECTIONS.map(([slug, text]) => ({ depth: 2, slug, text }));
   <span class="counter font-display">
     <span class="counter__value">94%</span>
   </span>
+
+  <h3>Stats, figure beside the text</h3>
+  <p class="font-caption text-surface-muted">
+    <code>stats--inline</code> puts the figure left of its label and delta once the container is
+    32rem wide, and stacks below that. <code>--stats-max-inline-size</code> keeps one card from
+    stretching.
+  </p>
+  <ul
+    class="stats stats--tiles stats--inline"
+    role="list"
+    style="--stats-max-inline-size: 36rem; --stats-figure-size: 3rem"
+  >
+    <li class="stats__item">
+      <p class="stats__figure font-display">3 hours</p>
+      <p class="stats__label">Lost each week to switching between tools.</p>
+      <p class="stats__delta">Source: example survey</p>
+    </li>
+  </ul>
+
+  <h3>Steps, variants</h3>
+  <p class="font-caption text-surface-muted">
+    Default, <code>steps--grid steps--cards</code> (no connector between side-by-side cards) and
+    <code>steps--compact</code>.
+  </p>
+  <ol class="steps steps--row" role="list">
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Visit</h4>
+        <p class="steps__text">We walk the site.</p>
+      </div>
+    </li>
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Quote</h4>
+        <p class="steps__text">Itemised, in three days.</p>
+      </div>
+    </li>
+  </ol>
+  <ol class="steps steps--grid steps--cards" role="list">
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Call</h4>
+        <p class="steps__text">About 30 minutes.</p>
+      </div>
+    </li>
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Proposal</h4>
+        <p class="steps__text">Within three days.</p>
+      </div>
+    </li>
+  </ol>
+  <ol class="steps steps--compact" role="list">
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Intro</h4>
+        <p class="steps__text">Short.</p>
+      </div>
+    </li>
+    <li class="steps__item">
+      <div class="steps__body">
+        <h4 class="steps__title font-heading">Kickoff</h4>
+        <p class="steps__text">On the agreed date.</p>
+      </div>
+    </li>
+  </ol>
+
+  <h3>List marker</h3>
+  <p class="font-caption text-surface-muted">
+    <code>list--marker</code> shows any glyph from <code>--list-marker</code> in place of the tick:
+    one modifier and a property, not a class per glyph.
+  </p>
+  <ul class="list list--divided list--check list--marker" role="list" style='--list-marker: "–"'>
+    <li class="list__item">Logins set up when someone joins</li>
+    <li class="list__item">Shared email and files</li>
+  </ul>
+
+  <h3>Flow</h3>
+  <p class="font-caption text-surface-muted">
+    Boxed steps joined by a labelled connector. It wraps onto new lines by itself (drag the corner
+    to see it), so the connector is a line, not an arrow; <code>flow--column</code> forces a column
+    and draws a down arrow.
+  </p>
+  <div style="resize: horizontal; overflow: auto; max-inline-size: 100%; inline-size: 36rem">
+    <ol class="flow" role="list">
+      <li class="flow__item">
+        <div class="flow__node">
+          <span class="flow__label">Website form</span>
+          <span class="flow__sub">Example Co.</span>
+        </div>
+        <span class="flow__link">Built by Vitops</span>
+      </li>
+      <li class="flow__item">
+        <div class="flow__node">
+          <span class="flow__label">CRM</span>
+        </div>
+        <span class="flow__link"></span>
+      </li>
+      <li class="flow__item">
+        <div class="flow__node">
+          <span class="flow__label">Invoice</span>
+        </div>
+      </li>
+    </ol>
+  </div>
 
   <!-- ── Disclosure ────────────────────────────────────────────────────────── -->
   <h2 id="disclosure">Disclosure</h2>
@@ -1134,6 +1256,40 @@ const headings = SECTIONS.map(([slug, text]) => ({ depth: 2, slug, text }));
   <p class="font-caption text-surface-muted">
     Hover to pause (<code>marquee--pause-hover</code>).
   </p>
+
+  <h3>Logo</h3>
+  <p class="font-caption text-surface-muted">
+    One brand: an image and a name. <code>name</code> is always required;
+    <code>nameDisplay</code> decides whether it is the visible text, the alt (a wordmark) or a
+    tooltip.
+  </p>
+  <div class="flex flex-wrap gap-8 items-start">
+    <Logo name="Stacked" image={logoMark} height="3rem" />
+    <Logo name="Row" image={logoMark} height="3rem" layout="row" />
+    <Logo name="Name first" image={logoMark} height="3rem" nameFirst />
+    <Logo name="Overlay" image={logoWordmark} height="3rem" layout="overlay" />
+    <Logo name="Wordmark, name hidden" image={logoWordmark} height="2rem" nameDisplay="hidden" />
+    <Logo name="Tooltip" image={logoMark} height="3rem" nameDisplay="tooltip" href="#logo" />
+    <Logo name="Name only" />
+  </div>
+  <p class="font-caption text-surface-muted">
+    Stacked, then a row from the md <em>container</em> breakpoint (<code>rowFrom="md"</code>); drag
+    the corner to resize. A wordmark with <code>fill</code> takes the width its parent gives it.
+  </p>
+  <div
+    class="card"
+    style="container-type: inline-size; resize: horizontal; overflow: auto; max-inline-size: 100%; inline-size: 40rem;"
+  >
+    <div class="flex flex-wrap gap-8 items-center">
+      <Logo name="Responsive" image={logoMark} height="3rem" rowFrom="md" />
+      <div style="inline-size: 12rem">
+        <Logo name="Acme" image={logoWordmark} nameDisplay="hidden" fill />
+      </div>
+    </div>
+  </div>
+  <a id="logo" class="sr-only" href="#logo">
+    Logo demo
+  </a>
 
   <h3>Multi field</h3>
   <wc-multifield

@@ -177,7 +177,7 @@ Page metadata: `<title>`, description, canonical, Open Graph, Twitter cards, rob
 falls back to `organization.name`); pages pass what differs.
 
 ```json
-// site.json
+// vitops.json
 {
   "site": {
     "seo": {
@@ -265,7 +265,8 @@ vitops({
     plausible: 'acme.com',
     strategy: 'idle',
   },
-  consent: { policyUrl: '/legal/cookies' },
+  // On a config-driven site the banner already links `/cookies`; set `policyUrl` only to move it.
+  consent: true,
 });
 ```
 

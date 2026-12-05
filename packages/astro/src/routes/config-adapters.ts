@@ -13,6 +13,7 @@
  * entry point into a Worker bundle.
  */
 import type { Config } from '@getvitops/generator';
+import type { CampaignsConfig } from '@getvitops/utils/campaigns';
 // The `/content` subpath, not the root barrel: the root re-exports `favicon` (sharp), and a
 // Worker route should not depend on tree-shaking to keep it out.
 import { t, type Localizable } from '@getvitops/utils/content';
@@ -22,7 +23,7 @@ import type { NotifyContext } from '@getvitops/utils/notify';
 
 /**
  * The slice of a `Config` that `resolveOrganizationName` reads. Structural on
- * purpose: `import config from './site.json'` types its literals widened
+ * purpose: `import config from './vitops.json'` types its literals widened
  * (`colors.utilities` becomes `string[]`, not the schema's union), so it is not
  * assignable to the full `Config`, and every scaffolded site calls this with
  * exactly such an import. A resolved `Config` still satisfies it.
@@ -97,6 +98,12 @@ export function toNotifyContext(config: Config, locale?: string): NotifyContext 
  */
 export function toCrmConfig(config: Config): CrmConfig | undefined {
   return config.site.crm;
+}
+
+/** `site.campaigns`, for `createConversionRoute`'s `campaigns.config`. Undefined when the site has no
+ * email-list signup configured, which the route reads as "never attempt one". */
+export function toCampaignsConfig(config: Config): CampaignsConfig | undefined {
+  return config.site.campaigns;
 }
 
 /**

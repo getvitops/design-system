@@ -92,6 +92,12 @@ details,
     block-size: auto;
   }
 
+  /* Tint the chevron or +/- on its own (`--details-marker-color`), without recolouring the summary
+     text. Unset it is `currentColor`, which is what the icon inherited before. */
+  > summary > .details-icon {
+    color: var(--details-marker-color, currentColor);
+  }
+
   /* Leading marker. The default (trailing) icon uses `margin-inline-start: auto`
      to push itself to the end; the mirrored `margin-inline-end: auto` here did
      the same thing to everything *after* it, so the label got shoved to the

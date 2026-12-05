@@ -2,10 +2,11 @@
 /**
  * A still row of partner/client marks on the framework's `.logos` pattern. `vitops_marquee`
  * is the scrolling version; this one holds still. A list, so the count is announced, and
- * each mark is an image with the editor's name as its alt text — a logo with no alt is a
- * link or a fact the page silently drops. An entry with a name and no image renders the name as
- * text in the same list (`.logos__name`), for partners who have no wordmark.
+ * each entry is a `<Logo>` (the `.logo` primitive) whose name is the alt text, visible text or a
+ * tooltip per the entry's `nameDisplay` — a logo with no name is a link or a fact the page silently
+ * drops. An entry with a name and no image shows the name as text, for partners with no wordmark.
  */
+import Logo from '@getvitops/astro/components/Logo.astro';
 import { resolveBlockValue, rows, safeHref, text } from './value.ts';
 
 interface Value {
@@ -13,6 +14,8 @@ interface Value {
   logos?: unknown;
   grayscale?: boolean;
   size?: string;
+  layout?: string;
+  rowFrom?: string;
   kicker?: string;
   note?: string;
   linkLabel?: string;
@@ -20,12 +23,22 @@ interface Value {
 }
 
 const HEIGHTS: Record<string, string> = { sm: '1.75rem', md: '2.5rem', lg: '3.5rem' };
+const NAME_DISPLAY = ['visible', 'hidden', 'tooltip'] as const;
+const BREAKPOINTS = ['sm', 'md', 'lg'] as const;
 
 const value = resolveBlockValue<Value>(Astro.props);
 const label = text(value.label) || 'Partners';
+const layout = value.layout === 'row' ? 'row' : 'stack';
+const rowFrom = BREAKPOINTS.find((bp) => bp === value.rowFrom);
 const logos = rows<Record<string, unknown>>(value.logos)
-  .map((row) => ({ image: safeHref(row.image), alt: text(row.alt), href: safeHref(row.href) }))
-  .filter((logo) => logo.image || logo.alt);
+  .map((row) => ({
+    image: safeHref(row.image),
+    name: text(row.alt),
+    href: safeHref(row.href),
+    // An image row defaults to `hidden`: the editor's name is its alt, as before this field existed.
+    nameDisplay: NAME_DISPLAY.find((d) => d === row.nameDisplay) ?? 'hidden',
+  }))
+  .filter((logo) => logo.image || logo.name);
 const height = HEIGHTS[text(value.size)];
 const kicker = text(value.kicker);
 const note = text(value.note);
@@ -54,19 +67,14 @@ import { rootAttrs } from './attrs.ts';
     >
       {logos.map((logo) => (
         <li class="logos__item">
-          {logo.href ? (
-            <a href={logo.href}>
-              {logo.image ? (
-                <img src={logo.image} alt={logo.alt} loading="lazy" />
-              ) : (
-                <span class="logos__name font-heading">{logo.alt}</span>
-              )}
-            </a>
-          ) : logo.image ? (
-            <img src={logo.image} alt={logo.alt} loading="lazy" />
-          ) : (
-            <span class="logos__name font-heading">{logo.alt}</span>
-          )}
+          <Logo
+            name={logo.name}
+            image={logo.image}
+            href={logo.href}
+            nameDisplay={logo.nameDisplay}
+            layout={layout}
+            rowFrom={rowFrom}
+          />
         </li>
       ))}
     </ul>

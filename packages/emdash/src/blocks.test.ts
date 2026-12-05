@@ -102,8 +102,23 @@ describe('descriptor + runtime', () => {
     const hook = plugin.hooks['page:fragments'];
     const fragments = await (hook.handler ?? hook)();
     expect(JSON.stringify(fragments)).toContain('/assets/wc/polyfills.js');
-    expect(JSON.stringify(fragments)).toContain('/assets/wc/elements.js');
+    // On demand by default: the loader, not the all-in-one `elements.js`.
+    expect(JSON.stringify(fragments)).toContain('/assets/wc/loader.js');
+    expect(JSON.stringify(fragments)).not.toContain('/assets/wc/elements.js');
     expect(JSON.stringify(fragments)).toContain('/assets/wc/deferred.js');
+  });
+
+  it('fragments hook loads the eager bundle when asked', async () => {
+    type Hook = (() => Promise<unknown>) & { handler?: () => Promise<unknown> };
+    const plugin = createPlugin({
+      scripts: 'fragments',
+      wcBase: '/assets/wc',
+      elements: 'eager',
+    }) as unknown as { hooks: { 'page:fragments': Hook } };
+    const hook = plugin.hooks['page:fragments'];
+    const fragments = JSON.stringify(await (hook.handler ?? hook)());
+    expect(fragments).toContain('/assets/wc/elements.js');
+    expect(fragments).not.toContain('/assets/wc/loader.js');
   });
 });
 
@@ -235,12 +250,16 @@ describe('vitops_section block type', () => {
 
   it('is a valid block-type slug (no dot) and versioned from 1, with each shipped version kept', () => {
     expect(section!.slug).toMatch(/^[a-z][a-z0-9_]*$/);
-    expect(section!.currentVersion).toBe(2);
-    expect(section!.versions.map((v) => v.version)).toEqual([1, 2]);
-    // v1 is what existing databases hold: it must not gain a field (the backdrop is v2).
-    const v1 = section!.versions[0]!.fields.map((f) => f.slug);
+    expect(section!.currentVersion).toBe(3);
+    expect(section!.versions.map((v) => v.version)).toEqual([1, 2, 3]);
+    // v1 and v2 are what existing databases hold: neither may gain a field (backdrop is v2,
+    // attach and split_align are v3).
+    const [v1, v2, v3] = section!.versions.map((v) => v.fields.map((f) => f.slug));
     expect(v1).not.toContain('backdrop');
-    expect(section!.versions[1]!.fields.map((f) => f.slug)).toContain('backdrop');
+    expect(v2).toContain('backdrop');
+    expect(v2).not.toContain('attach');
+    expect(v2).not.toContain('split_align');
+    expect(v3).toEqual(expect.arrayContaining(['backdrop', 'attach', 'split_align']));
   });
 
   it('has a Portable Text body — the reason it is a block type, not a Portable Text block', () => {

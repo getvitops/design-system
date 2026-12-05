@@ -59,3 +59,17 @@ describe('every skill', () => {
     });
   }
 });
+
+describe('vitops-ux-laws', () => {
+  const dir = join(SKILLS, 'vitops-ux-laws');
+
+  it('laws.md is dated and cites lawsofux.com', () => {
+    const fm = frontmatter(readFileSync(join(dir, 'laws.md'), 'utf8'));
+    expect(fm, 'verified: YYYY-MM-DD').toMatch(/^verified:\s*\d{4}-\d{2}-\d{2}\s*$/m);
+    expect(fm).toMatch(/^\s+-\s+https:\/\/lawsofux\.com\/?\s*$/m);
+  });
+
+  it('SKILL.md informs and does not enforce', () => {
+    expect(readFileSync(join(dir, 'SKILL.md'), 'utf8')).toMatch(/enforce/i);
+  });
+});

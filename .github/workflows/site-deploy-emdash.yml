@@ -19,12 +19,10 @@
 # it emits; `is-dev: false` (the default, for prod) deploys straight from
 # `pnpm run build` + `wrangler deploy`.
 #
-# Content pull: the template's pages are prerendered, so before each build this
-# runs `pnpm run pull-content` (`scripts/pull-content.mjs`, read-only against the
-# production D1 with the Cloudflare credentials this job already has) — otherwise
-# the build bakes an empty, auto-seeded local database into every page. See the
-# template AGENTS.md's "Rendering and freshness". To rebuild on a CMS publish, the
-# caller adds a `repository_dispatch` (`emdash-publish`) trigger and passes `ref`.
+# Rendering: the template's pages render on demand and are cached at the edge, so a deploy ships
+# code only and a CMS publish needs no rebuild. The `pull-content` and `prepare-local-db` steps
+# below run only when the site still defines those scripts (`--if-present`): a site scaffolded
+# before the move to on-demand rendering keeps them, a new one has neither.
 #
 # EmDash migrations (see AGENTS.md's "EmDash 1.0 migrations run before
 # traffic" note): this runs the documented build → status → apply → deploy →
@@ -155,32 +153,36 @@ jobs:
       # EmDash authorizes image transforms for the site's own origin only when it
       # knows it at `astro build`, and bakes the answer into the build, so each
       # environment's build needs its own URL: dev.<domain> for the dev deploy,
-      # <domain> for prod, both read from site.json. Set for the build step only
+      # <domain> for prod, both read from vitops.json. Set for the build step only
       # (a build-time variable, not a runtime one), so it cannot move sign-in to
       # another origin. Without a URL, block images render with no srcset.
       - name: Resolve site URL for image transforms
         env:
           SITE_ENV: ${{ inputs.is-dev && 'dev' || 'production' }}
         run: |
-          url=$(jq -r --arg e "$SITE_ENV" '.site.environments[$e].url // empty' site.json)
+          if [ ! -f vitops.json ] && [ -f site.json ]; then
+            echo "::error::site.json was renamed to vitops.json. Run: git mv site.json vitops.json, then update every import or input that names './site.json' (astro.config.mjs, vite.config.ts, package.json scripts)."
+            exit 1
+          fi
+          url=$(jq -r --arg e "$SITE_ENV" '.site.environments[$e].url // empty' vitops.json)
           if [ -n "$url" ]; then
             echo "EMDASH_SITE_URL=$url" >> "$GITHUB_ENV"
             echo "Image transforms authorized for $url ($SITE_ENV)"
           else
-            echo "::notice::site.json has no site.environments.$SITE_ENV.url; block images will render without a srcset."
+            echo "::notice::vitops.json has no site.environments.$SITE_ENV.url; block images will render without a srcset."
           fi
 
       # ── dev ──────────────────────────────────────────────────────────────
-      - name: Pull content for prerender (dev)
+      - name: Pull content (sites that still prerender) (dev)
         if: inputs.is-dev
-        run: pnpm run pull-content
+        run: pnpm run --if-present pull-content
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Prepare local database for prerender (dev)
         if: inputs.is-dev
-        run: pnpm run prepare-local-db
+        run: pnpm run --if-present prepare-local-db
 
       - name: Build (dev)
         if: inputs.is-dev
@@ -220,16 +222,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # ── prod ─────────────────────────────────────────────────────────────
-      - name: Pull content for prerender (prod)
+      - name: Pull content (sites that still prerender) (prod)
         if: ${{ !inputs.is-dev }}
-        run: pnpm run pull-content
+        run: pnpm run --if-present pull-content
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Prepare local database for prerender (prod)
         if: ${{ !inputs.is-dev }}
-        run: pnpm run prepare-local-db
+        run: pnpm run --if-present prepare-local-db
 
       - name: Build (prod)
         if: ${{ !inputs.is-dev }}

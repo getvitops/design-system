@@ -116,8 +116,8 @@ jobs:
       # The build writes .emdash/migrations.json and dist/server/wrangler.json, which `migrate` reads.
       - name: Build dev's code
         run: |
-          pnpm run pull-content
-          pnpm run prepare-local-db
+          pnpm run --if-present pull-content
+          pnpm run --if-present prepare-local-db
           pnpm run build
 
       - name: Create the rehearsal database

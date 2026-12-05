@@ -25,7 +25,7 @@
   --_row-gap: var(--subgrid-row-gap, 0px);
 
   display: grid;
-  grid-template-columns: repeat(var(--_cols), 1fr);
+  grid-template-columns: repeat(var(--_cols), minmax(0, 1fr));
   gap: var(--_gap);
 
   > * {
@@ -109,6 +109,13 @@
 }
 
 /* Subgrid card — internal rows align across siblings */
+/* A card's tags sit in one subgrid row that is as tall as the busiest card's. Stretching them to
+   it turns a short tag into a tall oval, so they keep their own height at the top of the row. */
+.subgrid-card > .cluster {
+  align-items: start;
+  align-content: start;
+}
+
 .subgrid-card {
   --_card-rows: var(--subgrid-card-rows, 4);
   --_card-padding: var(--subgrid-card-padding, 1.5rem);
@@ -148,7 +155,21 @@
 /* Pricing table with aligned feature rows */
 .pricing-grid {
   display: grid;
-  grid-template-columns: repeat(var(--pricing-columns, 3), 1fr);
+  grid-template-columns: repeat(var(--pricing-columns, 3), minmax(0, 1fr));
+}
+
+/* Plans stack one per row in a narrow container. The cards are subgrid rows of the grid; once the
+   grid is a single column there is nothing to align across, so each card sizes its own rows. */
+@container (max-width: 39.99rem) {
+  .pricing-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--pricing-stack-gap, 1.5rem);
+
+    > .pricing-card {
+      grid-row: auto;
+      grid-template-rows: none;
+    }
+  }
 }
 
 .pricing-card {

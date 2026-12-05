@@ -34,24 +34,43 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
   everywhere (announcement bar, pre-footer call to action, sidebar, footer columns) is a **widget
   area**: define it under Widgets in the admin and render it with `<VitopsWidgetArea name="…" />`
   from `@getvitops/emdash/astro` in the layout, or in page content with the `vitops_widgetArea`
-  block. Page-specific content is blocks. An area can't hold another area, and prerendered pages
-  show an edit after the next deploy (like menus).
+  block. Page-specific content is blocks. An area can't hold another area. Saving a widget or area
+  purges every cached page that shows it, so the edit is live on the next request, with no deploy.
 - **Escape hatches on every block:** `theme` (a backdrop from the site's colour roles, `surface` or
   `brand-primary:solid`, with the readable text for it picked by the design system, so contrast is
   not the editor's judgement), `anchor` (the `id`, for `#links`), `className` (extra classes; under
   the tailwind format only ones the site already uses) and `style` (CSS custom properties only,
   e.g. `--p-card: 2rem`; anything else is dropped). The same backdrop is available on a widget area
   (`<VitopsWidgetArea theme="…">`) and on your own markup (`themeAttrs('surface')` from
-  `@getvitops/emdash/astro`, spread on the layout's `<body>`).
+  `@getvitops/emdash/astro`, spread on the layout's `<body>`). On an element that has its own
+  `class`, pass the classes as the second argument (`{...themeAttrs('brand-primary', 'centered region')}`):
+  spreading it beside a literal `class` emits two `class` attributes and the browser keeps only the first.
+- **HTML block, for what the blocks don't give you.** The editor's HTML block renders with the whole
+  framework and no deploy: Tier 1 classes, shipped `wc-*` elements, inline `svg`, `button` /
+  `details` / `dialog`, `aria-*`, `role`, `popover` and `command` / `commandfor`, and `style=""` of
+  custom properties only. Its **CSS tab** is emitted unscoped after the markup, so prefix selectors
+  with a section `anchor` (`#promo .card { … }`). Never script or `on*`; a CSS field with `url(`,
+  `@import`, `@font-face`, a `\` escape or `<` is dropped whole. The admin preview is narrower than
+  the live page (no `wc-*`, no `svg`), so check the live page. The `emdash-custom-blocks` skill has
+  the full rules.
 - Override a block per site with `<PortableText components={{ type: { 'vitops_cards': MyCards } }} />`;
-  hide one with `vitopsEmdash({ blocks: { exclude: [...] } })`. Before adding a block **type**, use
-  the `emdash-custom-blocks` skill: types can't be renamed or deleted once pages use them.
+  hide one with `vitopsEmdash({ blocks: { exclude: [...] } })`. Before adding a block **type**, work
+  down the ladder in the `emdash-custom-blocks` skill: a token override, composing blocks, an HTML
+  block or a widget area almost always fit, and none of them needs a deploy. Types can't be renamed
+  or deleted once pages use them.
 - **One `<h1>` per page.** The template's page routes render the title as an `<h1>`, and a hero's
   heading level defaults to `h1`, so set a hero's level to `2` on those pages (or let the hero own
   the `h1`). Use `p` for a display heading that is not part of the outline. `vitops emdash build`
   warns on any page without exactly one `<h1>`.
 - Labels: `badge` is static (status, count, category); `tag` may be editable or dismissable. Don't
   invent `chip` or `pill`. The button class is `btn`.
+
+## Block options and recipes
+
+Before writing CSS or a block type, check `recipes.md` (next to this file): the options blocks
+already expose (inline stats, attached sections, split alignment, card title element and marker,
+steps variants, flow) and scoped-CSS recipes for status rows, mock window frames and multi-column
+flows.
 
 ## Layout foundations — the answer, not a starting point
 

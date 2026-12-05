@@ -9,6 +9,9 @@
  */
 import Badges from './blocks/Badges.astro';
 import { resolveTheme } from './blocks/tone.ts';
+export { rootAttrs } from './blocks/attrs.ts';
+export { DESIGN_SAVE_PATH, DESIGN_TAG, designSavePurge, setPageCache } from './cache.ts';
+export type { CacheContext, CacheHintLike } from './cache.ts';
 import WidgetArea from './blocks/WidgetArea.astro';
 import Accordion from './blocks/Accordion.astro';
 import ActionLink from './blocks/ActionLink.astro';
@@ -21,11 +24,14 @@ import CopyButton from './blocks/CopyButton.astro';
 import Details from './blocks/Details.astro';
 import Embed from './blocks/Embed.astro';
 import Entries from './blocks/Entries.astro';
+import Flow from './blocks/Flow.astro';
 import Form from './blocks/Form.astro';
 import Gallery from './blocks/Gallery.astro';
 import Hero from './blocks/Hero.astro';
+import Html from './blocks/Html.astro';
 import ImageCompare from './blocks/ImageCompare.astro';
 import Location from './blocks/Location.astro';
+import Logo from './blocks/Logo.astro';
 import Logos from './blocks/Logos.astro';
 import Marquee from './blocks/Marquee.astro';
 import Nav from './blocks/Nav.astro';
@@ -39,6 +45,12 @@ import Tabs from './blocks/Tabs.astro';
 import Tree from './blocks/Tree.astro';
 
 export const blockComponents = {
+  /**
+   * EmDash's own HTML block, rendered with the framework's allowlist (`wc-*`, `aria-*`, `svg`, …)
+   * and its `css` field. Merged over EmDash's renderer, which is why this key is not a `vitops_*`
+   * block: it is not declared in `../blocks.ts` and adds no editor entry.
+   */
+  htmlBlock: Html,
   vitops_actionLink: ActionLink,
   vitops_imageCompare: ImageCompare,
   vitops_copyButton: CopyButton,
@@ -55,6 +67,7 @@ export const blockComponents = {
   vitops_hero: Hero,
   vitops_marquee: Marquee,
   vitops_location: Location,
+  vitops_logo: Logo,
   vitops_logos: Logos,
   vitops_steps: Steps,
   vitops_stats: Stats,
@@ -62,6 +75,7 @@ export const blockComponents = {
   vitops_entries: Entries,
   vitops_pricing: Pricing,
   vitops_embed: Embed,
+  vitops_flow: Flow,
   vitops_form: Form,
   vitops_reviews: Reviews,
   vitops_nav: Nav,
@@ -86,8 +100,23 @@ export { default as VitopsMegaPanel } from './MegaPanel.astro';
 /**
  * `themeAttrs('surface')` → `{ class, style }` for the layout's `<body>` (or any element a site owns):
  * the same backdrop-and-readable-text every block's `theme` field gives, from the site's own roles.
+ *
+ * An element with its own `class` must not also spread this: two `class` attributes keep only the
+ * first, and the backdrop silently disappears. Pass the element's classes as the second argument,
+ * so the one `class` that comes back carries both:
+ *
+ *     <section {...themeAttrs('brand-primary', 'centered region')}>
+ *
+ * (or `class:list={['centered region', t.class]} style={t.style}`).
  */
-export function themeAttrs(theme: string | undefined): { class?: string; style?: string } {
+export function themeAttrs(
+  theme: string | undefined,
+  className?: string,
+): { class?: string; style?: string } {
   const t = resolveTheme(theme);
-  return t ? { class: t.className, style: t.style } : {};
+  const cls = [className, t?.className].filter(Boolean).join(' ');
+  return {
+    ...(cls ? { class: cls } : {}),
+    ...(t?.style ? { style: t.style } : {}),
+  };
 }

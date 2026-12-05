@@ -353,7 +353,44 @@ export const TIERS: Record<string, TierEntry> = {
   logos: {
     emdash: ['vitops_logos'],
     css: c(['logos', 'logos__item', 'logos__name', 'logos--grayscale'], 'patterns/logos.css'),
-    use: '`<ul class="logos">` of `.logos__item` images (alt text = the name), or `.logos__name` text when there is no image. A still grid; `marquee` is the scrolling version.',
+    use: '`<ul class="logos">` of `.logos__item`, each holding a `.logo` (see `logo`); `--logos-height` sizes them. A bare image (alt = the name) or `.logos__name` text still works. A still grid; `marquee` is the scrolling version.',
+  },
+  // NOT generated, same reasoning as `counter`: a logo is a bare mark with no box, so none of the
+  // token-cascade groups fit it. A primitive: placed in `logos`, `marquee`, a banner or a tile.
+  logo: {
+    emdash: ['vitops_logo', 'vitops_logos'],
+    css: c(
+      [
+        'logo',
+        'logo__mark',
+        'logo__name',
+        'logo--row',
+        'logo--overlay',
+        'logo--name-first',
+        'logo--fill',
+        'logo--tooltip',
+      ],
+      'patterns/logo.css',
+    ),
+    astro: a('Logo', 'css'),
+    use: '`<Logo name image nameDisplay layout rowFrom />`: one brand, image + name. `name` is always required; `nameDisplay` `visible` (alt="" + text), `hidden` (alt = name, for a wordmark) or `tooltip` (alt = name, `aria-hidden` copy on hover/focus). Stacked by default; `layout="row"`, or `rowFrom="md"` (= `md-flex-row`) for a row from a container breakpoint; `layout="overlay"` puts the name on the mark; `nameFirst` reorders visually; `fill` lets a wordmark take its parent width. By hand: `.logo` > `img.logo__mark` + `.logo__name`.',
+  },
+  // NOT generated: a connector between boxes has no token-cascade group, like `logo` and `counter`.
+  flow: {
+    emdash: ['vitops_flow'],
+    css: c(
+      [
+        'flow',
+        'flow__item',
+        'flow__node',
+        'flow__label',
+        'flow__sub',
+        'flow__link',
+        'flow--column',
+      ],
+      'patterns/flow.css',
+    ),
+    use: '`<ol class="flow">` of `<li class="flow__item">`, each a `.flow__node` (`.flow__label`, optional `.flow__sub`) and, except the last, a `.flow__link` whose text is the arrow label. It wraps by itself (no container query), so the connector is a direction-neutral line; `flow--column` forces one node per row and draws a down arrow.',
   },
   embed: {
     emdash: ['vitops_embed'],
@@ -407,15 +444,15 @@ export const TIERS: Record<string, TierEntry> = {
   },
   'color-scheme-toggle': {
     emdashExempt: 'site chrome (header/footer), not page content; belongs in the nav/layout',
-    css: c([], 'patterns/icon.css'),
+    css: c([], 'patterns/color-scheme-toggle.css'),
     wc: {
       tag: 'wc-color-scheme-toggle',
       fallback: 'partial',
       registered: true,
-      adds: 'segmented light/dark/system control; persists the choice (consent-gated)',
+      adds: 'light/dark/system control as a segmented group, a dropdown, or either by container width, with or without text; persists the choice (consent-gated)',
     },
     bricks: 'vitops-color-scheme-toggle',
-    use: '`<wc-color-scheme-toggle></wc-color-scheme-toggle>`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS.',
+    use: '`<wc-color-scheme-toggle></wc-color-scheme-toggle>`. `variant` is `group` (default), `menu` (a native `<select>` under an icon trigger) or `auto` (dropdown while the nearest container is under 30rem, the group above; move the threshold with `display` on `::part(group)` / `::part(menu)`); `labels` is `auto` (text from 400px), `visible` or `hidden` (icons only, the name stays for assistive tech). A header wants `variant="auto"`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. While scripts run and the element has not upgraded yet its box (~15.5rem × 2.3rem for the default group, smaller for the other forms) is reserved (`--color-scheme-toggle-reserve-inline` / `-block` to resize), so it does not shift the header.',
   },
   'contrast-toggle': {
     emdashExempt:
@@ -601,7 +638,7 @@ export const TIERS: Record<string, TierEntry> = {
   'widget-area': {
     emdash: ['vitops_widgetArea'],
     css: c(['widget-area', 'widget__title', 'widget__menu'], 'patterns/widget-area.css'),
-    use: 'Editor-managed regions: `<VitopsWidgetArea name="footer-columns" />` (`@getvitops/emdash/astro`) renders an area from Widgets in the admin — titled groups, a menu as a labelled `<nav>`, content as Portable Text. In a page, the `vitops_widgetArea` block places one. An area holding a `core:*` component widget falls back to EmDash\'s own renderer, and an area cannot hold another. Prerendered pages show an edit after the next deploy.',
+    use: 'Editor-managed regions: `<VitopsWidgetArea name="footer-columns" />` (`@getvitops/emdash/astro`) renders an area from Widgets in the admin — titled groups, a menu as a labelled `<nav>`, content as Portable Text. In a page, the `vitops_widgetArea` block places one. An area holding a `core:*` component widget falls back to EmDash\'s own renderer, and an area cannot hold another. Saving a widget or area purges every cached page that shows it, so an edit is live on the next request with no deploy.',
   },
   tag: {
     css: c(['tag', 'tag__remove', 'tag__icon', 'tag-list'], 'patterns/tag.css', true),

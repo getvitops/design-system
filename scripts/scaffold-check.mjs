@@ -59,10 +59,10 @@ const STEPS = {
   emdash: [
     ['vp', ['install']],
     ['vpr', ['typecheck']],
-    // The build prerenders from a LOCAL D1 that a fresh scaffold has never migrated; without
-    // this the build "succeeds" with the pending-migrations page as every route, and the
-    // template's own `build` guard (`vitops emdash check-prerender`) fails it.
-    ['vpr', ['prepare-local-db']],
+    // The template's `runtime: 'check'` answers every request with a pending-migrations message
+    // against a LOCAL D1 that a fresh scaffold has never migrated, so migrate and seed it first.
+    // (The template no longer ships a `prepare-local-db` script: pages render on demand.)
+    ['vp', ['exec', 'vitops', 'emdash', 'prepare-db']],
     ['vpr', ['build'], { capture: true }],
     ['vpr', ['lint:design']],
     ['vp', ['exec', 'emdash', 'seed', '--validate', 'seed/seed.json']],

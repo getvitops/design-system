@@ -19,9 +19,20 @@
 import Cards from '@getvitops/astro/components/Cards.astro';
 import Subgrid from '@getvitops/astro/components/Subgrid.astro';
 import BlockImage from './BlockImage.astro';
+import RichBody from './RichBody.astro';
 import RichText from './RichText.astro';
+import { reveal } from './reveal.ts';
 import { joinStyle, resolveTheme, resolveTone, rowTone } from './tone.ts';
-import { headingTag, lines, resolveBlockValue, rows, safeHref, text } from './value.ts';
+import {
+  bodyBlocks,
+  lines,
+  markerGlyph,
+  resolveBlockValue,
+  rows,
+  safeHref,
+  text,
+  titleTag,
+} from './value.ts';
 
 interface Value {
   cards?: unknown;
@@ -30,18 +41,25 @@ interface Value {
   level?: string | number;
   tone?: string;
   color?: string;
+  reveal?: string;
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
 const cards = rows<Record<string, unknown>>(value.cards)
   .map((row) => ({
+    eyebrow: text(row.eyebrow),
     title: text(row.title),
     body: text(row.body),
+    // One paragraph keeps the original single `<p>`; more than one (or a list) is wrapped so the
+    // body stays ONE subgrid track.
+    bodyBlocks: bodyBlocks(row.body),
+    marker: markerGlyph(row.marker),
     image: safeHref(row.image),
     imageAlt: text(row.imageAlt),
     imageRatio: row.imageRatio,
     href: safeHref(row.href),
     linkLabel: text(row.linkLabel) || 'Read more',
+    tags: lines(row.tags),
     checklist: lines(row.checklist),
     ctaLabel: text(row.ctaLabel),
     ctaHref: safeHref(row.ctaHref),
@@ -51,17 +69,45 @@ const cards = rows<Record<string, unknown>>(value.cards)
   .filter((card) => card.title || card.body || card.image);
 const columns = Math.min(4, Math.max(1, Math.round(Number(value.columns) || 3)));
 const panel = value.variant === 'panel';
-const Heading = headingTag(value.level, 3);
+const Heading = titleTag(value.level, 3);
 const tone = resolveTone(value.tone, value.color);
 const Grid = panel ? Subgrid : Cards;
+const entrance = reveal(value.reveal);
+// A card is a subgrid of `--subgrid-card-rows` tracks (default 4), one per child, so its children
+// must fit in them or the extras spill over the footer. Size the tracks to the busiest card.
+const cardRows = Math.max(
+  4,
+  ...cards.map(
+    (card) =>
+      Number(Boolean(card.image)) +
+      Number(Boolean(card.eyebrow)) +
+      Number(Boolean(card.title)) +
+      Number(Boolean(card.body)) +
+      Number(panel && card.tags.length > 0) +
+      Number(panel && card.checklist.length > 0) +
+      Number(Boolean((panel && card.ctaLabel && card.ctaHref) || (!panel && card.href))),
+  ),
+);
 import { rootAttrs } from './attrs.ts';
 ---
 
 {cards.length > 0 && (
-  <Grid {...rootAttrs(value, [], `--subgrid-cols: ${columns}`)}>
+  <Grid
+    {...rootAttrs(
+      value,
+      ['subgrid-responsive', entrance.root],
+      `--subgrid-cols: ${columns}; --subgrid-card-rows: ${cardRows}`,
+    )}
+  >
     {cards.map((card) => (
       <li
-        class:list={['card', 'subgrid-card', panel && tone.surface, card.theme?.className]}
+        class:list={[
+          'card',
+          'subgrid-card',
+          panel && tone.surface,
+          card.theme?.className,
+          entrance.item,
+        ]}
         style={joinStyle(panel ? joinStyle(tone.style, card.style) : card.style, card.theme?.style)}
       >
         {card.image && (
@@ -73,16 +119,33 @@ import { rootAttrs } from './attrs.ts';
             loading="lazy"
           />
         )}
+        {card.eyebrow && <p class="card__eyebrow font-eyebrow">{card.eyebrow}</p>}
         {card.title && <Heading class="card__title font-heading">{card.title}</Heading>}
-        {card.body && (
-          <p>
-            <RichText text={card.body} />
-          </p>
+        {card.body &&
+          (card.bodyBlocks.length === 1 && card.bodyBlocks[0]!.kind === 'p' ? (
+            <p>
+              <RichText text={card.body} />
+            </p>
+          ) : (
+            <div class="card__body">
+              <RichBody text={card.body} />
+            </div>
+          ))}
+        {panel && card.tags.length > 0 && (
+          <ul class="cluster" role="list">
+            {card.tags.map((tag) => (
+              <li class="tag">{tag}</li>
+            ))}
+          </ul>
         )}
         {panel && card.checklist.length > 0 && (
-          <ul class="rhythm" role="list">
+          <ul
+            class:list={['list list--divided list--check', card.marker && 'list--marker']}
+            role="list"
+            style={card.marker ? `--list-marker: "${card.marker}"` : undefined}
+          >
             {card.checklist.map((item) => (
-              <li>{item}</li>
+              <li class="list__item">{item}</li>
             ))}
           </ul>
         )}

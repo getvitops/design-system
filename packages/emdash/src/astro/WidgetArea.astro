@@ -12,9 +12,11 @@
  * - **`component` widgets** (`core:recent-posts`, …) are EmDash's closed map and its renderer is
  *   not exported, so an area that holds one is handed whole to the stock `<WidgetArea>`.
  *
- * Prerendered pages bake the area at build time: an edit in the admin shows after the next deploy.
+ * Tags the page with the area's cache tag (`getWidgetAreaWithCacheHint`), and EmDash purges that
+ * tag on every widget or area save, so an edit in the admin shows on the next request. A page that
+ * is prerendered bakes the area at build time instead and shows an edit only after the next deploy.
  */
-import { getMenu, getWidgetArea } from 'emdash';
+import { getMenu, getWidgetAreaWithCacheHint } from 'emdash';
 import Nothing from './Nothing.astro';
 import { unrenderedTypes } from './blocks/unrendered.ts';
 import { joinStyle, resolveTheme } from './blocks/tone.ts';
@@ -37,7 +39,10 @@ interface Props {
 
 const { name, level, class: className, id, style, theme } = Astro.props;
 const themed = resolveTheme(theme);
-const area = name ? await getWidgetArea(name) : null;
+const found = name ? await getWidgetAreaWithCacheHint(name) : null;
+const area = found?.data ?? null;
+// Merges with the page's own tags; a no-op when route caching is off (`astro dev`, no provider).
+if (found && Astro.cache?.enabled) Astro.cache.set(found.cacheHint);
 const widgets = area?.widgets ?? [];
 const delegated = widgets.some((w) => w.type === 'component');
 const Heading = headingTag(level, 3);

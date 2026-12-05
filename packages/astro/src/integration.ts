@@ -7,12 +7,20 @@
  * The `<Head />` component (shipped alongside) renders the tags, reading resolved
  * config from the `virtual:getvitops/head` module this integration provides.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import type { LegalOutput, SiteFont, StylesheetFormat } from '@getvitops/generator';
-import { isConfig, renderRobotsTxt, resolveConfig } from '@getvitops/generator';
+import { isConfig, LEGAL_PATHS, renderRobotsTxt, resolveConfig } from '@getvitops/generator';
 import {
   type FaviconLink,
   collectIconRefs,
@@ -47,6 +55,8 @@ import {
   resolvePolyfills,
 } from './polyfills.ts';
 import type { GetvitopsSeoOptions } from './seo.ts';
+import { injectElementPreloads, type ElementManifest } from './preload-elements.ts';
+import { resolveSiteOrigin, type SiteOriginSource } from './site-origin.ts';
 import { tailwindSources } from './tailwind-sources.ts';
 import { mergeSeoDefaults, resolveSeoDefaults } from './seo-defaults.ts';
 import { TRACKING_ENDPOINT, type GetvitopsTrackingOptions, resolveTracking } from './tracking.ts';
@@ -94,7 +104,7 @@ export interface GetvitopsCssOptions {
    * Path to the config (default `'design-system.json'`).
    *
    * May be a `design-system.json` **or** the larger site config that embeds one
-   * (`company.json` / `site.json`) — they are told apart by shape. Pointing this
+   * (`company.json` / `vitops.json`) — they are told apart by shape. Pointing this
    * at a site config makes the top-level `site` option redundant and lets
    * `legal` and `fonts` default their own `input` to it, so the path is declared
    * once.
@@ -122,6 +132,15 @@ export interface GetvitopsCssOptions {
    * only your own pages (and previews rendered through them) are styled.
    */
   inject?: boolean;
+  /**
+   * Strip stylesheet rules no prerendered page uses (default true). The tailwind format inlines
+   * every pattern partial into `@layer components`, which Tailwind never prunes, so without this a
+   * site ships the rules for patterns it never renders (roughly 40% of the sheet on a typical
+   * site). Runs after the build against the built HTML and the web-component bundles; on-demand
+   * routes (CMS pages, admin) keep the full sheet. Set `false`, or `VITOPS_PURGE_CSS=0`, to turn
+   * it off, for example to bisect a visual difference.
+   */
+  purge?: boolean;
   /**
    * Also flip to dark when the visitor's OS asks and they have made no explicit
    * choice — `@media (prefers-color-scheme: dark)`.
@@ -272,6 +291,14 @@ export interface GetvitopsOptions {
   media?: GetvitopsMediaOptions;
   /** Copy + link the web-component bundles (default true). */
   webComponents?: boolean;
+  /**
+   * How the `<wc-*>` elements reach the page. `'auto'` (default) loads `loader.js`, which finds
+   * the tags a page uses and imports only those modules (and what each depends on), and keeps
+   * watching for tags that arrive later. `'eager'` loads `elements.js`, which registers every
+   * element up front: one request, but a page with a single `<wc-copy>` still downloads the
+   * carousel, the tree and the combobox. Needs `webComponents`.
+   */
+  componentLoading?: 'auto' | 'eager';
   /**
    * Which feature-detected polyfills the page may load. Everything core depends on is on by
    * default; `disable` leaves one out, and `enable: ['temporal']` turns on the one opt-in
@@ -536,6 +563,10 @@ interface HeadData {
   faviconLinks: FaviconLink[];
   themeColor: string | null;
   webComponents: boolean;
+  /** Which element entry `<Head />` loads: the on-demand `loader.js`, or the all-in-one `elements.js`. */
+  componentLoading: 'auto' | 'eager';
+  /** A dark-only site: `<Head />` omits the stored colour-scheme bootstrap (nothing to flip to). */
+  darkOnly: boolean;
   /** Written onto the polyfills `<script>` tag as `data-polyfills-enable` / `-disable`. */
   polyfills: HeadPolyfillData;
   wcBase: string;
@@ -703,6 +734,42 @@ function readSiteAds(
   }
 }
 
+const SITE_ORIGIN_LABEL: Record<SiteOriginSource, string> = {
+  env: 'EMDASH_SITE_URL',
+  environment: 'site.environments.<env>.url',
+  canonical: 'site.domains.canonical',
+};
+
+/** `site.environments[env].url` and `site.domains.canonical`. Best-effort, like `readSiteAds`. */
+function readSiteOriginFacts(
+  configPath: string,
+  siteEnv: string,
+): { environmentUrl?: string | undefined; canonical?: string | undefined } {
+  try {
+    const cfg = resolveConfig(JSON.parse(readFileSync(configPath, 'utf8')), siteEnv);
+    return {
+      environmentUrl: cfg.site.environments?.[siteEnv]?.url,
+      canonical: cfg.site.domains?.canonical,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Whether the site is dark-only (`designSystem.defaultColorScheme: "dark"`). Its generated CSS has
+ * no light appearance, so a remembered `light` choice cannot render correctly: `<Head />` skips
+ * the bootstrap that would apply it. Best-effort, like `readSiteAds`.
+ */
+function readSiteDarkOnly(configPath: string, siteEnv: string): boolean {
+  try {
+    const cfg = resolveConfig(JSON.parse(readFileSync(configPath, 'utf8')), siteEnv);
+    return cfg.designSystem?.defaultColorScheme === 'dark';
+  } catch {
+    return false;
+  }
+}
+
 /** Read `site.security.turnstile.siteKey`. Best-effort, like `readSiteAds`. */
 function readSiteTurnstileKey(configPath: string, siteEnv: string): string | null {
   try {
@@ -815,7 +882,7 @@ function readSiteConsentTracking(
  * `site.analytics` is what the generated cookie notice discloses providers from, and
  * `vitops({ analytics })` is what loads the tags: two declarations of one fact, with only a
  * one-way check (a provider in the option but not the config warns). A site that copied
- * `clarityId` out of its own `site.json` into the option, as vitops-website did, was keeping the
+ * `clarityId` out of its own `vitops.json` into the option, as vitops-website did, was keeping the
  * pair in step by hand. Reading the config as the default removes the copy; an explicit option
  * still wins per provider (see `mergeAnalytics`). `googleTagManagerId` has no `<Analytics />`
  * provider, so it is left to the notice alone.
@@ -1166,7 +1233,38 @@ function writeEditorHost(dest: string): void {
   );
 }
 
+/**
+ * Add `modulepreload` hints for each prerendered page's `<wc-*>` elements. Returns the number of
+ * pages changed. A build without the manifest (an older core) is left alone.
+ */
+function preloadElementsInBuild(clientDir: string): number {
+  const manifestFile = join(clientDir, 'vitops', 'elements', 'manifest.json');
+  if (!existsSync(manifestFile)) return 0;
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as ElementManifest;
+  let changed = 0;
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.html')) {
+        const html = readFileSync(path, 'utf8');
+        const next = injectElementPreloads(html, manifest, '/vitops');
+        if (next !== html) {
+          writeFileSync(path, next);
+          changed++;
+        }
+      }
+    }
+  };
+  walk(clientDir);
+  return changed;
+}
+
 export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
+  // Decided in `astro:config:setup` (need the resolved format and the command), read in
+  // `astro:build:done`.
+  let purgeCss = false;
+  let preloadElements = false;
   return {
     name: '@getvitops/astro',
     hooks: {
@@ -1174,6 +1272,7 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
         const root = fileURLToPath(config.root);
         const publicDir = fileURLToPath(config.publicDir);
         const webComponents = opts.webComponents !== false;
+        preloadElements = command === 'build' && webComponents && opts.componentLoading !== 'eager';
         // Validated here so a typo fails the build instead of silently loading the wrong set.
         const polyfills = resolvePolyfills(opts.polyfills);
         if (opts.polyfills && !webComponents)
@@ -1209,6 +1308,23 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             'site: needs a `css` config — it is read during generation, which runs in the Vite ' +
               'plugin that `css` registers. Without it the site config changes nothing here.',
           );
+        // Astro's `site` is where block images learn which origin they may transform
+        // (`BlockImage` reads `Astro.site`; a prerender's own origin is localhost, so without
+        // this a page silently ships the full-size original). Derive it for builds only, never
+        // overriding a `site` the project set, and never touching `emdash({ siteUrl })`, which
+        // also becomes the passkey origin.
+        if (command === 'build' && !config.site) {
+          const siteEnv = opts.site?.siteEnv ?? 'production';
+          const found = resolveSiteOrigin({
+            env: process.env.EMDASH_SITE_URL,
+            siteEnv,
+            ...(siteInput ? readSiteOriginFacts(resolve(root, siteInput), siteEnv) : {}),
+          });
+          if (found) {
+            updateConfig({ site: found.origin });
+            logger.info(`site: ${found.origin} (from ${SITE_ORIGIN_LABEL[found.source]})`);
+          }
+        }
         // `legal` only needs its own `input` when it points somewhere other than
         // the site config; the two are almost always the same file.
         const legalInput = opts.legal?.input ?? siteInput;
@@ -1527,9 +1643,13 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
           const coreDist = join(dirname(corePkg), 'dist');
           const dest = join(publicDir, 'vitops');
           if (existsSync(coreDist)) {
+            // Both entries are always copied (`elements.js` is a few hundred bytes of imports): the
+            // EmDash `fragments` mode picks its own, and the two must not have to agree.
             const bundles = webComponents
-              ? ['polyfills.js', 'deferred.js', 'elements.js', 'polyfills']
+              ? ['polyfills.js', 'deferred.js', 'loader.js', 'elements.js', 'elements', 'chunks']
               : [];
+            // `chunks/` replaced `polyfills/` as the shared-chunk folder; do not leave a stale copy.
+            rmSync(join(dest, 'polyfills'), { recursive: true, force: true });
             if (consentRuntime) bundles.push('consent.js');
             if (editor || opts.editorManifest) bundles.push('editor.js');
             for (const f of bundles) {
@@ -1841,6 +1961,12 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
                 faviconLinks: opts.favicon ? faviconLinks({ hasSvg, manifest: hasManifest }) : [],
                 themeColor: opts.favicon?.themeColor ?? null,
                 webComponents,
+                componentLoading: opts.componentLoading ?? 'auto',
+                darkOnly: opts.css?.systemColorScheme
+                  ? false
+                  : siteInput
+                    ? readSiteDarkOnly(resolve(root, siteInput), opts.site?.siteEnv ?? 'production')
+                    : false,
                 polyfills,
                 wcBase: '/vitops',
                 editor,
@@ -1851,7 +1977,12 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
                 analytics: analyticsOpts ?? {},
                 consent: consentEnabled,
                 consentCategories: offeredCategories,
-                consentPolicyUrl: consentOpts.policyUrl ?? null,
+                // A config-driven site has its cookie notice generated by `vitops legal`, and the
+                // toolchain's convention puts it at `/cookies` (the file stem is `cookie-notice`;
+                // the route is not). An explicit `policyUrl` always wins.
+                consentPolicyUrl:
+                  consentOpts.policyUrl ??
+                  (consentEnabled && siteInput ? LEGAL_PATHS.cookies : null),
                 consentRuntime,
                 tracking: tracking.enabled
                   ? {
@@ -1960,6 +2091,11 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
           // built from real Vite plugins above, so the cast loses nothing a check would catch.
           updateConfig({ vite: { plugins: plugins as never } });
           const cssFile = format === 'tailwind' ? 'tailwind.css' : 'styles.css';
+          purgeCss =
+            command === 'build' &&
+            opts.css.purge !== false &&
+            process.env.VITOPS_PURGE_CSS !== '0' &&
+            format !== 'bricks';
           if (opts.css.inject !== false) {
             const cssPath = resolve(root, out, cssFile);
             injectScript('page-ssr', `import ${JSON.stringify(cssPath)};`);
@@ -1970,6 +2106,17 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             );
           }
         }
+      },
+      'astro:build:done': async ({ dir, logger }) => {
+        if (preloadElements) {
+          const n = preloadElementsInBuild(fileURLToPath(dir));
+          if (n) logger.info(`modulepreload hints added to ${n} page(s)`);
+        }
+        if (!purgeCss) return;
+        const { purgeBuildOutput } = await import('@getvitops/utils/purge');
+        const reports = await purgeBuildOutput({ clientDir: fileURLToPath(dir) });
+        const kb = (n: number) => `${(n / 1024).toFixed(1)}KB`;
+        for (const r of reports) logger.info(`purged ${r.href}: ${kb(r.before)} -> ${kb(r.after)}`);
       },
     },
   };

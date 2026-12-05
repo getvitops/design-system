@@ -1,7 +1,7 @@
 /**
  * Credential loaders shared by `search setup`, `search notify`, `ads setup` and
  * `reviews` — every command that talks to Google or Cloudflare. Never reads a
- * config file: these are secrets, and a `site.json` is committed.
+ * config file: these are secrets, and a `vitops.json` is committed.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -22,7 +22,7 @@ import { fail } from './commands/shared.ts';
  * The Search Console credential, from either supported source.
  *
  * Never from the config file: it is the one genuine secret in this command, and a
- * `site.json` is committed. Returns `undefined` rather than failing, so a site
+ * `vitops.json` is committed. Returns `undefined` rather than failing, so a site
  * running IndexNow alone doesn't need a GCP project at all.
  */
 export function loadServiceAccount(): ServiceAccount | undefined {
@@ -47,7 +47,7 @@ export function loadServiceAccount(): ServiceAccount | undefined {
 }
 
 /**
- * The Cloudflare DNS credential. From the environment only — a `site.json` is
+ * The Cloudflare DNS credential. From the environment only — a `vitops.json` is
  * committed, and this is a real secret. A `Zone:DNS:Edit` token (the standard
  * "Edit zone DNS" template, which also carries `Zone:Read`).
  */
@@ -184,6 +184,37 @@ export const CREDENTIAL_HINT =
  */
 export function loadHubSpotToken(): string | undefined {
   return process.env.VITOPS_HUBSPOT_ACCESS_TOKEN || undefined;
+}
+
+/**
+ * The SendFox personal access token, from the environment. Never the config file.
+ */
+export function loadSendFoxToken(): string | undefined {
+  return process.env.VITOPS_SENDFOX_TOKEN || undefined;
+}
+
+/**
+ * The Zoho Campaigns OAuth credential. Its own refresh token, not Bigin's: Campaigns needs scope
+ * `ZohoCampaigns.contact.CREATE` (subscribe) and `.READ` (this check), which a Bigin-scoped token
+ * does not carry. All-or-nothing, like `loadZohoOAuth`.
+ */
+export function loadZohoCampaignsOAuth():
+  | { clientId: string; clientSecret: string; refreshToken: string }
+  | undefined {
+  const clientId = process.env.VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID;
+  const clientSecret = process.env.VITOPS_ZOHO_CAMPAIGNS_CLIENT_SECRET;
+  const refreshToken = process.env.VITOPS_ZOHO_CAMPAIGNS_REFRESH_TOKEN;
+  if (!clientId && !clientSecret && !refreshToken) return undefined;
+  const missing = [
+    ['VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID', clientId],
+    ['VITOPS_ZOHO_CAMPAIGNS_CLIENT_SECRET', clientSecret],
+    ['VITOPS_ZOHO_CAMPAIGNS_REFRESH_TOKEN', refreshToken],
+  ]
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  if (missing.length)
+    fail(`incomplete Zoho Campaigns OAuth credential — missing ${missing.join(', ')}`);
+  return { clientId: clientId!, clientSecret: clientSecret!, refreshToken: refreshToken! };
 }
 
 /**

@@ -103,6 +103,7 @@ export {
   // keeps their tokens inside the larger three-section config points the same
   // option at that file rather than maintaining a second one.
   isConfig,
+  CONFIG_FILENAME,
   resolveInput,
   stripNulls,
   deepMerge,
@@ -110,6 +111,7 @@ export {
   JURISDICTION_COUNTRIES,
   AD_PROVIDERS,
   CRM_PROVIDERS,
+  CAMPAIGN_PROVIDERS,
   BIGIN_DATA_CENTERS,
   PLAN_CAPABILITIES,
   experimentDimensionWarnings,
@@ -121,6 +123,7 @@ export {
   mergePatch,
   formatConfig,
 } from './config.ts';
+export { legacyConfigHint } from './legacy-config.ts';
 export type {
   AdProvider,
   SiteAdProperty,
@@ -163,6 +166,7 @@ export {
   toPortableText,
   DOC_ORDER,
   DOC_SLUGS,
+  LEGAL_PATHS,
   TEMPLATES,
 } from './legal/index.ts';
 export type {

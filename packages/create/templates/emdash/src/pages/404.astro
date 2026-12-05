@@ -1,11 +1,9 @@
 ---
 import Layout from '../layouts/Layout.astro';
 
-// Prerendered to /404.html. Astro serves it, with a 404 status, for any URL no
-// route matches — including every slug not in [...slug].astro's getStaticPaths.
-// Nothing rewrites to this page: rewriting an on-demand route to a prerendered one
-// is what used to turn unknown URLs into 500s.
-export const prerender = true;
+// On demand, like every public page: the content routes `Astro.rewrite('/404')` here when a slug has
+// no entry (a prerendered 404 can't be a rewrite target). The rewrite keeps the 404 status.
+// The route rules don't cover this path, so it is not edge-cached.
 ---
 
 <Layout title="Page not found">

@@ -1,6 +1,6 @@
 {
   "name": "@getvitops/emdash",
-  "version": "2.0.0-alpha.13",
+  "version": "2.0.0-alpha.17",
   "description": "EmDash CMS native plugin for the Vitops design system — Portable Text block types editors can insert from the admin, rendered with the design-system web components and CSS framework.",
   "homepage": "https://docs.vitops.ca",
   "bugs": "https://github.com/getvitops/design-system/issues",
@@ -25,6 +25,7 @@
     },
     "./astro": "./src/astro/index.ts",
     "./admin": "./src/admin/index.tsx",
+    "./sitemap": "./src/astro/sitemap.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -35,16 +36,19 @@
   },
   "dependencies": {
     "@getvitops/generator": "workspace:*",
-    "@getvitops/utils": "workspace:*"
+    "@getvitops/utils": "workspace:*",
+    "sanitize-html": "catalog:"
   },
   "devDependencies": {
     "@astrojs/cloudflare": "catalog:",
     "@astrojs/react": "catalog:",
+    "@emdash-cms/admin": "catalog:",
     "@emdash-cms/cloudflare": "catalog:",
     "@getvitops/astro": "workspace:*",
     "@getvitops/core": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/sanitize-html": "catalog:",
     "astro": "catalog:",
     "emdash": "catalog:",
     "react": "catalog:",
@@ -53,6 +57,7 @@
   "peerDependencies": {
     "@astrojs/cloudflare": ">=14",
     "@astrojs/react": ">=7",
+    "@emdash-cms/admin": ">=1.5.0 <2",
     "@emdash-cms/cloudflare": ">=1.3.0 <2",
     "@getvitops/astro": ">=9.0.0-alpha.6",
     "@getvitops/core": ">=9.0.0-alpha.6",

@@ -6,7 +6,7 @@
  * ```ts
  * import { defineConfig } from 'astro:config';
  * import { vitopsAbTesting } from '@getvitops/astro/middleware';
- * import config from '../site.json' with { type: 'json' };
+ * import config from '../vitops.json' with { type: 'json' };
  *
  * export const onRequest = vitopsAbTesting({ experiments: config.site.experiments ?? {} });
  * ```
@@ -28,6 +28,7 @@
  * answer; treat its absence here as a known, stated gap, not an oversight.
  */
 import type { MiddlewareHandler } from 'astro';
+import { injectElementPreloads, type ElementManifest } from './preload-elements.ts';
 
 // `astro:middleware`'s `defineMiddleware()` is an identity helper meant for
 // inference inside a real Astro project's own `src/middleware.ts` — that
@@ -98,6 +99,113 @@ export function vitopsAbTesting(opts: VitopsAbTestingOptions): MiddlewareHandler
     }
 
     return next();
+  };
+  return handler;
+}
+
+/**
+ * The headers a Cloudflare `_headers` file applies to every path (`/*`).
+ *
+ * `_headers` only reaches files served from the static asset store. A page the Worker renders on
+ * demand never gets it, so a site that renders on demand re-applies the same file from middleware
+ * and keeps one source of truth. Only the `/*` rule is read; path-specific rules still apply to
+ * the static assets they name.
+ */
+export function parseHeadersFile(file: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  let inGlobal = false;
+  for (const line of file.split('\n')) {
+    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!/^\s/.test(line)) {
+      inGlobal = line.trim() === '/*';
+      continue;
+    }
+    if (!inGlobal) continue;
+    const at = line.indexOf(':');
+    if (at < 0) continue;
+    out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  return out;
+}
+
+/**
+ * Middleware that sets the `/*` headers of a `_headers` file on responses the Worker renders.
+ *
+ * ```ts
+ * // src/middleware.ts
+ * import { vitopsHeaders } from '@getvitops/astro/middleware';
+ * import headers from '../public/_headers?raw';
+ *
+ * export const onRequest = vitopsHeaders(headers);
+ * ```
+ *
+ * A header the route already set is kept. `/_emdash/*` (the admin and its API) is skipped: the
+ * admin ships its own inline scripts and editor HTML, which a site policy would break.
+ */
+export function vitopsHeaders(file: string): MiddlewareHandler {
+  const headers = parseHeadersFile(file);
+  const handler: MiddlewareHandler = async (context, next) => {
+    const response = await next();
+    if (context.url.pathname.startsWith('/_emdash')) return response;
+    for (const [name, value] of Object.entries(headers)) {
+      if (!response.headers.has(name)) response.headers.set(name, value);
+    }
+    return response;
+  };
+  return handler;
+}
+
+export interface VitopsPreloadElementsOptions {
+  /** Where the element bundle is served. Default `/vitops`. */
+  base?: string;
+  /**
+   * The element manifest, when the site has it in hand. Omitted, it is fetched once per isolate
+   * from `<base>/elements/manifest.json` (a static asset) and kept.
+   */
+  manifest?: ElementManifest;
+}
+
+/**
+ * `modulepreload` hints for the `<wc-*>` elements an **on-demand** page uses.
+ *
+ * The integration adds these to prerendered HTML at build time; a page rendered in the Worker
+ * would otherwise load an element as loader, element, then Lit, one round trip each. This applies
+ * the same transform to the rendered HTML. With route caching it runs on a cache miss only, so a
+ * cached page pays it once. Any failure (no manifest, a non-HTML response, the admin) leaves the
+ * response untouched.
+ *
+ * ```ts
+ * export const onRequest = sequence(vitopsPreloadElements(), …);
+ * ```
+ */
+export function vitopsPreloadElements(opts: VitopsPreloadElementsOptions = {}): MiddlewareHandler {
+  const base = opts.base ?? '/vitops';
+  let loaded: Promise<ElementManifest | null> | undefined;
+  const load = (origin: string) =>
+    (loaded ??= opts.manifest
+      ? Promise.resolve(opts.manifest)
+      : fetch(new URL(`${base}/elements/manifest.json`, origin))
+          .then((r) => (r.ok ? (r.json() as Promise<ElementManifest>) : null))
+          .catch(() => null));
+  const handler: MiddlewareHandler = async (context, next) => {
+    const response = await next();
+    if (context.url.pathname.startsWith('/_emdash')) return response;
+    if (!response.headers.get('content-type')?.includes('text/html')) return response;
+    const manifest = await load(context.url.origin);
+    if (!manifest) {
+      // Don't pin a failed fetch for the isolate's life: try again on the next miss.
+      if (!opts.manifest) loaded = undefined;
+      return response;
+    }
+    const html = await response.text();
+    const out = injectElementPreloads(html, manifest, base);
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+    return new Response(out, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   };
   return handler;
 }

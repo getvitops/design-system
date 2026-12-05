@@ -6,13 +6,16 @@
  * keeps one-line entries and `vp update` delivers the logic (the same move `vitops setup`
  * made for the template's old `init-github`/`init-hosting` scripts).
  *
- *   prepare-db        migrate and seed the LOCAL D1 the build prerenders from
+ * The scaffold renders pages on demand, so `prepare-db` and `check-prerender` now matter only to a
+ * site that still prerenders a route; `build` skips the check when the build wrote no pages.
+ *
+ *   prepare-db        migrate and seed the LOCAL D1 a prerendering build reads from
  *   check-prerender   fail if a prerendered page is not a real page
  *   form-template     copy a vitops_form block into site.templates
  *   build             `astro build`, then the same checks, plus a failure for any block with no renderer
  *   schema, db        move content between environments without losing the target's work (see emdash-env.ts)
  *
- * Why both exist: `astro build` prerenders every page inside a local workerd against a local D1
+ * Why both exist (for a prerendering site): `astro build` prerenders every page inside a local workerd against a local D1
  * (`.wrangler/state`), never the deployed database. The template sets
  * `migrations.runtime: 'check'`, so a build against a local database with pending migrations
  * prerenders EmDash's one-line "Database migrations are required" response into every page,
@@ -31,7 +34,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { validateConfig } from '@getvitops/generator';
+import { legacyConfigHint, validateConfig } from '@getvitops/generator';
 import { createServer } from 'node:net';
 import { join, relative } from 'node:path';
 import {
@@ -169,9 +172,15 @@ const devError = () => {
   return line?.trim();
 };
 
-/** `site.json` must parse and validate before a dev server is asked to read it. */
-function checkSiteConfig(siteFile = 'site.json') {
-  if (!existsSync(siteFile)) return;
+/** `vitops.json` must parse and validate before a dev server is asked to read it. */
+function checkSiteConfig(siteFile = 'vitops.json') {
+  if (!existsSync(siteFile)) {
+    // Silent before the rename; now a project still on `site.json` would skip validation
+    // without a word, so say what to run.
+    const hint = legacyConfigHint();
+    if (hint) fail(hint);
+    return;
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(siteFile, 'utf8'));
@@ -323,7 +332,7 @@ function cmdCheckPrerender(argv: string[]) {
     console.warn(`check-prerender: warning: ${note}`);
   }
   if (formPage) {
-    const siteFile = argv.find((a) => a.startsWith('--site='))?.slice(7) ?? 'site.json';
+    const siteFile = argv.find((a) => a.startsWith('--site='))?.slice(7) ?? 'vitops.json';
     let siteConfig: unknown;
     try {
       if (existsSync(siteFile)) siteConfig = JSON.parse(readFileSync(siteFile, 'utf8'));
@@ -386,7 +395,7 @@ function cmdCheckPrerender(argv: string[]) {
 }
 
 /**
- * `vitops emdash form-template --from <seed.json|export.json> [--name <key>] [--site <site.json>]`:
+ * `vitops emdash form-template --from <seed.json|export.json> [--name <key>] [--site <vitops.json>]`:
  * copy a `vitops_form` block's fields into `site.templates`, so the generated privacy policy and
  * `check-prerender` know what the form collects. Hand-written entries are easy to get wrong (a
  * field type the policy's schema does not have fails with only a path); this uses the renderer's
@@ -399,7 +408,7 @@ async function cmdFormTemplate(argv: string[]) {
     return argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   };
   const from = flag('from') ?? (existsSync('seed/seed.json') ? 'seed/seed.json' : undefined);
-  const siteFile = flag('site') ?? 'site.json';
+  const siteFile = flag('site') ?? 'vitops.json';
   const dry = argv.includes('--dry');
   if (!from) fail('give --from <seed.json or content export containing a vitops_form block>.');
   if (!existsSync(from!)) fail(`${from} does not exist.`);
@@ -469,7 +478,23 @@ async function cmdBuild(argv: string[]) {
         '`@getvitops/emdash/astro` imports `emdash/ui` statically (an import cycle), and that the ' +
         'plugin is registered in astro.config.mjs.',
     );
+  // A site that renders on demand writes no HTML at build time, so there is nothing to check.
+  // The check stays for a site that still prerenders some route.
+  const root = argv.find((a) => !a.startsWith('-')) ?? 'dist/client';
+  if (!hasPrerenderedPages(root)) {
+    console.log('build: no prerendered pages (pages render on demand); skipping check-prerender.');
+    return;
+  }
   cmdCheckPrerender(argv);
+}
+
+/** Whether the build wrote any site page, ignoring the toolkit's own `vitops/` assets. */
+export function hasPrerenderedPages(root: string): boolean {
+  if (!existsSync(root)) return false;
+  for (const file of htmlFiles(root)) {
+    if (!relative(root, file).startsWith('vitops/')) return true;
+  }
+  return false;
 }
 
 /**

@@ -83,7 +83,7 @@ Fifteen commands, dispatched in `packages/cli/src/cli.ts`.
 | Command    | Function      | Input      | Purpose                                                                               |
 | ---------- | ------------- | ---------- | ------------------------------------------------------------------------------------- |
 | `generate` | `cmdGenerate` | either     | Emit the design-system output(s) for one or more `--format`s                          |
-| `init`     | `cmdInit`     | —          | Scaffold a starter `design-system.json`, or a `site.json` with `--site`               |
+| `init`     | `cmdInit`     | —          | Scaffold a starter `design-system.json`, or a `vitops.json` with `--site`             |
 | `validate` | `cmdValidate` | either     | Validate a config against the schema                                                  |
 | `favicon`  | `cmdFavicon`  | either     | Rasterize a source SVG/PNG into the favicon set                                       |
 | `media`    | `cmdMedia`    | **Config** | Raw video → WebM + MP4 fallback + poster                                              |
@@ -318,15 +318,17 @@ built `dist/*.js`, the repo's `bricks/`, plus `schema.json` and `config.schema.j
 
 ### `packages/core/`
 
-Five independent browser bundles, each separate for a reason:
+Independent browser bundles, each separate for a reason (shared code lands in `chunks/`; the
+loadable elements are one entry each, from the table in `src/js/element-tags.ts`):
 
-| Entry                 | Ships                                 | Why its own bundle                                        |
-| --------------------- | ------------------------------------- | --------------------------------------------------------- |
-| `src/js/polyfills.ts` | Feature-detected `{test, load}` pairs | Each polyfill is its own async chunk; belongs in `<head>` |
-| `src/js/elements.ts`  | The tier-2 Lit registrations          | The deferred main bundle                                  |
-| `src/js/deferred.ts`  | Non-critical PE, zero imports         | Nothing to load, runs late                                |
-| `src/js/consent.ts`   | The consent gate + `<wc-consent>`     | Must load **ahead** of elements and must not drag in Lit  |
-| `src/js/editor.ts`    | `<wc-theme-editor>` only              | Tooling, no no-JS fallback — quarantined, opt-in          |
+| Entry                 | Ships                                   | Why its own bundle                                        |
+| --------------------- | --------------------------------------- | --------------------------------------------------------- |
+| `src/js/polyfills.ts` | Feature-detected `{test, load}` pairs   | Each polyfill is its own async chunk; belongs in `<head>` |
+| `src/js/loader.ts`    | Scan for `wc-*` tags, import only those | Default in `<Head />`; modules are `elements/<tag>.js`    |
+| `src/js/elements.ts`  | Loads every element at once             | Eager opt-in (`componentLoading: 'eager'`); Bricks        |
+| `src/js/deferred.ts`  | Non-critical PE, zero imports           | Nothing to load, runs late                                |
+| `src/js/consent.ts`   | The consent gate + `<wc-consent>`       | Must load **ahead** of elements and must not drag in Lit  |
+| `src/js/editor.ts`    | `<wc-theme-editor>` only                | Tooling, no no-JS fallback — quarantined, opt-in          |
 
 Elements under `src/web-components/`, all `wc-*`: `WCCards` `WCCarousel`
 `WCColorSchemeToggle` `WCColorWheel` `WCConsent` `WCCopy` `WCCounter` `WCDismissable`
@@ -364,18 +366,18 @@ adding a component (notably: there is deliberately no site-model layer here).
 
 ### Other packages
 
-| Path                              | Purpose                                                                                                                                                         |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/vite/src/index.ts`      | The entire plugin: generate on build/dev, watch configs, the editor endpoint                                                                                    |
-| `packages/cli/src/cli.ts`         | Entry; `main()` runs at import, `parseArgs` then a command switch                                                                                               |
-| `packages/cli/src/help.ts`        | All help text — separate because `cli.ts` self-executes                                                                                                         |
-| `packages/cli/src/lint*.ts`       | Four linters: classes that resolve to nothing, CSS re-implementing a primitive, markup skipping a pattern, pre-1.0 token refs                                   |
-| `packages/cli/skill/SKILL.md`     | The static agent skill `vitops agents` links into a project                                                                                                     |
-| `packages/utils/src/*/`           | Each network-touching area is `plan.ts` + executor(s) + `types.ts`                                                                                              |
-| `packages/emdash/src/`            | `blocks.ts` (Portable Text types), `hosting.ts`, `icon-options.ts`, `astro/blocks/*.astro`                                                                      |
-| `packages/create/templates/`      | Verbatim scaffold payload — no `src/`, no build task. Each ships `site.json` + `SETUP.html` (mirrored from `packages/create/assets/`) + `.agents/skills/setup/` |
-| `bricks/load.php`                 | Registers the 13 elements, enqueues the bundles, adds the builder category                                                                                      |
-| `site/scripts/sync-reference.mjs` | Calls `generateDocs()` and writes the site's Reference section                                                                                                  |
+| Path                              | Purpose                                                                                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/vite/src/index.ts`      | The entire plugin: generate on build/dev, watch configs, the editor endpoint                                                                                      |
+| `packages/cli/src/cli.ts`         | Entry; `main()` runs at import, `parseArgs` then a command switch                                                                                                 |
+| `packages/cli/src/help.ts`        | All help text — separate because `cli.ts` self-executes                                                                                                           |
+| `packages/cli/src/lint*.ts`       | Four linters: classes that resolve to nothing, CSS re-implementing a primitive, markup skipping a pattern, pre-1.0 token refs                                     |
+| `packages/cli/skill/SKILL.md`     | The static agent skill `vitops agents` links into a project                                                                                                       |
+| `packages/utils/src/*/`           | Each network-touching area is `plan.ts` + executor(s) + `types.ts`                                                                                                |
+| `packages/emdash/src/`            | `blocks.ts` (Portable Text types), `hosting.ts`, `icon-options.ts`, `astro/blocks/*.astro`                                                                        |
+| `packages/create/templates/`      | Verbatim scaffold payload — no `src/`, no build task. Each ships `vitops.json` + `SETUP.html` (mirrored from `packages/create/assets/`) + `.agents/skills/setup/` |
+| `bricks/load.php`                 | Registers the 13 elements, enqueues the bundles, adds the builder category                                                                                        |
+| `site/scripts/sync-reference.mjs` | Calls `generateDocs()` and writes the site's Reference section                                                                                                    |
 
 ## 2.4 Build pipeline
 

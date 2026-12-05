@@ -152,10 +152,26 @@ export function initTooltips(root: Document = document): void {
 
   root.addEventListener('keydown', (event) => {
     if ((event as KeyboardEvent).key !== 'Escape') return;
+    // A `.logo--tooltip` name is CSS-revealed, not a popover; Escape dismisses it the same way
+    // (WCAG 1.4.13), until the pointer or focus leaves that logo.
+    root.querySelectorAll<HTMLElement>('.logo--tooltip').forEach((logo) => {
+      if (logo.matches(':hover') || logo.contains(document.activeElement)) {
+        logo.setAttribute('data-dismissed', '');
+      }
+    });
     root
       .querySelectorAll<HTMLElement>('[popover].tooltip')
       .forEach((tip) => hide(tip, null, 0, true));
   });
+
+  const reset = (event: Event) => {
+    const logo = (event.target as Element | null)?.closest?.<HTMLElement>('.logo--tooltip');
+    if (!logo) return;
+    const to = (event as PointerEvent | FocusEvent).relatedTarget as Node | null;
+    if (!to || !logo.contains(to)) logo.removeAttribute('data-dismissed');
+  };
+  root.addEventListener('pointerout', reset);
+  root.addEventListener('focusout', reset);
 
   // A click on a toggletip's trigger pins it open. (`popovertargetaction="show"` is what keeps the
   // click from closing the popover that hover opened; the pin is what keeps hover-out from doing so.)

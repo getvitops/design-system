@@ -5,9 +5,9 @@ import { resolveOrganizationName } from '@getvitops/astro/routes';
 import { vitopsEmdash, vitopsHosting } from '@getvitops/emdash';
 import { defineConfig } from 'astro/config';
 import emdash from 'emdash/astro';
-import config from './site.json' with { type: 'json' };
+import config from './vitops.json' with { type: 'json' };
 
-// site.json's organization.name is the one build-time-readable source for a
+// vitops.json's organization.name is the one build-time-readable source for a
 // display name — EmDash's own getSiteSettings() only resolves inside a live
 // Worker request (AsyncLocalStorage + a DB binding), so it can't be read here
 // even though it's what Layout.astro shows on rendered pages. See AGENTS.md's
@@ -21,9 +21,9 @@ const organizationName = resolveOrganizationName(config) ?? 'My EmDash Site';
 // then pass { target: 'node' } here (or set the HOSTING env var, which wins).
 // Content lives in the database and media in storage, so switching hosts is a
 // data migration, not a rewrite — see README "Hosting".
-const { adapter, database, storage } = await vitopsHosting();
+const { adapter, database, storage, cache, routeRules } = await vitopsHosting();
 
-// Favicon/PWA colours come from site.json rather than a second copy here that
+// Favicon/PWA colours come from vitops.json rather than a second copy here that
 // drifts when the palette changes: the browser-UI colour is the `brand-primary`
 // role's hue seed. (The page background behind the maskable icon is a computed
 // ramp step, not a config value, so `backgroundColor` below stays a literal.)
@@ -35,7 +35,13 @@ const brandColor = colors.palette?.[roleHue('brand-primary')]?.seed ?? '#2e9b73'
 export default defineConfig({
   output: 'server',
   adapter,
+  // Public pages render on demand and are cached at the edge. `cache` is the route-cache provider
+  // for the hosting target and `routeRules` sets the lifetimes; each page passes its EmDash
+  // `cacheHint` (setPageCache), so a publish purges exactly the pages it changed.
+  cache,
+  routeRules,
   // The seed's `pages` collection serves entries at `/{slug}` (urlPattern), and `home` lives at `/`.
+  // Old `/home` links keep working here; the sitemap lists `/` (src/pages/sitemap-[collection].xml.ts).
   redirects: { '/home': '/' },
   image: {
     layout: 'constrained',
@@ -47,6 +53,10 @@ export default defineConfig({
     emdash({
       database,
       storage,
+      // Pages are route-cached and the cache key ignores cookies, so a server-injected editor toolbar
+      // would appear and vanish with whoever primed the cache. 'client' shows the edit pill from a
+      // small script instead, and loads the edit view from an `?_edit` URL that is never cached.
+      toolbar: 'client',
       // Vitops design-system blocks (link/button, image compare, copy snippet,
       // banner, disclosure, accordion, hero, carousel, gallery, cards, marquee) in the
       // editor slash menu. Narrow them with `vitopsEmdash({ blocks: { exclude } })`. Default 'integration'
@@ -54,7 +64,7 @@ export default defineConfig({
       // which emits the web-component runtime tags.
       //
       // designSystemEditor mounts a live <wc-theme-editor> admin page at
-      // /design-system — edits are visible site-wide immediately (no
+      // /design-system — edits are visible site-wide on the next request (no
       // rebuild) and auto-sync back to source once site.deployment.repo and
       // a VITOPS_GITHUB_TOKEN secret are set (see SETUP.html) — see
       // AGENTS.md's "EmDash plugin as the design-system editing surface".
@@ -91,7 +101,8 @@ export default defineConfig({
       // It cannot list src/pages routes, so a build writes public/pages-sitemap.xml for those
       // (git-dated) — and nothing at all while there are none. `/` is excluded because
       // index.astro only renders the `home` entry, so its commit date would be the template's,
-      // not the content's. `vitops search notify` finds and submits both.
+      // not the content's — EmDash's `/sitemap-pages.xml` lists it, via the home-aware route in
+      // src/pages/sitemap-[collection].xml.ts. `vitops search notify` finds and submits both.
       sitemap: { exclude: ['/'] },
       favicon: {
         source: 'src/assets/logo.svg',
@@ -103,16 +114,16 @@ export default defineConfig({
       // EmDash's /_emdash/admin routes don't inherit the design system while
       // your pages (and EmDash previews rendered through the layout) do.
       //
-      // site.json is the umbrella Config — organization + site facts plus the
+      // vitops.json is the umbrella Config — organization + site facts plus the
       // design system at designSystem.themes.default — so css.input points
       // there instead of a bare design-system.json. legal/fonts/search/ads/
       // reviews all read the same file (see AGENTS.md's "Client onboarding").
-      css: { format: 'tailwind', inject: false, input: 'site.json' },
+      css: { format: 'tailwind', inject: false, input: 'vitops.json' },
       // The /design-system admin page embeds public/vitops/design-system-editor.html in an
       // iframe; this writes it, with its manifest, editor.js and editor.css, without loading
       // the editor on public pages.
       editorManifest: true,
-      site: { input: 'site.json' },
+      site: { input: 'vitops.json' },
     }),
   ],
 });

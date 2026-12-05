@@ -1,6 +1,6 @@
 ---
 name: emdash-content-and-deploys
-description: How content, builds and deploys fit together on this EmDash site — where each kind of data is the source of truth, why pages are prerendered, how a publish reaches the live site, and refreshing the dev database. Use for any deploy or build problem, stale or missing content, "my publish isn't live", scheduled posts, previews, 404s, server islands, or refreshing dev from prod.
+description: How content, caching and deploys fit together on this EmDash site — where each kind of data is the source of truth, how pages render on demand and are cached, how a publish reaches the live site with no deploy, and refreshing the dev database. Use for any deploy or build problem, stale or missing content, "my publish isn't live", scheduled posts, previews, 404s, cache purging, or refreshing dev from prod.
 ---
 
 # Content and deploys
@@ -9,11 +9,14 @@ description: How content, builds and deploys fit together on this EmDash site �
 
 Truth runs a different direction per kind of data.
 
-| Data                                                        | Truth                                        | Moves by                                                                                                                 |
-| ----------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Code, Astro pages, `site.json`, design system, seed, schema | git (`dev`)                                  | promote `dev → main`                                                                                                     |
-| Content: entries, media, menus, settings                    | **production** D1/R2                         | editors work there; drafts and "Publish changes" are the staging step                                                    |
-| Dev database                                                | staging site, starts as a copy of production | the `site-sync-dev` workflow (`vitops emdash db`), one way only; keeps dev's schema, refuses to overwrite edited content |
+(`vitops.json` was `site.json` before the rename. A site that still has the old name fails its
+deploy with the `git mv` to run; rename it and update the imports that name it.)
+
+| Data                                                          | Truth                                        | Moves by                                                                                                                 |
+| ------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Code, Astro pages, `vitops.json`, design system, seed, schema | git (`dev`)                                  | promote `dev → main`                                                                                                     |
+| Content: entries, media, menus, settings                      | **production** D1/R2                         | editors work there; drafts and "Publish changes" are the staging step                                                    |
+| Dev database                                                  | staging site, starts as a copy of production | the `site-sync-dev` workflow (`vitops emdash db`), one way only; keeps dev's schema, refuses to overwrite edited content |
 
 The dev site is where code and schema changes are developed against real content. Never promote
 its content back. A sync refuses any target not named `*-dev`, refuses when dev content changed
@@ -24,92 +27,63 @@ puts a schema diff in the PR. It copies no sessions (they are in KV). Set `EMDAS
 links would open drafts there. The dev worker's cron trigger is dropped, so scheduled publishing
 can't be exercised on dev.
 
-## Rendering and freshness: everything is prerendered
+## Rendering and freshness: on demand, cached at the edge
 
-`output: 'server'` is still required (the admin, media/API routes and scheduled publishing need a
-Worker), but every public page — `index.astro`, `[...slug].astro`, `404.astro` — has
-`export const prerender = true`, and `[...slug].astro` lists the published `pages` entries in
-`getStaticPaths()`. The HTML is written at build time and served as a static asset; the Worker only
-handles `/_emdash/*` and anything deliberately left on-demand. A route with no `prerender` export is
-re-rendered on every request, so don't leave it off by accident.
+Public pages render on demand in the Worker and are cached at the edge. **A publish needs no
+deploy**: it purges the cache tags of what changed, so the change is live on the next request. A
+deploy ships code only.
 
-- **Where build-time content comes from.** The Cloudflare adapter prerenders against a _local_ D1
-  (`.wrangler/state`), never the deployed one — on a CI runner that is an empty database, which
-  would bake "No home page yet" into every page. `scripts/pull-content.mjs` (the first step of
-  `vpr deploy` and `vpr deploy:dev`) exports production's D1 and loads it locally first. It fails
-  closed: a failed export aborts the deploy rather than publishing an empty site (the one exception
-  is a database that doesn't exist yet, the first deploy, which builds from the seed).
-  `SKIP_PULL_CONTENT=1` skips it.
-- **The local database must be migrated before the build.** The template runs
-  `migrations: { runtime: 'check' }`, so a build against a local database with pending migrations
-  prerenders EmDash's one-line "Database migrations are required" response into every page — and
-  still succeeds. A fresh runner, a first deploy, a `SKIP_PULL_CONTENT=1` build and an **upgrade**
-  deploy (the pull restores production's older schema, and `emdash migrate` only runs after the
-  build) would all publish that. `vitops emdash prepare-db` (`vpr prepare-local-db`, run after the
-  pull by `vpr deploy`, `vpr deploy:dev` and the reusable workflow) starts `astro dev` once, calls
-  EmDash's `dev-bypass` setup (which migrates and applies the seed's sample content) and stops it;
-  `vitops emdash check-prerender` (part of `vpr build`) then fails the build if any prerendered page
-  is not a real HTML page with a title. Run `vpr prepare-local-db` by hand before a first local
-  `vpr build`. It only writes the disposable `.wrangler/state`; the dev administrator it creates is
-  never deployed.
-- **Freshness is a rebuild.** A page reflects production as of the last build, so a publish in the
-  admin has to trigger one (see "Publish-triggered rebuilds").
+- **Every public route sets its cache hint.** `index.astro`, `[...slug].astro` and
+  `landings/[slug].astro` call `setPageCache(Astro, cacheHint)` (from `@getvitops/emdash/astro`)
+  with the `cacheHint` their EmDash query returned (`getEmDashEntry`, `getEmDashCollection`), before
+  handling a miss so publishing a missing entry purges its cached 404. A route that skips it is
+  cached under its route rule's lifetime with no tags, so a publish does not reach it. Do not
+  hand-set a long `Cache-Control` instead.
+- **The cache is configured in one place.** `vitopsHosting()` returns `cache` (the provider:
+  `cacheCloudflare()` on Workers, `memoryCache()` on Node) and `routeRules` (the lifetimes);
+  `astro.config.mjs` passes both to `defineConfig`. The long `maxAge` only bounds staleness if a
+  purge fails. `astro dev` never caches, so test caching against a production build. Astro's route
+  cache is experimental: pin versions and check a deployed `-dev` worker (`cf-cache-status`) after an
+  upgrade.
+- **What purges what.**
+  - Publishing, editing or deleting an entry: EmDash invalidates its tags (the entry, its
+    collection, menus that link to it).
+  - A widget or widget-area save: EmDash invalidates the area's tag, which `VitopsWidgetArea` (and so
+    the `vitops_widgetArea` block) puts on every page that renders it.
+  - A design-system editor save: every page carries the `design` tag and the site's
+    `designSavePurge()` middleware (`src/middleware.ts`) invalidates it after a successful save, and
+    the `ds-overrides` style is `html:root{…}` so an editor's value beats a token the site restates
+    in its own `:root`.
+- **Don't prerender a public route.** `export const prerender = true` and `getStaticPaths` freeze
+  widget areas, the design-system override and content at build time and bring back "a publish needs
+  a rebuild". The scaffold ships none; `404.astro` is on demand so content routes can
+  `Astro.rewrite('/404')` to it.
+- **No build-time content pull.** Nothing reads production's database at build, so there is no
+  `pull-content` or `prepare-local-db` step. (A site scaffolded before the move to on-demand
+  rendering may still have them; the reusable workflows run them only when the script exists.
+  Remove them, the `prerender` exports and `getStaticPaths`, and add `cache` / `routeRules` and
+  `src/middleware.ts` to move such a site over.) `vitops emdash build` still fails the build for a
+  block with no renderer, and runs `check-prerender` only if the build wrote pages.
 - **Scheduled publishes.** The Worker cron trigger in `wrangler.jsonc` (every minute) is what makes
   content scheduled in the admin publish, and what runs plugin cron and maintenance. Keep it. A
-  scheduled publish changes the database but not the live HTML until a rebuild; whether it fires
-  the publish hook below is unverified, so check before relying on it.
-- **Drafts and previews.** A prerendered page cannot show an unpublished draft, so an admin
-  "Preview" link shows the last published build. If previews matter, add a dedicated on-demand
-  route for them rather than removing `prerender` from the public ones.
-- **Dynamic parts are server islands.** Anything that must be fresh per request goes in its own
-  component rendered with `server:defer` inside the prerendered page; the surrounding HTML stays
-  static. Keep islands rare — each is a Worker request after load.
-- **Unknown URLs.** There is no `Astro.rewrite('/404')`: a slug not listed by `getStaticPaths()` has
-  no route, so Astro serves the prerendered `404.html` with a real 404 status. Rewriting an
-  on-demand route to a prerendered one fails (500), so don't reintroduce it.
-
-## Publish-triggered rebuilds
-
-`.github/workflows/deploy-prod.yml` also runs on a `repository_dispatch` event of type
-`emdash-publish` (it pins `ref` to `main`, because a dispatch runs from the default branch, `dev`).
-Wire an EmDash plugin hook to send it:
-
-```jsonc
-// emdash-plugin.jsonc
-"capabilities": ["content:read", "network:request"],
-"allowedHosts": ["api.github.com"]
-```
-
-```ts
-// src/plugin.ts
-hooks: {
-  'content:afterPublish': async (_event, ctx) => {
-    const token = await ctx.settings.get<string>('githubToken'); // an encrypted plugin setting
-    if (!token || !ctx.http) return;
-    await ctx.http.fetch(`https://api.github.com/repos/${OWNER}/${REPO}/dispatches`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' },
-      body: JSON.stringify({ event_type: 'emdash-publish' }),
-    });
-  },
-}
-```
-
-The token is a fine-grained GitHub token with `Contents: write` on this repo only, stored as the
-plugin's encrypted setting (a sandboxed plugin can't read Worker environment variables), never in
-the repo. The hook name, capabilities and `ctx.http` / `ctx.settings` calls follow EmDash's plugin
-reference but this exact plugin has not been run against a live site, so treat it as a starting
-point. Two costs: the run goes through the `production` environment, so it **waits for the
-reviewers' approval** like any prod deploy (relax that rule if editors' publishes should go live
-unattended), and bursts of publishes queue behind the `deploy-prod` concurrency group rather than
-cancelling each other. Without the hook, a manual run of **Deploy prod** (or a push to `main`) does
-the same job.
+  scheduled publish goes through EmDash's normal publish path, so it purges like any other.
+- **Drafts, previews and editors.** A `?_preview=` link, an edit view and anything rendered for a
+  signed-in user bypass the route cache (EmDash does this itself). The cache key ignores cookies, so
+  an editor browsing the public site is usually served the cached anonymous page; the template sets
+  `toolbar: 'client'` on `emdash()` so the edit pill still shows, and the edit view loads from an
+  `?_edit` URL that is never cached. Keep it while route caching is on.
+- **Fresh per request.** A page that must be personalised opts out with `Astro.cache.set(false)`, or
+  reads the data client-side. Don't put per-visitor content in a cached page.
+- **Unknown URLs.** A slug with no entry is `Astro.rewrite('/404')` after the cache hint is set, so
+  the cached 404 is purged when that entry is published. A cached 404 lives at most 60 seconds.
+- **Security headers.** `public/_headers` reaches only static assets. `src/middleware.ts` applies its
+  `/*` rules to pages the Worker renders (`vitopsHeaders`), skipping the admin. See `vitops-csp`.
 
 ## Sitemap lists `/pages/<slug>`
 
 A collection with no `urlPattern` is listed as `/<collection>/<slug>`, so the sitemap would send
-search engines to 404s while the site serves `/<slug>`. `vitops emdash build` (check-prerender) warns
-when the sitemap lists URLs the build has no page for. Set the pattern on the collection (the seed's
+search engines to 404s while the site serves `/<slug>`. The check that used to warn about this ran over prerendered pages, so on an on-demand site look at
+`/sitemap.xml` yourself after adding a collection. Set the pattern on the collection (the seed's
 `urlPattern`, or Content types in the admin); a database made before the seed set it needs the admin fix.
 
 ## EmDash 1.x behaviours
@@ -131,7 +105,7 @@ when the sitemap lists URLs the build has no page for. Set the pattern on the co
 ## Legal pages and the audit
 
 - The sample `/terms` and `/privacy` pages are short placeholders. To replace them, fill in
-  `site.json`'s `organization`/`site.legal`, run
+  `vitops.json`'s `organization`/`site.legal`, run
   `vp exec vitops legal --format portable-text --out ./legal`, and paste each document into the page
   in the admin. The output still needs review before launch.
 - `vitops audit` needs optional packages and a browser, checked before it starts a server:

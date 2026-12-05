@@ -201,14 +201,41 @@ export const KNOWN_PROCESSORS = {
   zohoBigin: {
     name: 'Zoho Bigin',
     purpose: 'CRM',
-    // TODO — operatorCountry unconfirmed. Zoho Corporation has both an Indian
-    // entity (Zoho Corporation Pvt. Ltd., Chennai) and a US one (Zoho
-    // Corporation, California); which one is the data controller for a given
-    // account depends on the signup entity, and CRM.md flags this as needing
-    // verification before this policy sentence is trusted. Do not guess.
+    // `operatorCountry` is deliberately unset, and checked: Zoho's privacy policy (updated
+    // 2025-12-22) is made by the whole Zoho Group, whose entities are named joint controllers
+    // (zoho.com/privacy/zoho-group.html), and it does not say which entity contracts for Bigin.
+    // Hosted data centers are per entity (US: Zoho Technologies, California; EU: Zoho Corporation
+    // B.V.; Australia: Zoho Corporation Pty. Ltd.), so one country would be a guess. Revisit
+    // only if a per-account data center is derived from config, as `jobber` does.
     privacyUrl: 'https://www.zoho.com/privacy.html',
     // No cookie is set by this integration's own server-side write, which
     // never runs in the browser.
+    cookies: [],
+  },
+  // ── Email campaigns ──────────────────────────────────────────────────────────
+  //
+  // `site.campaigns` makes the toolchain the thing sending a visitor's address to a mailing
+  // tool, so the policy must name it. Neither operator's jurisdiction nor storage is asserted:
+  // both are unverified, and a guessed one would be worse than an unset one.
+  zohoCampaigns: {
+    name: 'Zoho Campaigns',
+    purpose: 'email newsletters and campaigns',
+    // `operatorCountry` is unset for the same verified reason as `zohoBigin` above. Storage is not
+    // derived from `campaigns.zohoCampaigns.dataCenter` yet; add that refiner with the
+    // verified per-DC countries rather than reusing Bigin's table by assumption.
+    privacyUrl: 'https://www.zoho.com/privacy.html',
+    // No cookie is set by this integration's own server-side subscribe.
+    cookies: [],
+  },
+  sendfox: {
+    name: 'SendFox',
+    purpose: 'email newsletters and campaigns',
+    // Sumo Group Inc., a Delaware corporation (Austin, Texas), trading as SendFox — verified
+    // 2026-11-27 against sendfox.com/privacy, whose GDPR section names the same entity, and whose
+    // Terms links are on the same host. This is the operator's jurisdiction only: the policy names
+    // no hosting country or region, so no `storage` is asserted.
+    operatorCountry: 'the United States',
+    privacyUrl: 'https://sendfox.com/privacy',
     cookies: [],
   },
   jobber: {
@@ -262,6 +289,9 @@ export function detectProcessorKeys(cfg: Config): KnownProcessorKey[] {
   if (site.crm?.provider === 'hubspot') keys.push('hubspot');
   if (site.crm?.provider === 'bigin') keys.push('zohoBigin');
   if (site.crm?.provider === 'jobber') keys.push('jobber');
+  if (site.campaigns && site.campaigns.enabled !== false) {
+    keys.push(site.campaigns.provider === 'zoho-campaigns' ? 'zohoCampaigns' : 'sendfox');
+  }
 
   const platform = site.deployment?.platform;
   const hosting = platform && HOSTING_PATTERNS.find(([re]) => re.test(platform))?.[1];

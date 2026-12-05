@@ -68,7 +68,7 @@ category id to a `LocalBusiness` subtype.
   request as `vitops reviews` (see SETUP.html). Add an entry only when a real client's category doesn't map.
 - **The EmDash editorial-body overlay.** A `locations` collection holding a `slug` and a `portableText` body,
   matched to `organization.locations`' keys at render time, so a client can add prose and photos around the
-  structured facts without editing `site.json`. A plugin cannot register a collection (a seed applies at first
+  structured facts without editing `vitops.json`. A plugin cannot register a collection (a seed applies at first
   boot only; otherwise `emdash schema create` against a live site), so it is either a scaffold-only seed change
   or an operator step. `vitops emdash schema apply` now makes the second one scriptable across a site's
   environments. The page and its JSON-LD ship in full without it.
@@ -114,7 +114,7 @@ tested `>=1.0.0 <2` line. Left:
   plain `<img>` (`BlockImage.astro` covers hero, cards, image compare). Cards' image field is still a URL input: EmDash 1.4.0's repeater sub-fields exclude `media_picker` (its docs say newer versions allow it), so switch it on upgrade. Local `astro build`/`astro dev` from the
   template sets no `EMDASH_SITE_URL`, so the ratio field only takes effect in the deploy workflow
   (dev already authorizes any host). The build also always uses `siteEnv: 'production'` for the
-  rest of `site.json` (SEO, robots), even for the dev deploy; the URL is the only per-environment
+  rest of `vitops.json` (SEO, robots), even for the dev deploy; the URL is the only per-environment
   fact wired so far. Spike on EmDash's own `Image`: a Block Kit `media_picker` stores a URL
   string only and the admin drops the picked item's width/height/blurhash
   (`@emdash-cms/admin` `BlockKitMediaPickerField`), so `emdash/ui` `Image` cannot render a block
@@ -175,41 +175,13 @@ consumers only get the `--font-*` tokens and must hand-wire `@font-face`/preload
 Needs a loading path (self-hosted `@font-face` emission, or a documented preload snippet) for
 non-Astro consumers.
 
-### Component auto-loader — todo
+### Component auto-loader — done
 
-Ship only the components a page actually uses, plus their dependencies, instead of the
-whole `elements.js` bundle. Modelled on Web Awesome's autoloader.
-
-**Why now.** `elements.js` is one eager bundle registering every element, so a page with
-a single `<wc-copy>` still downloads the carousel, the split panel, the image compare,
-the entries table and the marquee — and it grows with every element we add (`wc-marquee`
-made it nine). The cost lands on every consumer of `@getvitops/astro`, whether or not
-they use any of it.
-
-**Shape.** A `MutationObserver` over the document that, on seeing an unregistered
-`<wc-*>` tag, dynamically imports that element's chunk and lets `customElements.define`
-upgrade it in place. The observer stays live so elements added later (a popover's
-contents, an EmDash block, a Bricks builder preview) resolve too.
-
-Notes for whoever picks this up:
-
-- It suits this framework unusually well, because **tier 2 already guarantees a usable
-  no-JS fallback**. The window before a chunk lands is the same state a
-  scripting-disabled visitor gets permanently, which is exactly the state we already
-  commit to — so late upgrade is not a new failure mode, and there is no flash of
-  nothing to design around.
-- Needs per-element chunks from the build. `packages/core` currently emits one
-  `elements.js`; splitting it changes what `@getvitops/astro` copies into `public/`
-  and what `<Head />` references. Keep the eager bundle as an opt-in for consumers who
-  would rather have one request.
-- The dependency edge is real: several elements extend `BaseElement` and
-  `WCImageCompare`/`WCSplitPanel` share `DragController`. Those must land in a shared
-  chunk, not be duplicated per element.
-- `<wc-consent>` must stay out of it. It ships in its own Lit-free bundle on purpose:
-  it gates every third-party tag on the page, so it has to be free to load _ahead_ of
-  anything else rather than behind an observer.
-- Check it against the Bricks builder, where markup is injected and re-rendered
-  constantly — that is the hardest case for an observer-driven loader.
+`loader.js` (default) and the per-element `dist/elements/<tag>.js` entries shipped; see
+`internals/components.md`. Not done: the Bricks theme still enqueues the eager `elements.js`
+(a builder re-renders markup constantly, the hardest case for an observer; check the loader against
+it before switching), and `wc-consent`/`wc-stepper`/`wc-config-form`/`wc-color-field`/
+`wc-config-preview` keep their own entries and are not discovered by the loader.
 
 ### Foundational components — todo
 

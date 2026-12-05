@@ -164,11 +164,11 @@ describe.each(templateNames)('template %s', (name) => {
     expect(config).toMatch(/^\s*astro:\s*true,?\s*$/m);
   });
 
-  it('ships a site.json that validates as a Config', () => {
+  it('ships a vitops.json that validates as a Config', () => {
     // A shipped config that fails validation is a scaffold that can run no
     // site-anchored command (legal/robots/search/ads/reviews/icons all default
-    // to reading site.json) — see AGENTS.md's "Client onboarding" section.
-    const raw = JSON.parse(readFileSync(join(TEMPLATES, name, 'site.json'), 'utf8'));
+    // to reading vitops.json) — see AGENTS.md's "Client onboarding" section.
+    const raw = JSON.parse(readFileSync(join(TEMPLATES, name, 'vitops.json'), 'utf8'));
     const result = validateConfig(raw);
     expect(result.ok, result.ok ? '' : JSON.stringify(result.errors, null, 2)).toBe(true);
   });
@@ -348,12 +348,75 @@ describe('emdash template landing pages', () => {
     expect(layout.validation.allowedTypes).toEqual([SECTION_SLUG]);
   });
 
-  it('renders it through the plugin’s block-type map, prerendered like pages', () => {
+  it('renders it through the plugin’s block-type map, on demand and cache-tagged', () => {
     const route = read('src/pages/landings/[slug].astro');
-    expect(route).toContain("getEmDashCollection('landings')");
+    expect(route).toContain("getEmDashEntry('landings', slug)");
     expect(route).toContain('blockTypeComponents');
-    expect(route).toContain('export const prerender = true');
+    expect(route).toContain('setPageCache(Astro, cacheHint)');
+    expect(route).not.toContain('prerender = true');
     expect(route).toContain('page.data.layout');
+  });
+});
+
+/**
+ * Public pages render on demand and are cached at the edge, with the cache tags EmDash returns, so
+ * a publish is live without a rebuild. A route that prerenders again would freeze widget areas and
+ * the design-system override at build time and bring back the rebuild-on-publish model.
+ */
+describe('emdash template rendering mode', () => {
+  const read = (file: string) => readFileSync(join(TEMPLATES, 'emdash', file), 'utf8');
+
+  it.each(['index', '[...slug]', 'landings/[slug]', '404'])(
+    'src/pages/%s.astro does not prerender',
+    (page) => {
+      const route = read(`src/pages/${page}.astro`);
+      expect(route).not.toMatch(/prerender\s*=\s*true/);
+      expect(route).not.toContain('getStaticPaths');
+    },
+  );
+
+  it.each(['index', '[...slug]', 'landings/[slug]'])(
+    'src/pages/%s.astro sets its cache hint',
+    (page) => {
+      expect(read(`src/pages/${page}.astro`)).toContain('setPageCache(Astro, cacheHint)');
+    },
+  );
+
+  it('wires the route cache and rules from vitopsHosting()', () => {
+    const config = read('astro.config.mjs');
+    expect(config).toContain('cache,');
+    expect(config).toContain('routeRules,');
+  });
+
+  it('applies public/_headers to rendered pages from middleware', () => {
+    const middleware = read('src/middleware.ts');
+    expect(middleware).toContain("'../public/_headers?raw'");
+    expect(middleware).toContain('vitopsHeaders(headers)');
+    expect(middleware).toContain('vitopsPreloadElements()');
+  });
+
+  it('ships no build-time content pull or local-database prepare', () => {
+    const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
+    expect(scripts).not.toHaveProperty('pull-content');
+    expect(scripts).not.toHaveProperty('prepare-local-db');
+    for (const script of Object.values(scripts)) {
+      expect(script).not.toMatch(/pull-content|prepare-db/);
+    }
+  });
+});
+
+describe('emdash template sitemap', () => {
+  const read = (file: string) => readFileSync(join(TEMPLATES, 'emdash', file), 'utf8');
+
+  it('lists the home entry as `/`, not the `/home` redirect', () => {
+    // EmDash has no home-entry concept, so without this route its sitemap advertises `/home`
+    // and never `/`. The route file is what EmDash prefers over its own (hasUserDefinedPublicRoute).
+    const route = read('src/pages/sitemap-[collection].xml.ts');
+    expect(route).toContain("from '@getvitops/emdash/sitemap'");
+    expect(route).toContain("homeSlug: 'home'");
+    expect(route).toContain('export const prerender = false');
+    // The redirect stays for old links, and the home route is still where `home` is served.
+    expect(read('astro.config.mjs')).toContain("'/home': '/'");
   });
 });
 
@@ -501,7 +564,7 @@ describe.each(templateNames)('template %s skills from @getvitops/skills', (templ
  * unstyled (the `.cta` gap that shipped through alpha.3).
  */
 describe.each(templateNames)('template %s covers the patterns the blocks emit', (name) => {
-  const site = JSON.parse(readFileSync(join(TEMPLATES, name, 'site.json'), 'utf8'));
+  const site = JSON.parse(readFileSync(join(TEMPLATES, name, 'vitops.json'), 'utf8'));
   const items = Object.keys(site.designSystem.themes.default.patterns.items);
   it.each(['btn', 'cta', 'link', 'card', 'badge', 'tag', 'details', 'steps'])(
     'defines %s',

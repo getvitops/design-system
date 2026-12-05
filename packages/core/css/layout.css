@@ -183,7 +183,20 @@
    so its tight field spacing is untouched. */
 .rhythm
   > *
-  + :is(wc-cards, ul[class], ol[class], details, form, table, figure, .accordion, .section__body) {
+  + :is(
+    wc-cards,
+    ul[class],
+    ol[class],
+    details,
+    form,
+    table,
+    figure,
+    .accordion,
+    .section__body,
+    .form-block,
+    .callout,
+    .logos-block
+  ) {
   margin-top: calc(var(--rhythm-base) * var(--rhythm-block));
 }
 /* A row of buttons after the lead. */
@@ -191,8 +204,10 @@
   margin-top: calc(var(--rhythm-base) * var(--rhythm-block-action));
 }
 /* A bare link is inline, and an inline box ignores `margin-top`, so it sat flush under the
-   paragraph above. Buttons (`.cta`, `.btn`) are inline-flex and already space. */
-.rhythm > :where(a:not(.cta, .btn)) {
+   paragraph above. Buttons (`.cta`, `.btn`) are inline-flex and already space.
+   Not on a `<p>`: it holds only phrasing content, so its links are inline text and blockifying
+   them breaks the sentence onto one line per link. */
+.rhythm:not(p) > :where(a:not(.cta, .btn)) {
   display: block;
   inline-size: fit-content;
 }
@@ -325,4 +340,26 @@ body {
 }
 .split > :nth-child(2):last-child {
   flex-basis: calc(var(--_split-b, 1) / (var(--_split-a, 1) + var(--_split-b, 1)) * 100%);
+}
+
+/* Stacks the pair below `md` (48rem of the nearest container), in every format: a pattern, so it
+   needs neither a `md-` utility (css/bricks only) nor an `@md:` variant (tailwind scans source,
+   and a block's output is not source). The ratio utilities set `flex-direction: row` one layer up,
+   so `md-split-1-2` on the same element still re-rows it at its own breakpoint. */
+.split-responsive {
+  @container (width < 48rem) {
+    flex-direction: column;
+    --_flex-direction: column;
+
+    /* Each selector matches a basis or grow rule above at equal specificity, and this block
+       comes after them: a stacked pair has no row to share, so every child sizes to its content. */
+    & > *,
+    & > :first-child,
+    & > :last-child,
+    & > :first-child:nth-last-child(2),
+    & > :nth-child(2):last-child {
+      flex: 0 0 auto;
+      inline-size: 100%;
+    }
+  }
 }

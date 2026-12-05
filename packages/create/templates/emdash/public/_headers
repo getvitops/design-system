@@ -1,7 +1,7 @@
-# Cloudflare static-assets response headers. They apply to files served from the
-# static asset store — the prerendered pages — and NOT to responses the Worker
-# renders itself (the EmDash admin at /_emdash/*, its API, anything left
-# on-demand). See .agents/skills/vitops-csp.
+# Cloudflare static-assets response headers. They apply natively to files served from the
+# static asset store (/vitops/*, images) and NOT to responses the Worker renders itself, which
+# is every page here. src/middleware.ts re-applies the `/*` rules below to rendered pages (not
+# to the EmDash admin at /_emdash/*), so this one file covers both. See .agents/skills/vitops-csp.
 #
 # REPORT-ONLY on purpose: violations are logged to the browser console and
 # nothing is blocked, so this cannot break a page. Read the console on the

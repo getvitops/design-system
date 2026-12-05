@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vite-plus/test';
 import { defaultConfig } from '../index.ts';
-import { DOC_SLUGS } from './templates/index.ts';
+import { DOC_ORDER, DOC_SLUGS, LEGAL_PATHS } from './templates/index.ts';
 import { resolveConfig, validateConfig, type Config, type OrganizationConfig } from '../config.ts';
 import { derivePolicyVars } from './derive.ts';
 import { enabledDocs, generateLegal, renderMarkdown } from './index.ts';
@@ -951,5 +951,51 @@ describe('CASL paragraph', () => {
       expect(renderMarkdown(withNewsletter(j), 'privacy')).toContain('Anti-Spam Legislation');
       expect(renderMarkdown(fixture(), 'privacy')).not.toContain('Anti-Spam Legislation');
     }
+  });
+});
+
+describe('email campaigns', () => {
+  const campaigns = (enabled?: boolean): Partial<Config['site']> => ({
+    campaigns: {
+      provider: 'sendfox',
+      ...(enabled === undefined ? {} : { enabled }),
+      lists: { waitlist: { label: 'Waitlist', sendfox: { listId: 1 } } },
+    },
+  });
+
+  test('a configured signup raises the CASL paragraph with no newsletter field on any form', () => {
+    expect(privacyOf(fixture(campaigns()))).toContain('Anti-Spam Legislation');
+  });
+
+  test('a disabled block does not', () => {
+    expect(privacyOf(fixture(campaigns(false)))).not.toContain('Anti-Spam Legislation');
+  });
+
+  test('the policy names the provider as a processor', () => {
+    expect(privacyOf(fixture(campaigns()))).toContain('SendFox');
+  });
+
+  test('Zoho Campaigns is named too, and beside Bigin rather than instead of it', () => {
+    const cfg = fixture({
+      crm: { provider: 'bigin', bigin: { dataCenter: 'ca' } },
+      campaigns: {
+        provider: 'zoho-campaigns',
+        zohoCampaigns: { dataCenter: 'eu' },
+        lists: { blog: { label: 'Blog', zohoCampaigns: { listKey: 'k' } } },
+      },
+    });
+    const text = privacyOf(cfg);
+    expect(text).toContain('Zoho Campaigns');
+    expect(text).toContain('Zoho Bigin');
+  });
+});
+
+describe('LEGAL_PATHS', () => {
+  test('names a short route for every document, distinct from its file stem', () => {
+    expect(Object.keys(LEGAL_PATHS).sort()).toEqual([...DOC_ORDER].sort());
+    // The file stem and the route are deliberately different things (`cookie-notice.*` is
+    // served at `/cookies`); nothing may assume one is the other.
+    expect(LEGAL_PATHS.cookies).toBe('/cookies');
+    for (const doc of DOC_ORDER) expect(LEGAL_PATHS[doc]).toMatch(/^\/[a-z]+$/);
   });
 });

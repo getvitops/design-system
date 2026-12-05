@@ -80,26 +80,31 @@ export const FIXTURES: Record<string, BlockFixture> = {
     loop: false,
   },
   vitops_cards: {
-    variant: 'default',
+    // `panel` is the variant with tags, a ticked checklist and a button; the default variant is
+    // covered by the render tests in `packages/emdash`.
+    variant: 'panel',
     level: '3',
-    tone: '',
+    tone: 'brand-primary',
     columns: '3',
+    reveal: 'fade-slide',
     cards: [
       {
         title: 'Design',
         body: 'A plan drawn to the site and the budget.',
-        image: IMG.wide,
-        imageAlt: 'Wireframe of a garden plan',
-        href: '/contact',
-        linkLabel: 'Ask about design',
+        tags: 'Planting\nLighting',
+        checklist: 'Site visit\nDrawn plan\nItemised quote',
+        ctaLabel: 'Ask about design',
+        ctaHref: '/contact',
       },
       {
         title: 'Build',
         body: 'Installed by our own crew, on schedule.',
-        href: '/contact',
-        linkLabel: 'Ask about building',
+        tags: 'Hardscape',
+        checklist: 'Fixed start date\nOne crew',
+        ctaLabel: 'Ask about building',
+        ctaHref: '/contact',
       },
-      { title: 'Care', body: 'Seasonal visits to keep it looking right.' },
+      { title: 'Care', body: 'Seasonal visits to keep it looking right.', tags: 'Seasonal' },
     ],
   },
   vitops_tree: {
@@ -186,9 +191,35 @@ export const FIXTURES: Record<string, BlockFixture> = {
       { image: IMG.square, alt: 'Example Client One', href: 'https://example.com' },
       { image: IMG.square, alt: 'Example Client Two' },
       { image: IMG.square, alt: 'Example Client Three' },
+      { alt: 'Text Only Partner' },
+      { image: IMG.square, alt: 'Beside Name', nameDisplay: 'visible' },
+      {
+        image: IMG.square,
+        alt: 'Tooltip Name',
+        nameDisplay: 'tooltip',
+        href: 'https://example.com',
+      },
     ],
+    layout: 'stack',
+    rowFrom: 'md',
     grayscale: true,
     size: 'md',
+  },
+  vitops_logo: {
+    name: 'Example Brand',
+    image: IMG.square,
+    href: 'https://example.com',
+    nameDisplay: 'visible',
+    layout: 'stack',
+    rowFrom: 'md',
+    nameFirst: false,
+    fill: false,
+    size: 'md',
+  },
+  vitops_flow: {
+    nodes: [{ label: 'Website form', sub: 'Example Co.' }, { label: 'CRM' }, { label: 'Invoice' }],
+    links: 'Built by Vitops\n',
+    direction: 'auto',
   },
   vitops_steps: {
     level: '3',
@@ -270,7 +301,7 @@ export const FIXTURES: Record<string, BlockFixture> = {
     sort: 'recent',
     avatars: false,
   },
-  // One form per page (fixed ids), so this is the only form on `/blocks`. The site.json has no
+  // One form per page (fixed ids), so this is the only form on `/blocks`. The vitops.json has no
   // Turnstile key, so no widget or third-party request is part of the audited page.
   vitops_form: (({ _type: _t, _key: _k, ...fields }) => fields)(SAMPLE_FORM_BLOCK),
   vitops_badges: {

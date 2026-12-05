@@ -21,7 +21,7 @@ unpinned Playwright and a second browser download.
 ## Steps
 
 1. **Serve the page first.** `vpr dev` for source changes, or `vpr build` then the preview command
-   for exactly what ships. On EmDash, run `vpr prepare-local-db` before the first build.
+   for exactly what ships. On EmDash, pages render on demand, so serve the built Worker (`vpr preview`) against a seeded local database; `vp exec vitops emdash prepare-db` creates one (an unmigrated database answers every page with a one-line "migrations are required" message).
 2. **Open a named session:** `vp exec playwright cli -s=<task> open http://localhost:<port>/<path>`.
    One session per task; `close` it when done.
 3. **`snapshot` first.** It's text, cheap, and gives element refs. `screenshot` only when the
