@@ -3,8 +3,8 @@
  * Vitops — Color Scheme Toggle element (Bricks Builder).
  *
  * Renders the <wc-color-scheme-toggle> Lit component (src/web-components/WCColorSchemeToggle.ts):
- * a segmented System / Light / Dark theme toggle, hidden until JS loads. Optionally seed
- * the initial `scheme`.
+ * a System / Light / Dark theme toggle (buttons or dropdown, with or without text), hidden until
+ * JS loads. Optionally seed the initial `scheme`.
  *
  * Non-nestable: PHP render() runs in the builder canvas too, so the toggle upgrades
  * live while editing.
@@ -44,6 +44,32 @@ class Vitops_Element_Color_Scheme_Toggle extends \Bricks\Element {
 			),
 			'placeholder' => esc_html__( 'System', 'bricks' ),
 		);
+
+		$this->controls['variant'] = array(
+			'tab'         => 'content',
+			'label'       => esc_html__( 'Form', 'bricks' ),
+			'type'        => 'select',
+			'inline'      => true,
+			'options'     => array(
+				'group' => esc_html__( 'Buttons', 'bricks' ),
+				'menu'  => esc_html__( 'Dropdown', 'bricks' ),
+				'auto'  => esc_html__( 'Dropdown on narrow, buttons on wide', 'bricks' ),
+			),
+			'placeholder' => esc_html__( 'Buttons', 'bricks' ),
+		);
+
+		$this->controls['labels'] = array(
+			'tab'         => 'content',
+			'label'       => esc_html__( 'Text', 'bricks' ),
+			'type'        => 'select',
+			'inline'      => true,
+			'options'     => array(
+				'auto'    => esc_html__( 'When there is room', 'bricks' ),
+				'visible' => esc_html__( 'Always', 'bricks' ),
+				'hidden'  => esc_html__( 'Icons only', 'bricks' ),
+			),
+			'placeholder' => esc_html__( 'When there is room', 'bricks' ),
+		);
 	}
 
 	public function render() {
@@ -52,6 +78,12 @@ class Vitops_Element_Color_Scheme_Toggle extends \Bricks\Element {
 
 		if ( ! empty( $s['scheme'] ) ) {
 			$attrs[] = 'scheme="' . esc_attr( $s['scheme'] ) . '"';
+		}
+
+		foreach ( array( 'variant', 'labels' ) as $key ) {
+			if ( ! empty( $s[ $key ] ) ) {
+				$attrs[] = $key . '="' . esc_attr( $s[ $key ] ) . '"';
+			}
 		}
 
 		$attr_str = implode( ' ', $attrs );

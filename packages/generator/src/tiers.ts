@@ -449,10 +449,10 @@ export const TIERS: Record<string, TierEntry> = {
       tag: 'wc-color-scheme-toggle',
       fallback: 'partial',
       registered: true,
-      adds: 'segmented light/dark/system control; persists the choice (consent-gated)',
+      adds: 'light/dark/system control as a segmented group, a dropdown, or either by container width, with or without text; persists the choice (consent-gated)',
     },
     bricks: 'vitops-color-scheme-toggle',
-    use: '`<wc-color-scheme-toggle></wc-color-scheme-toggle>`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. While scripts run and the element has not upgraded yet its ~15.5rem × 2.3rem box is reserved (`--color-scheme-toggle-reserve-inline` / `-block` to resize), so it does not shift the header.',
+    use: '`<wc-color-scheme-toggle></wc-color-scheme-toggle>`. `variant` is `group` (default), `menu` (a native `<select>` under an icon trigger) or `auto` (dropdown while the nearest container is under 30rem, the group above; move the threshold with `display` on `::part(group)` / `::part(menu)`); `labels` is `auto` (text from 400px), `visible` or `hidden` (icons only, the name stays for assistive tech). A header wants `variant="auto"`. Renamed from `<color-scheme-toggle>` in 4.0. Shadow DOM, so it is absent rather than broken without JS. While scripts run and the element has not upgraded yet its box (~15.5rem × 2.3rem for the default group, smaller for the other forms) is reserved (`--color-scheme-toggle-reserve-inline` / `-block` to resize), so it does not shift the header.',
   },
   'contrast-toggle': {
     emdashExempt:
