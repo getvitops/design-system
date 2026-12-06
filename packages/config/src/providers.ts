@@ -46,8 +46,18 @@ export const BIGIN_DATA_CENTERS = ['com', 'ca', 'eu', 'in', 'com.au', 'jp'] as c
  * Mirrored by `CampaignProvider` in `@getvitops/utils/campaigns`, for the same reason
  * `CRM_PROVIDERS` is a literal list: a `z.enum` needs literals to reach the published JSON
  * Schema. HubSpot joins in a later phase, because it rides on the CRM's own Forms submission.
+ *
+ * `google-contacts` and `microsoft-365` are *contact-list* providers: a signup becomes a contact in
+ * a Google contact group or a Microsoft 365 contact folder, for clients with no campaign tool.
+ * They hold no subscription state, so unsubscribing is handled by hand. Zoho Mail is not here:
+ * Zoho documents no contact-group API (only organization mail groups), so it waits.
  */
-export const CAMPAIGN_PROVIDERS = ['zoho-campaigns', 'sendfox'] as const;
+export const CAMPAIGN_PROVIDERS = [
+  'zoho-campaigns',
+  'sendfox',
+  'google-contacts',
+  'microsoft-365',
+] as const;
 
 export type CampaignProviderConfig = (typeof CAMPAIGN_PROVIDERS)[number];
 

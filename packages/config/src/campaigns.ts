@@ -24,6 +24,25 @@ export const CampaignListSchema = z.strictObject({
     z.optional(z.strictObject({ listId: z.number() })),
     'SendFox list id. Required when `provider` is `sendfox`.',
   ),
+  googleContacts: desc(
+    z.optional(z.strictObject({ group: z.string() })),
+    'Google contact group resource name (`contactGroups/abc123`). Required when `provider` is `google-contacts`. `vitops campaigns setup` creates the group and records this.',
+  ),
+  microsoft365: desc(
+    z.optional(z.strictObject({ folderId: z.string() })),
+    'Microsoft 365 contact folder id. Required when `provider` is `microsoft-365`. `vitops campaigns setup` creates the folder and records this.',
+  ),
+});
+
+export const Microsoft365ConfigSchema = z.strictObject({
+  tenantId: desc(
+    z.string(),
+    'Entra (Azure AD) tenant id or verified domain that owns the mailbox.',
+  ),
+  mailbox: desc(
+    z.string(),
+    'User principal name of the one mailbox whose contacts are written (`news@acme.example`). Scope the app registration to this mailbox with an application access policy or RBAC for Applications: `Contacts.ReadWrite` as an application permission otherwise reaches every mailbox in the tenant.',
+  ),
 });
 
 /**
@@ -45,6 +64,10 @@ export const CampaignsSchema = z.strictObject({
     z.optional(ZohoCampaignsConfigSchema),
     'Required when `provider` is `zoho-campaigns`.',
   ),
+  microsoft365: desc(
+    z.optional(Microsoft365ConfigSchema),
+    'Required when `provider` is `microsoft-365`.',
+  ),
   consentField: desc(
     z.optional(z.string()),
     "Form field that carries the visitor's explicit opt-in (default `subscribe`). A signup is only attempted when it is ticked or submitted truthy; the tick is the consent record.",
@@ -62,3 +85,4 @@ export const CampaignsSchema = z.strictObject({
 export type CampaignsConfig = z.infer<typeof CampaignsSchema>;
 export type CampaignListConfig = z.infer<typeof CampaignListSchema>;
 export type ZohoCampaignsConfig = z.infer<typeof ZohoCampaignsConfigSchema>;
+export type Microsoft365Config = z.infer<typeof Microsoft365ConfigSchema>;

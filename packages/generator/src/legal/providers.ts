@@ -238,6 +238,25 @@ export const KNOWN_PROCESSORS = {
     privacyUrl: 'https://sendfox.com/privacy',
     cookies: [],
   },
+  // Contact-list providers: the signup is filed as a contact in the client's own address book.
+  // Operator jurisdiction only; neither policy is read for a hosting country, so no `storage`.
+  googleContacts: {
+    name: 'Google Contacts',
+    purpose: 'storing the email addresses of people who sign up to mailing lists',
+    // Google LLC is headquartered in Mountain View, California.
+    operatorCountry: 'the United States',
+    privacyUrl: 'https://policies.google.com/privacy',
+    cookies: [],
+  },
+  microsoft365: {
+    name: 'Microsoft 365',
+    purpose: 'storing the email addresses of people who sign up to mailing lists',
+    // Microsoft Corporation is headquartered in Redmond, Washington. Where a tenant's data rests
+    // depends on its own geography setting, which config does not record, so none is asserted.
+    operatorCountry: 'the United States',
+    privacyUrl: 'https://privacy.microsoft.com/privacystatement',
+    cookies: [],
+  },
   jobber: {
     name: 'Jobber',
     purpose: 'CRM and field-service management',
@@ -290,7 +309,13 @@ export function detectProcessorKeys(cfg: Config): KnownProcessorKey[] {
   if (site.crm?.provider === 'bigin') keys.push('zohoBigin');
   if (site.crm?.provider === 'jobber') keys.push('jobber');
   if (site.campaigns && site.campaigns.enabled !== false) {
-    keys.push(site.campaigns.provider === 'zoho-campaigns' ? 'zohoCampaigns' : 'sendfox');
+    const campaignKeys = {
+      'zoho-campaigns': 'zohoCampaigns',
+      sendfox: 'sendfox',
+      'google-contacts': 'googleContacts',
+      'microsoft-365': 'microsoft365',
+    } as const satisfies Record<typeof site.campaigns.provider, KnownProcessorKey>;
+    keys.push(campaignKeys[site.campaigns.provider]);
   }
 
   const platform = site.deployment?.platform;

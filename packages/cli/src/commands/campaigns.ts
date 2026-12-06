@@ -1,22 +1,141 @@
 /**
- * `vitops campaigns` — the drift guard for `site.campaigns`.
+ * `vitops campaigns` — credentials, containers and the drift guard for `site.campaigns`.
  *
- * `check` fetches the account's live lists and reports every configured `listKey`/`listId` that
- * does not exist there. A subscribe to a missing list is rejected (Zoho answers 200 with an error
- * body) or misfiled, and the config cannot say which, so only asking the provider can. This is
- * what `vitops crm check` is for the CRM. Read-only, and there is no `setup`: neither provider
- * is asked to create lists, because a list is a marketing decision, not a build step.
+ * `check` fetches the account's live lists and reports every configured id that does not exist
+ * there. A subscribe to a missing list is rejected (Zoho answers 200 with an error body) or
+ * misfiled, and the config cannot say which, so only asking the provider can. This is what
+ * `vitops crm check` is for the CRM. Read-only.
+ *
+ * `connect` is the credential step, modelled on `crm connect`: it signs the client's account in
+ * (loopback OAuth for Zoho Campaigns and Google Contacts, a pasted token for SendFox, an
+ * agency-owned app registration for Microsoft 365) and writes the result as Worker secrets on every
+ * worker the site has.
+ *
+ * `setup` creates the *containers* for the contact-list providers only: a Google contact group or a
+ * Microsoft 365 contact folder per list, named after the list's label, and records the id it got
+ * back. Create-only, never rename or delete. The campaign tools (Zoho Campaigns, SendFox) get no
+ * `setup`, because a mailing list there is a marketing decision, not a build step.
  */
+import { readFileSync } from 'node:fs';
 import {
+  createGoogleContactGroup,
+  createMicrosoft365ContactFolder,
+  fetchGoogleContactGroups,
+  fetchMicrosoft365ContactFolders,
   fetchSendFoxLists,
   fetchZohoCampaignsLists,
   missingLists,
+  type CampaignProvider,
+  type CampaignsConfig,
   type LiveList,
 } from '@getvitops/utils/campaigns';
+import { zohoAccountsHost } from '@getvitops/utils/crm';
+import { listWorkerSecretNames, patchCampaigns } from '@getvitops/utils/hosting';
 import { parse } from '../args.ts';
-import { loadSendFoxToken, loadZohoCampaignsOAuth } from '../credentials.ts';
+import {
+  describeOutcomes,
+  patchJsonConfig,
+  siteWorkers,
+  writeWorkerSecret,
+} from '../auth/index.ts';
+import {
+  loadGoogleContactsOAuth,
+  loadMicrosoft365App,
+  loadSendFoxToken,
+  loadZohoCampaignsOAuth,
+} from '../credentials.ts';
 import { CAMPAIGNS_HELP } from '../help.ts';
-import { fail, siteConfig, SITE_OPTS } from './shared.ts';
+import { needEnv, promptSecret, signIn } from './crm.ts';
+import { fail, projectName, siteConfig, SITE_OPTS } from './shared.ts';
+
+/** The Worker secrets each provider's signup reads. Must match the template's `track.ts`. */
+export const CAMPAIGN_SECRETS: Record<CampaignProvider, string[]> = {
+  'zoho-campaigns': [
+    'VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID',
+    'VITOPS_ZOHO_CAMPAIGNS_CLIENT_SECRET',
+    'VITOPS_ZOHO_CAMPAIGNS_REFRESH_TOKEN',
+  ],
+  sendfox: ['VITOPS_SENDFOX_TOKEN'],
+  'google-contacts': [
+    'VITOPS_GOOGLE_CONTACTS_CLIENT_ID',
+    'VITOPS_GOOGLE_CONTACTS_CLIENT_SECRET',
+    'VITOPS_GOOGLE_CONTACTS_REFRESH_TOKEN',
+  ],
+  'microsoft-365': ['VITOPS_M365_CLIENT_ID', 'VITOPS_M365_CLIENT_SECRET'],
+};
+
+/** Scopes requested at sign-in. Verify against the provider's current docs when an app is recreated. */
+export const CAMPAIGN_SCOPES = {
+  'zoho-campaigns': ['ZohoCampaigns.contact.CREATE', 'ZohoCampaigns.contact.READ'],
+  'google-contacts': ['https://www.googleapis.com/auth/contacts'],
+} as const;
+
+const GOOGLE_AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
+
+/** The `site.campaigns` block as written in the config file itself, before validation. `connect` and
+ * `setup` read this because they run while the config is still incomplete (a list has no id yet,
+ * which `validateConfig` rejects). */
+function rawCampaigns(input: string): Record<string, any> | undefined {
+  try {
+    const raw = JSON.parse(readFileSync(input, 'utf8')) as { site?: { campaigns?: unknown } };
+    return (raw.site?.campaigns as Record<string, any> | undefined) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function microsoftBlock(campaigns: Record<string, any> | undefined): {
+  tenantId: string;
+  mailbox: string;
+} {
+  const block = campaigns?.['microsoft365'];
+  if (!block?.tenantId || !block?.mailbox)
+    fail('set site.campaigns.microsoft365 = { tenantId, mailbox } first');
+  return { tenantId: block.tenantId, mailbox: block.mailbox };
+}
+
+async function fetchLive(campaigns: CampaignsConfig): Promise<LiveList[]> {
+  switch (campaigns.provider) {
+    case 'sendfox': {
+      const accessToken = loadSendFoxToken();
+      if (!accessToken) fail('set VITOPS_SENDFOX_TOKEN to check the live SendFox lists');
+      return fetchSendFoxLists({ accessToken });
+    }
+    case 'zoho-campaigns': {
+      const oauth = loadZohoCampaignsOAuth();
+      if (!oauth)
+        fail(
+          'set VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID / VITOPS_ZOHO_CAMPAIGNS_CLIENT_SECRET / VITOPS_ZOHO_CAMPAIGNS_REFRESH_TOKEN to check the live Zoho Campaigns lists',
+        );
+      if (!campaigns.zohoCampaigns)
+        fail(
+          'site.campaigns.provider is "zoho-campaigns" but site.campaigns.zohoCampaigns is missing',
+        );
+      return fetchZohoCampaignsLists(oauth, campaigns.zohoCampaigns.dataCenter);
+    }
+    case 'google-contacts': {
+      const oauth = loadGoogleContactsOAuth();
+      if (!oauth)
+        fail(
+          'set VITOPS_GOOGLE_CONTACTS_CLIENT_ID / VITOPS_GOOGLE_CONTACTS_CLIENT_SECRET / VITOPS_GOOGLE_CONTACTS_REFRESH_TOKEN to check the live Google contact groups',
+        );
+      return fetchGoogleContactGroups(oauth);
+    }
+    case 'microsoft-365': {
+      const app = loadMicrosoft365App();
+      if (!app)
+        fail(
+          'set VITOPS_M365_CLIENT_ID / VITOPS_M365_CLIENT_SECRET to check the live contact folders',
+        );
+      if (!campaigns.microsoft365)
+        fail(
+          'site.campaigns.provider is "microsoft-365" but site.campaigns.microsoft365 is missing',
+        );
+      return fetchMicrosoft365ContactFolders(campaigns.microsoft365, app);
+    }
+  }
+}
 
 async function cmdCampaignsCheck(argv: string[]) {
   const a = parse(argv, SITE_OPTS);
@@ -37,22 +156,7 @@ async function cmdCampaignsCheck(argv: string[]) {
 
   let live: LiveList[];
   try {
-    if (campaigns.provider === 'sendfox') {
-      const accessToken = loadSendFoxToken();
-      if (!accessToken) fail('set VITOPS_SENDFOX_TOKEN to check the live SendFox lists');
-      live = await fetchSendFoxLists({ accessToken });
-    } else {
-      const oauth = loadZohoCampaignsOAuth();
-      if (!oauth)
-        fail(
-          'set VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID / VITOPS_ZOHO_CAMPAIGNS_CLIENT_SECRET / VITOPS_ZOHO_CAMPAIGNS_REFRESH_TOKEN to check the live Zoho Campaigns lists',
-        );
-      if (!campaigns.zohoCampaigns)
-        fail(
-          'site.campaigns.provider is "zoho-campaigns" but site.campaigns.zohoCampaigns is missing',
-        );
-      live = await fetchZohoCampaignsLists(oauth, campaigns.zohoCampaigns.dataCenter);
-    }
+    live = await fetchLive(campaigns);
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err));
   }
@@ -67,17 +171,311 @@ async function cmdCampaignsCheck(argv: string[]) {
   process.exit(1);
 }
 
+/**
+ * Create the group or folder behind every list that has no id yet, and record the id.
+ *
+ * Reads the config file's raw JSON (see `rawCampaigns`): a list awaiting its id is exactly what
+ * validation rejects. A list that already has an id is left alone — `check` reports one that no
+ * longer exists, and recreating it here would silently orphan whatever the id pointed at.
+ */
+async function cmdCampaignsSetup(argv: string[]) {
+  const a = parse(argv, { ...SITE_OPTS, dry: { type: 'boolean', default: false } });
+  const input = a.path('input');
+  const campaigns = rawCampaigns(input);
+  if (!campaigns) {
+    console.log(`· no site.campaigns in ${input} — nothing to set up`);
+    return;
+  }
+  const provider = campaigns['provider'] as CampaignProvider | undefined;
+  if (provider !== 'google-contacts' && provider !== 'microsoft-365') {
+    console.log(
+      `· ${provider ?? 'this provider'} lists are created in the tool itself — nothing to create here`,
+    );
+    return;
+  }
+  const slot = provider === 'google-contacts' ? 'googleContacts' : 'microsoft365';
+  const lists = (campaigns['lists'] ?? {}) as Record<string, Record<string, any>>;
+  const todo = Object.entries(lists).filter(([, l]) => l[slot] == null);
+  if (todo.length === 0) {
+    console.log(
+      '✓ every list already has an id — run `vitops campaigns check` to confirm they exist',
+    );
+    return;
+  }
+  const noun = provider === 'google-contacts' ? 'contact group' : 'contact folder';
+  if (a.flag('dry')) {
+    for (const [key, l] of todo)
+      console.log(`would create ${noun} "${l['label'] ?? key}" for list ${key}`);
+    return;
+  }
+
+  const created: Record<string, Record<string, unknown>> = {};
+  let failed = false;
+  try {
+    if (provider === 'google-contacts') {
+      const oauth = loadGoogleContactsOAuth();
+      if (!oauth)
+        fail(
+          'run `vitops campaigns connect` first, then export the VITOPS_GOOGLE_CONTACTS_* secrets',
+        );
+      for (const [key, l] of todo) {
+        try {
+          const group = await createGoogleContactGroup(oauth, String(l['label'] ?? key));
+          created[key] = { googleContacts: { group } };
+          console.log(`✓ ${key}: created ${noun} ${group}`);
+        } catch (err) {
+          failed = true;
+          console.error(`✖ ${key}: ${(err as Error).message}`);
+        }
+      }
+    } else {
+      const app = loadMicrosoft365App();
+      if (!app) fail('export VITOPS_M365_CLIENT_ID / VITOPS_M365_CLIENT_SECRET first');
+      const block = microsoftBlock(campaigns);
+      for (const [key, l] of todo) {
+        try {
+          const folderId = await createMicrosoft365ContactFolder(
+            block,
+            app,
+            String(l['label'] ?? key),
+          );
+          created[key] = { microsoft365: { folderId } };
+          console.log(`✓ ${key}: created ${noun} ${folderId}`);
+        } catch (err) {
+          failed = true;
+          console.error(`✖ ${key}: ${(err as Error).message}`);
+        }
+      }
+    }
+  } finally {
+    // Record whatever was created even if a later list failed, so a rerun never duplicates it.
+    if (Object.keys(created).length) {
+      const w = patchJsonConfig(input, (raw) => patchCampaigns(raw, { lists: created }));
+      console.log(
+        w.written
+          ? `✓ recorded ${Object.keys(created).length} id(s) in ${input}`
+          : `! add these to site.campaigns.lists in ${input} yourself (${w.reason}): ${JSON.stringify(created)}`,
+      );
+    }
+  }
+  if (failed) process.exit(1);
+}
+
+/**
+ * Sign the client's account in and store the credentials as Worker secrets.
+ *
+ * `--dry` lists what would happen and touches nothing; `--check` reports which of the secrets each
+ * worker already holds (names only; values are unreadable) and exits 1 if any is missing.
+ */
+async function cmdCampaignsConnect(argv: string[]) {
+  const a = parse(argv, {
+    ...SITE_OPTS,
+    provider: { type: 'string' },
+    port: { type: 'string' },
+    dry: { type: 'boolean', default: false },
+    check: { type: 'boolean', default: false },
+  });
+  const input = a.path('input');
+  const existing = rawCampaigns(input);
+  const provider = (a.opt('provider') ?? existing?.['provider']) as CampaignProvider | undefined;
+  if (!provider || !(provider in CAMPAIGN_SECRETS))
+    fail(
+      `no provider chosen — pass --provider ${Object.keys(CAMPAIGN_SECRETS).join('|')}, or set site.campaigns.provider`,
+    );
+
+  const secrets = CAMPAIGN_SECRETS[provider];
+  const workers = siteWorkers(projectName());
+  const ctx = {
+    token: process.env['CLOUDFLARE_API_TOKEN'],
+    accountId: process.env['CLOUDFLARE_ACCOUNT_ID'],
+  };
+
+  if (a.flag('check')) {
+    if (!ctx.token || !ctx.accountId) {
+      console.log(
+        '· not checked — no Cloudflare credential (CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID)',
+      );
+      return;
+    }
+    let missing = false;
+    for (const w of workers) {
+      const have = await listWorkerSecretNames(ctx.token, ctx.accountId, w);
+      if (!have) {
+        console.log(`… ${w}: not deployed yet, or its secrets are unreadable`);
+        continue;
+      }
+      const lack = secrets.filter((n) => !have.includes(n));
+      console.log(
+        lack.length ? `✖ ${w}: missing ${lack.join(', ')}` : `✓ ${w}: ${provider} secrets present`,
+      );
+      if (lack.length) missing = true;
+    }
+    if (missing) process.exit(1);
+    return;
+  }
+
+  if (a.flag('dry')) {
+    console.log(`would connect ${provider}:`);
+    console.log(
+      `  ${
+        provider === 'sendfox'
+          ? 'read a personal access token'
+          : provider === 'microsoft-365'
+            ? 'check the agency app registration against the mailbox'
+            : 'sign in through a localhost browser redirect'
+      }`,
+    );
+    console.log(`  write ${secrets.join(', ')} to ${workers.join(', ')}`);
+    if (!existing) console.log(`  add site.campaigns.provider = ${provider} to ${input}`);
+    return;
+  }
+
+  let values: Record<string, string>;
+  switch (provider) {
+    case 'zoho-campaigns': {
+      const dataCenter = existing?.['zohoCampaigns']?.dataCenter ?? 'ca';
+      const [clientId, clientSecret] = needEnv(
+        'VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID',
+        'VITOPS_ZOHO_CAMPAIGNS_CLIENT_SECRET',
+      );
+      const host = zohoAccountsHost(dataCenter);
+      const tokens = await signIn({
+        authorizeUrl: `https://${host}/oauth/v2/auth`,
+        tokenUrl: `https://${host}/oauth/v2/token`,
+        clientId: clientId!,
+        clientSecret: clientSecret!,
+        scopes: [...CAMPAIGN_SCOPES['zoho-campaigns']],
+        scopeSeparator: ',',
+        extraParams: { access_type: 'offline', prompt: 'consent' },
+        port: a.opt('port'),
+      });
+      if (!tokens.refreshToken)
+        fail(
+          'Zoho returned no refresh token — the app must be server-based, with access_type=offline',
+        );
+      const lists = await fetchZohoCampaignsLists(
+        { clientId: clientId!, clientSecret: clientSecret!, refreshToken: tokens.refreshToken },
+        dataCenter,
+      );
+      console.log(`✓ signed in to Zoho Campaigns (${lists.length} lists visible)`);
+      values = {
+        VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID: clientId!,
+        VITOPS_ZOHO_CAMPAIGNS_CLIENT_SECRET: clientSecret!,
+        VITOPS_ZOHO_CAMPAIGNS_REFRESH_TOKEN: tokens.refreshToken,
+      };
+      break;
+    }
+    case 'sendfox': {
+      const token =
+        loadSendFoxToken() ?? (await promptSecret('SendFox personal access token (paid plan): '));
+      if (!token) fail('set VITOPS_SENDFOX_TOKEN, or run on a terminal to paste it');
+      const lists = await fetchSendFoxLists({ accessToken: token }).catch((err: Error) =>
+        fail(err.message),
+      );
+      console.log(`✓ SendFox token accepted (${lists.length} lists visible)`);
+      values = { VITOPS_SENDFOX_TOKEN: token };
+      break;
+    }
+    case 'google-contacts': {
+      const [clientId, clientSecret] = needEnv(
+        'VITOPS_GOOGLE_CONTACTS_CLIENT_ID',
+        'VITOPS_GOOGLE_CONTACTS_CLIENT_SECRET',
+      );
+      const tokens = await signIn({
+        authorizeUrl: GOOGLE_AUTHORIZE,
+        tokenUrl: GOOGLE_TOKEN,
+        clientId: clientId!,
+        clientSecret: clientSecret!,
+        scopes: [...CAMPAIGN_SCOPES['google-contacts']],
+        extraParams: { access_type: 'offline', prompt: 'consent' },
+        pkce: true,
+        port: a.opt('port'),
+      });
+      if (!tokens.refreshToken)
+        fail('Google returned no refresh token — revoke the app at myaccount.google.com and retry');
+      const groups = await fetchGoogleContactGroups({
+        clientId: clientId!,
+        clientSecret: clientSecret!,
+        refreshToken: tokens.refreshToken,
+      }).catch((err: Error) => fail(err.message));
+      console.log(`✓ signed in to Google Contacts (${groups.length} contact groups visible)`);
+      console.log(
+        '! A Google OAuth app left in "Testing" issues refresh tokens that expire after 7 days. Use an Internal Workspace app or publish it.',
+      );
+      values = {
+        VITOPS_GOOGLE_CONTACTS_CLIENT_ID: clientId!,
+        VITOPS_GOOGLE_CONTACTS_CLIENT_SECRET: clientSecret!,
+        VITOPS_GOOGLE_CONTACTS_REFRESH_TOKEN: tokens.refreshToken,
+      };
+      break;
+    }
+    case 'microsoft-365': {
+      const [clientId, clientSecret] = needEnv(
+        'VITOPS_M365_CLIENT_ID',
+        'VITOPS_M365_CLIENT_SECRET',
+      );
+      const block = microsoftBlock(existing);
+      const folders = await fetchMicrosoft365ContactFolders(block, {
+        clientId: clientId!,
+        clientSecret: clientSecret!,
+      }).catch((err: Error) => fail(err.message));
+      console.log(`✓ app can read ${block.mailbox} (${folders.length} contact folders visible)`);
+      console.log(
+        `! Contacts.ReadWrite as an application permission reaches EVERY mailbox in the tenant. ` +
+          `Restrict this app to ${block.mailbox} with an application access policy or RBAC for ` +
+          `Applications (Exchange Online PowerShell: New-ApplicationAccessPolicy, or the RBAC for ` +
+          `Applications management-scope commands — confirm the current commands in Microsoft's docs), ` +
+          `then re-run \`vitops campaigns check\` to confirm other mailboxes now return 403.`,
+      );
+      values = { VITOPS_M365_CLIENT_ID: clientId!, VITOPS_M365_CLIENT_SECRET: clientSecret! };
+      break;
+    }
+  }
+
+  let failed = false;
+  for (const [name, value] of Object.entries(values)) {
+    const out = await writeWorkerSecret(ctx, workers, name, value);
+    const bad = out.filter((o) => o.status === 'failed');
+    console.log(`${bad.length ? '✖' : '✓'} ${name} → ${describeOutcomes(out)}`);
+    if (bad.length) failed = true;
+  }
+
+  if (!existing) {
+    const patch: Record<string, unknown> = { provider };
+    if (provider === 'zoho-campaigns') patch['zohoCampaigns'] = { dataCenter: 'ca' };
+    const w = patchJsonConfig(input, (raw) => patchCampaigns(raw, patch));
+    console.log(
+      w.written
+        ? `✓ site.campaigns.provider = ${provider} written to ${input}`
+        : `! add site.campaigns = ${JSON.stringify(patch)} to ${input} yourself (${w.reason})`,
+    );
+  }
+  console.log(
+    provider === 'google-contacts' || provider === 'microsoft-365'
+      ? 'Next: add site.campaigns.lists, then `vitops campaigns setup` to create the groups and `vitops campaigns check`. '
+      : 'Next: add site.campaigns.lists, then `vitops campaigns check`. ',
+    'The secrets only reach a worker that exists — if one was not deployed yet, rerun after the first deploy.',
+  );
+  if (failed) process.exit(1);
+}
+
 export async function cmdCampaigns(argv: string[]) {
   const [sub, ...rest] = argv;
   switch (sub) {
     case 'check':
       return cmdCampaignsCheck(rest);
+    case 'setup':
+      return cmdCampaignsSetup(rest);
+    case 'connect':
+      return cmdCampaignsConnect(rest);
     case undefined:
     case '-h':
     case '--help':
       console.log(CAMPAIGNS_HELP);
       return;
     default:
-      fail(`unknown "campaigns" subcommand "${sub}" (expected: check). Try: vitops --help`);
+      fail(
+        `unknown "campaigns" subcommand "${sub}" (expected: connect | setup | check). Try: vitops --help`,
+      );
   }
 }

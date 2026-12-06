@@ -2,10 +2,15 @@
  * The campaigns module's option surface. Config shapes are inferred from `@getvitops/config`
  * (the schema `validateConfig` runs), never re-declared here — the same rule `crm/types.ts` follows.
  */
-import type { CampaignListConfig, CampaignsConfig, ZohoCampaignsConfig } from '@getvitops/config';
+import type {
+  CampaignListConfig,
+  CampaignsConfig,
+  Microsoft365Config,
+  ZohoCampaignsConfig,
+} from '@getvitops/config';
 import type { CampaignProviderConfig } from '@getvitops/config/providers';
 
-export type { CampaignListConfig, CampaignsConfig, ZohoCampaignsConfig };
+export type { CampaignListConfig, CampaignsConfig, Microsoft365Config, ZohoCampaignsConfig };
 
 export type CampaignProvider = CampaignProviderConfig;
 
@@ -13,7 +18,19 @@ export type CampaignProvider = CampaignProviderConfig;
 export const CAMPAIGN_PROVIDER_LABELS: Record<CampaignProvider, string> = {
   'zoho-campaigns': 'Zoho Campaigns',
   sendfox: 'SendFox',
+  'google-contacts': 'Google Contacts',
+  'microsoft-365': 'Microsoft 365 contacts',
 };
+
+/**
+ * Providers that file a contact into an address book rather than subscribe it to a campaign tool.
+ * They keep no subscription state, so an unsubscribe request has to be honoured by hand — the
+ * notification email says so on every signup.
+ */
+export const CONTACT_LIST_PROVIDERS: ReadonlySet<CampaignProvider> = new Set([
+  'google-contacts',
+  'microsoft-365',
+]);
 
 /** Credentials, never config — injected by the caller from env vars. */
 export interface ZohoCampaignsCredentials {
@@ -26,9 +43,23 @@ export interface SendFoxCredentials {
   accessToken: string;
 }
 
+export interface GoogleContactsCredentials {
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+}
+
+/** App-only (client-credentials) — a Worker cannot persist a rotated delegated refresh token. */
+export interface Microsoft365Credentials {
+  clientId: string;
+  clientSecret: string;
+}
+
 export type CampaignCredentials =
   | { provider: 'zoho-campaigns'; zohoCampaigns: ZohoCampaignsCredentials }
-  | { provider: 'sendfox'; sendfox: SendFoxCredentials };
+  | { provider: 'sendfox'; sendfox: SendFoxCredentials }
+  | { provider: 'google-contacts'; googleContacts: GoogleContactsCredentials }
+  | { provider: 'microsoft-365'; microsoft365: Microsoft365Credentials };
 
 /** One list a submission opted into, resolved against config. */
 export interface CampaignTarget {

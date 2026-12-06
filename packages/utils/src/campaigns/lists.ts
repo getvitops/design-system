@@ -11,7 +11,16 @@
  */
 import { zohoAccessToken } from '../crm/zoho-token.ts';
 import { zohoCampaignsHost } from './zoho-campaigns.ts';
-import type { CampaignsConfig, SendFoxCredentials, ZohoCampaignsCredentials } from './types.ts';
+import { googleContactsAccessToken } from './google-contacts.ts';
+import { mailboxPath, microsoft365AccessToken } from './microsoft-365.ts';
+import type {
+  CampaignsConfig,
+  GoogleContactsCredentials,
+  Microsoft365Config,
+  Microsoft365Credentials,
+  SendFoxCredentials,
+  ZohoCampaignsCredentials,
+} from './types.ts';
 
 export interface LiveList {
   /** Zoho's `listkey` or SendFox's numeric id, as a string, so one comparison serves both. */
@@ -87,6 +96,108 @@ export async function fetchZohoCampaignsLists(
   return out;
 }
 
+/** User-created groups only: system groups (`myContacts`, `starred`) are not what a list maps to. */
+export async function fetchGoogleContactGroups(
+  credentials: GoogleContactsCredentials,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LiveList[]> {
+  const token = await googleContactsAccessToken(credentials, fetchImpl);
+  const out: LiveList[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const query = new URLSearchParams({ pageSize: '200' });
+    if (pageToken) query.set('pageToken', pageToken);
+    const res = await fetchImpl(`https://people.googleapis.com/v1/contactGroups?${query}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!res.ok)
+      throw new Error(`Google contact groups lookup failed (${res.status}): ${await res.text()}`);
+    const json = (await res.json()) as {
+      contactGroups?: { resourceName?: string; name?: string; groupType?: string }[];
+      nextPageToken?: string;
+    };
+    for (const g of json.contactGroups ?? [])
+      if (g.resourceName && g.groupType === 'USER_CONTACT_GROUP')
+        out.push({ id: g.resourceName, name: g.name ?? '' });
+    pageToken = json.nextPageToken;
+    if (!pageToken) break;
+  }
+  return out;
+}
+
+export async function fetchMicrosoft365ContactFolders(
+  config: Microsoft365Config,
+  credentials: Microsoft365Credentials,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LiveList[]> {
+  const token = await microsoft365AccessToken(config, credentials, fetchImpl);
+  const out: LiveList[] = [];
+  let url: string | null = `${mailboxPath(config)}/contactFolders?$top=100`;
+  for (let page = 0; url && page < MAX_PAGES; page++) {
+    const res: Response = await fetchImpl(url, { headers: { authorization: `Bearer ${token}` } });
+    if (!res.ok)
+      throw new Error(
+        `Microsoft contact folders lookup failed (${res.status}): ${await res.text()}`,
+      );
+    const json = (await res.json()) as {
+      value?: { id?: string; displayName?: string }[];
+      '@odata.nextLink'?: string;
+    };
+    for (const f of json.value ?? []) if (f.id) out.push({ id: f.id, name: f.displayName ?? '' });
+    // Only follow a link that stays on Graph, never one a response could redirect elsewhere.
+    const next = json['@odata.nextLink'];
+    url = typeof next === 'string' && next.startsWith('https://graph.microsoft.com/') ? next : null;
+  }
+  return out;
+}
+
+/**
+ * Create one contact group. Returns its resource name. Create-only: a name that already exists is
+ * Google's 409, reported as an error rather than silently adopted, since adopting a group the
+ * client already uses for something else is a decision for the person running `setup`.
+ */
+export async function createGoogleContactGroup(
+  credentials: GoogleContactsCredentials,
+  name: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const token = await googleContactsAccessToken(credentials, fetchImpl);
+  const res = await fetchImpl('https://people.googleapis.com/v1/contactGroups', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ contactGroup: { name } }),
+  });
+  if (res.status === 409)
+    throw new Error(
+      `a Google contact group named "${name}" already exists — record its id by hand`,
+    );
+  if (!res.ok)
+    throw new Error(`Google contact group create failed (${res.status}): ${await res.text()}`);
+  const json = (await res.json()) as { resourceName?: string };
+  if (!json.resourceName) throw new Error('Google created the group but returned no resourceName');
+  return json.resourceName;
+}
+
+/** Create one contact folder in the configured mailbox. Returns its id. Create-only. */
+export async function createMicrosoft365ContactFolder(
+  config: Microsoft365Config,
+  credentials: Microsoft365Credentials,
+  displayName: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const token = await microsoft365AccessToken(config, credentials, fetchImpl);
+  const res = await fetchImpl(`${mailboxPath(config)}/contactFolders`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ displayName }),
+  });
+  if (!res.ok)
+    throw new Error(`Microsoft contact folder create failed (${res.status}): ${await res.text()}`);
+  const json = (await res.json()) as { id?: string };
+  if (!json.id) throw new Error('Microsoft created the folder but returned no id');
+  return json.id;
+}
+
 export interface ListProblem {
   /** The key a form submits (`waitlist`). */
   key: string;
@@ -98,10 +209,22 @@ export interface ListProblem {
 /** The configured id of one list for the active provider. */
 function configuredId(config: CampaignsConfig, key: string): string | undefined {
   const list = config.lists[key]!;
-  const id =
-    config.provider === 'zoho-campaigns' ? list.zohoCampaigns?.listKey : list.sendfox?.listId;
+  const id = {
+    'zoho-campaigns': list.zohoCampaigns?.listKey,
+    sendfox: list.sendfox?.listId,
+    'google-contacts': list.googleContacts?.group,
+    'microsoft-365': list.microsoft365?.folderId,
+  }[config.provider];
   return id === undefined ? undefined : String(id);
 }
+
+/** What each provider calls the thing a list maps to, for `check`'s messages. */
+const LIST_NOUNS: Record<CampaignsConfig['provider'], string> = {
+  'zoho-campaigns': 'Zoho Campaigns account',
+  sendfox: 'SendFox account',
+  'google-contacts': 'Google account (no such contact group)',
+  'microsoft-365': 'mailbox (no such contact folder)',
+};
 
 /**
  * Every configured list whose id is not in the live set. Pure.
@@ -119,9 +242,7 @@ export function missingLists(config: CampaignsConfig, live: LiveList[]): ListPro
       problems.push({
         key,
         id,
-        message: `list "${key}" (${id}) does not exist in this ${
-          config.provider === 'zoho-campaigns' ? 'Zoho Campaigns' : 'SendFox'
-        } account`,
+        message: `list "${key}" (${id}) does not exist in this ${LIST_NOUNS[config.provider]}`,
       });
   }
   return problems;

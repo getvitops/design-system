@@ -68,3 +68,11 @@ Tell the user the risk, record the client's decision, and carry on.
 - Act and regulations: laws-lois.justice.gc.ca (S.C. 2010, c. 23 / E-1.6), "current to" date.
 - Guidance and news: fightspam-combattrelepourriel.ised-isde.canada.ca ("Spam news"); crtc.gc.ca CASL pages.
 - Bills: parl.ca/legisinfo.
+
+## Contact-list providers have no unsubscribe
+
+`site.campaigns` with `provider: "google-contacts"` or `"microsoft-365"` files a signup as a contact in
+the client's address book. Unlike Zoho Campaigns or SendFox, an address book has no unsubscribe link,
+no confirmation and no bounce handling, so the client owes an unsubscribe by hand (CASL asks for it
+to be honoured promptly) and the notification email says so on every signup. If the client sends bulk
+mail from that group, a mailbox is a poor place to do it: suggest a campaign tool.

@@ -868,6 +868,16 @@ function siteCrmEnabled(configPath: string, siteEnv: string): boolean {
   }
 }
 
+/** Is `site.campaigns` configured and not explicitly disabled? Same shape as `siteCrmEnabled`. */
+function siteCampaignsEnabled(configPath: string, siteEnv: string): boolean {
+  try {
+    const cfg = resolveConfig(JSON.parse(readFileSync(configPath, 'utf8')), siteEnv);
+    return Boolean(cfg.site.campaigns && cfg.site.campaigns.enabled !== false);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The consent + tracking facts a site config already states.
  *
@@ -1515,6 +1525,19 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             `site.crm is configured, but no route answers ${TRACKING_ENDPOINT}. Add ` +
               `\`src/pages/api/track.ts\` exporting \`createConversionRoute({ crm: {...}, ... })\` ` +
               `from \`@getvitops/astro/routes\` — otherwise submissions never reach the CRM.`,
+          );
+        }
+        // Same gap for email-list signups: `site.campaigns` subscribes nobody unless a route
+        // passes the `campaigns` option to `createConversionRoute()`.
+        if (
+          siteInput &&
+          siteCampaignsEnabled(resolve(root, siteInput), opts.site?.siteEnv ?? 'production') &&
+          !hasConversionRoute(root)
+        ) {
+          logger.warn(
+            `site.campaigns is configured, but no route answers ${TRACKING_ENDPOINT}. Add ` +
+              `\`src/pages/api/track.ts\` exporting \`createConversionRoute({ campaigns: {...}, ... })\` ` +
+              `from \`@getvitops/astro/routes\` — otherwise nobody is ever subscribed.`,
           );
         }
 

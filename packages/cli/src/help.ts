@@ -627,7 +627,15 @@ Run \`vitops --help\` for the full option list for each subcommand.
 
 export const CAMPAIGNS_HELP = `vitops campaigns — email-list signups (site.campaigns)
 
-  vitops campaigns check [opts]  Confirm every configured list exists in the live account
+  vitops campaigns connect [opts]  Sign the client's account in; write the Worker secrets
+                                   (--provider zoho-campaigns|sendfox|google-contacts|microsoft-365,
+                                   --dry, --check)
+  vitops campaigns setup [opts]    Create the Google contact group / Microsoft 365 contact folder
+                                   behind each list that has no id yet, and record it (--dry)
+  vitops campaigns check [opts]    Confirm every configured list exists in the live account
+
+  google-contacts and microsoft-365 file a signup as a contact. They keep no unsubscribe state, so
+  unsubscribe requests are honoured by hand (the notification email says so).
 
 Run \`vitops --help\` for the full option list for each subcommand.
 `;
