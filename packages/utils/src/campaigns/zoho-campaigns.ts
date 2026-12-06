@@ -6,8 +6,9 @@
  * `ZohoCampaigns.contact.CREATE`. Double opt-in is a property of the Zoho list (its signup
  * confirmation setting), not of this request.
  *
- * Open item: Zoho's Campaigns docs name no Canadian host, so `ZOHO_CAMPAIGNS_DATA_CENTERS`
- * deliberately has no `ca`. Verify against a live Canadian-DC account before adding one.
+ * Canadian host: Zoho's Campaigns docs name none, but a live Canadian-DC account serves its UI at
+ * `campaigns.zohocloud.ca` and that host answers `/api/v1.1/json/listsubscribe` (`campaigns.zoho.ca`
+ * does not resolve). Note it is `zohocloud.ca`, not the `zoho.<tld>` pattern the other regions use.
  */
 import { zohoAccessToken } from '../crm/zoho-token.ts';
 import type {
@@ -19,6 +20,7 @@ import type {
 
 const CAMPAIGNS_HOSTS: Record<string, string> = {
   com: 'campaigns.zoho.com',
+  ca: 'campaigns.zohocloud.ca',
   eu: 'campaigns.zoho.eu',
   in: 'campaigns.zoho.in',
   'com.au': 'campaigns.zoho.com.au',

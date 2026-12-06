@@ -538,5 +538,7 @@ across every pattern. Focus rings are never removed, only restyled.
   the maxima of fluid `clamp()` scales.
 - **Don't** flatten role tokens to hex values: that is exactly what breaks dark mode.
 - **Don't** invent a colour outside the 6 ramps or the 11 roles; add a hue to the config instead.
+- **Do** consult the Laws of UX (https://lawsofux.com) for a design question this system doesn't
+  answer, or to judge whether a design is usable. It is a reference, not a gate.
 - **Don't** edit this file by hand — it is generated from `design-system.json`. Change the
   config and re-run `vitops generate --format design`.

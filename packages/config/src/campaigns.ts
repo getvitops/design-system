@@ -7,7 +7,7 @@ export const CampaignProviderSchema = z.enum(CAMPAIGN_PROVIDERS);
 export const ZohoCampaignsConfigSchema = z.strictObject({
   dataCenter: desc(
     z.enum(ZOHO_CAMPAIGNS_DATA_CENTERS),
-    "The account's data centre — decides both the OAuth accounts host and the Campaigns API host (`campaigns.zoho.<dc>`).",
+    "The account's data centre — decides both the OAuth accounts host and the Campaigns API host (`campaigns.zoho.<dc>`, except `ca`, which is `campaigns.zohocloud.ca`).",
   ),
 });
 

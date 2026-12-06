@@ -652,7 +652,7 @@ Email-list signups (waitlist, blog updates, reports) subscribed through a campai
     - `sendfox` (object) — SendFox list id. Required when `provider` is `sendfox`.
       - `listId` (number, required)
 - `zohoCampaigns` (object) — Required when `provider` is `zoho-campaigns`.
-  - `dataCenter` (com | eu | in | com.au | jp, required) — The account's data centre — decides both the OAuth accounts host and the Campaigns API host (`campaigns.zoho.<dc>`).
+  - `dataCenter` (com | ca | eu | in | com.au | jp, required) — The account's data centre — decides both the OAuth accounts host and the Campaigns API host (`campaigns.zoho.<dc>`, except `ca`, which is `campaigns.zohocloud.ca`).
 - `consentField` (string) — Form field that carries the visitor's explicit opt-in (default `subscribe`). A signup is only attempted when it is ticked or submitted truthy; the tick is the consent record.
 - `listField` (string) — Form field naming the list key(s) to join (default `list`). May hold several keys; omit it when exactly one list is configured.
 - `mirrorToCrm` (boolean) — When `site.crm` is also configured, record the signup on the CRM contact as a fact ("Signed up: waitlist"), never as subscription state (default true). Turn off when the client already syncs the CRM to the campaign tool.
