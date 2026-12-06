@@ -13,6 +13,15 @@
  *   VITOPS_HUBSPOT_ACCESS_TOKEN        or VITOPS_ZOHO_* / VITOPS_JOBBER_*, when `site.crm` is set
  *   VITOPS_SENDFOX_TOKEN               or VITOPS_ZOHO_CAMPAIGNS_* / VITOPS_GOOGLE_CONTACTS_* /
  *                                      VITOPS_ZOHO_CONTACTS_* / VITOPS_M365_*, when `site.campaigns` is set
+ *   VITOPS_GOOGLE_ADS_CLIENT_ID        \
+ *   VITOPS_GOOGLE_ADS_CLIENT_SECRET     } when `site.ads.google.reporting` is "server". The refresh token
+ *   VITOPS_GOOGLE_ADS_REFRESH_TOKEN    /  must carry the `datamanager` scope. There is no developer token.
+ *   VITOPS_GOOGLE_ADS_LOGIN_CUSTOMER_ID  optional: the manager (MCC) account id, for a client account under one
+ *   VITOPS_META_CAPI_TOKEN             when `site.ads.meta.reporting` is "server" (Events Manager > Settings)
+ *   VITOPS_META_TEST_EVENT_CODE        optional: Events Manager > Test events. Remove once verified.
+ *
+ * Server-side ad reports are skipped, never failed, when their secrets are missing; a visitor who
+ * declined marketing cookies is never reported, and hashed email/phone need an explicit grant.
  *
  * Where a submission goes: `site.notifications.email` (or the primary location's email) and,
  * when `site.crm` is set, the CRM. When `site.notifications.persist` is set it is also saved to the
@@ -144,6 +153,24 @@ function campaignsCredentials() {
   }
 }
 
+/** Google Ads (Data Manager API) credentials from Worker secrets. `undefined` skips the upload. */
+function googleAdsCredentials() {
+  const clientId = secret('VITOPS_GOOGLE_ADS_CLIENT_ID');
+  const clientSecret = secret('VITOPS_GOOGLE_ADS_CLIENT_SECRET');
+  const refreshToken = secret('VITOPS_GOOGLE_ADS_REFRESH_TOKEN');
+  if (!clientId || !clientSecret || !refreshToken) return undefined;
+  return {
+    oauth: { clientId, clientSecret, refreshToken },
+    loginCustomerId: secret('VITOPS_GOOGLE_ADS_LOGIN_CUSTOMER_ID'),
+  };
+}
+
+/** Meta Conversions API credentials from a Worker secret. `undefined` skips the report. */
+function metaCredentials() {
+  const accessToken = secret('VITOPS_META_CAPI_TOKEN');
+  return accessToken ? { accessToken } : undefined;
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
   const context = toNotifyContext(site);
   const isForm = /multipart\/form-data|application\/x-www-form-urlencoded/.test(
@@ -196,6 +223,20 @@ export const POST: APIRoute = async ({ request, locals }) => {
       : {}),
     ...(site.site.campaigns
       ? { campaigns: { config: site.site.campaigns, credentials: () => campaignsCredentials() } }
+      : {}),
+    // Server-side ad conversions. Each runs only for `reporting: "server"`; the route's own plan
+    // says why one is skipped (no click id, no consent, no credentials).
+    ...(site.site.ads?.google?.reporting === 'server'
+      ? { googleAdsOffline: { config: site.site.ads.google, credentials: googleAdsCredentials } }
+      : {}),
+    ...(site.site.ads?.meta?.reporting === 'server'
+      ? {
+          metaCapi: {
+            config: site.site.ads.meta,
+            credentials: metaCredentials,
+            testEventCode: secret('VITOPS_META_TEST_EVENT_CODE'),
+          },
+        }
       : {}),
     // `site.notifications.persist`: keep each submission, with its consent evidence, in the site
     // database (Leads, in the admin). The email stays the alert; this is the record.

@@ -251,7 +251,7 @@ export interface ConversionRouteOptions {
     config: MetaCapiConfig;
     credentials?: (locals: unknown) => MetaCapiCredentials | undefined;
     /** Events Manager > Test events code. Leave unset in production. */
-    testEventCode?: string;
+    testEventCode?: string | undefined;
     fetch?: typeof fetch;
   };
   /**
