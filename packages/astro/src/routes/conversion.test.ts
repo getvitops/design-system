@@ -1341,3 +1341,34 @@ describe('createConversionRoute: Meta Conversions API', () => {
     expect(sendMetaConversion).not.toHaveBeenCalled();
   });
 });
+
+describe('createConversionRoute: ad reports run alongside the CRM write', () => {
+  it('starts the Google upload before the CRM write has finished', async () => {
+    const order: string[] = [];
+    vi.mocked(ingestGoogleConversion).mockImplementation(async () => {
+      order.push('google');
+      return { ok: true };
+    });
+    vi.mocked(deliverToCrm).mockImplementation(async () => {
+      order.push('crm:start');
+      await new Promise((r) => setTimeout(r, 5));
+      order.push('crm:end');
+      return { ok: true, provider: 'hubspot' as const };
+    });
+    const handler = createConversionRoute({
+      context: ctx(),
+      crm: {
+        config: crmConfig,
+        credentials: () => crmCredentials,
+      },
+      googleAdsOffline: {
+        config: { accountId: '123', conversionActionId: { form: '999' }, reporting: 'server' },
+        credentials: () => ({ oauth: { clientId: 'i', clientSecret: 's', refreshToken: 'r' } }),
+      },
+    });
+    await handler({
+      request: jsonRequest({ name: 'Ada' }, { cookie: acCookie({ gclid: 'g' }) }),
+    });
+    expect(order.indexOf('google')).toBeLessThan(order.indexOf('crm:end'));
+  });
+});

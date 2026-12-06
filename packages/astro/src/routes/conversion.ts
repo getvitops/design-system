@@ -631,9 +631,112 @@ export function createConversionRoute(options: ConversionRouteOptions) {
       at: now(),
     };
 
+    // The visitor's `marketing` choice is read off the same cookie the banner wrote, so a decline
+    // is honoured server-side and not only in the browser (see `planAdUpload`).
+    const marketing = readMarketingConsent(request.headers.get('cookie'));
+    const pageUri = request.headers.get('referer') ?? undefined;
+
+    // Unlike CRM, this runs for a `tel:`/`mailto:` beacon too — those are
+    // exactly the actions the client-side gtag handler would otherwise fire
+    // for. Skipped, not failed, when there's no click id to attribute, no
+    // `conversionActionId` configured for this action, or no credentials for
+    // this environment (e.g. local dev) — none of those is a real failure.
+    //
+    // The visitor's `marketing` choice is read off the same cookie the banner wrote, so a decline
+    // is honoured here and not only in the browser (see `planAdUpload`).
+    const runGoogle = async (): Promise<{
+      googleAdsResult: GoogleAdsUploadResult | null;
+      googleAdsSkipNote: string | null;
+    }> => {
+      let googleAdsResult: GoogleAdsUploadResult | null = null;
+      let googleAdsSkipNote: string | null = null;
+      const adsCfg = options.googleAdsOffline?.config;
+      if (adsCfg) {
+        const credentials = options.googleAdsOffline?.credentials?.(locals);
+        const submitter = event.formData ? identifySubmitter(event.formData) : undefined;
+        const adPlan = planAdUpload({
+          event,
+          config: adsCfg,
+          hasCredentials: credentials != null,
+          consent: marketing,
+          // Google's own click ids in their own order, not `getPrimaryClickId()`: that helper
+          // returns whichever platform's id comes first in the cross-platform table, which may not
+          // be Google's even when a `gclid` is present.
+          clickIdParams: AD_PLATFORMS.google.clickIdParams,
+          hasIdentity: Boolean(submitter?.email || submitter?.phone),
+        });
+        if (adPlan.enabled && adsCfg.accountId && credentials) {
+          googleAdsResult = await ingestGoogleConversion(
+            {
+              customerId: adsCfg.accountId,
+              conversionActionId: adPlan.conversionActionId!,
+              clickId: adPlan.clickId,
+              email: adPlan.sendIdentifiers ? submitter?.email : undefined,
+              phone: adPlan.sendIdentifiers ? submitter?.phone : undefined,
+              consentGranted: adPlan.sendIdentifiers === true,
+              at: event.at,
+            },
+            credentials,
+            options.googleAdsOffline?.fetch,
+          );
+        } else if (adPlan.skipKind === 'consent-declined') {
+          // The one skip worth saying out loud: it is a visitor's decision being honoured, and the
+          // client should be able to tell why a paid lead is missing from the ad account. The rest
+          // (organic visit, local dev with no credentials) stay quiet, as they always were.
+          googleAdsSkipNote = 'Not reported to Google Ads: the visitor declined marketing cookies.';
+        }
+      }
+      return { googleAdsResult, googleAdsSkipNote };
+    };
+
+    const runMeta = async (): Promise<{
+      metaResult: MetaCapiResult | null;
+      metaSkipNote: string | null;
+    }> => {
+      let metaResult: MetaCapiResult | null = null;
+      let metaSkipNote: string | null = null;
+      if (options.metaCapi) {
+        const cookieHeader = request.headers.get('cookie');
+        const credentials = options.metaCapi.credentials?.(locals);
+        const fbp = readCookie(cookieHeader, '_fbp') ?? undefined;
+        const fbc = readCookie(cookieHeader, '_fbc') ?? undefined;
+        const metaPlan = planMetaUpload({
+          event,
+          config: options.metaCapi.config,
+          hasCredentials: credentials != null,
+          consent: marketing,
+          fbp,
+          fbc,
+        });
+        if (metaPlan.enabled && options.metaCapi.config.pixelId && credentials) {
+          metaResult = await sendMetaConversion(
+            {
+              pixelId: options.metaCapi.config.pixelId,
+              event,
+              sendIdentifiers: metaPlan.sendIdentifiers === true,
+              fbp,
+              fbc,
+              pageUri,
+              eventId: crypto.randomUUID(),
+              testEventCode: options.metaCapi.testEventCode,
+            },
+            credentials,
+            options.metaCapi.fetch,
+          );
+        } else if (metaPlan.skipKind === 'consent-declined') {
+          metaSkipNote = 'Not reported to Meta: the visitor declined marketing cookies.';
+        }
+      }
+      return { metaResult, metaSkipNote };
+    };
+
+    // Started now, awaited after CRM: the ad reports depend on nothing the campaign or CRM writes
+    // decide, so running them alongside saves their round trips from the response time. Neither
+    // executor throws, so the promise cannot reject.
+    const adReports = Promise.all([runGoogle(), runMeta()]);
+
     // Campaigns before CRM: a CRM that is also configured records the opt-in as a fact on the
     // contact, which needs to be known first. Subscription state stays in the campaign tool.
-    const pageUri = request.headers.get('referer') ?? undefined;
     let campaignsResult: CampaignsResult | null = null;
     if (!isBeacon && options.campaigns) {
       campaignsResult = await deliverToCampaigns(event, options.campaigns.config, {
@@ -691,89 +794,9 @@ export function createConversionRoute(options: ConversionRouteOptions) {
         ? 'CRM not written: email-list signup only, and `campaigns.mirrorToCrm` is off.'
         : describeCrmResult(crmResult);
 
-    // Unlike CRM, this runs for a `tel:`/`mailto:` beacon too — those are
-    // exactly the actions the client-side gtag handler would otherwise fire
-    // for. Skipped, not failed, when there's no click id to attribute, no
-    // `conversionActionId` configured for this action, or no credentials for
-    // this environment (e.g. local dev) — none of those is a real failure.
-    //
-    // The visitor's `marketing` choice is read off the same cookie the banner wrote, so a decline
-    // is honoured here and not only in the browser (see `planAdUpload`).
-    const marketing = readMarketingConsent(request.headers.get('cookie'));
-    let googleAdsResult: GoogleAdsUploadResult | null = null;
-    let googleAdsSkipNote: string | null = null;
-    const adsCfg = options.googleAdsOffline?.config;
-    if (adsCfg) {
-      const credentials = options.googleAdsOffline?.credentials?.(locals);
-      const submitter = event.formData ? identifySubmitter(event.formData) : undefined;
-      const adPlan = planAdUpload({
-        event,
-        config: adsCfg,
-        hasCredentials: credentials != null,
-        consent: marketing,
-        // Google's own click ids in their own order, not `getPrimaryClickId()`: that helper
-        // returns whichever platform's id comes first in the cross-platform table, which may not
-        // be Google's even when a `gclid` is present.
-        clickIdParams: AD_PLATFORMS.google.clickIdParams,
-        hasIdentity: Boolean(submitter?.email || submitter?.phone),
-      });
-      if (adPlan.enabled && adsCfg.accountId && credentials) {
-        googleAdsResult = await ingestGoogleConversion(
-          {
-            customerId: adsCfg.accountId,
-            conversionActionId: adPlan.conversionActionId!,
-            clickId: adPlan.clickId,
-            email: adPlan.sendIdentifiers ? submitter?.email : undefined,
-            phone: adPlan.sendIdentifiers ? submitter?.phone : undefined,
-            consentGranted: adPlan.sendIdentifiers === true,
-            at: event.at,
-          },
-          credentials,
-          options.googleAdsOffline?.fetch,
-        );
-      } else if (adPlan.skipKind === 'consent-declined') {
-        // The one skip worth saying out loud: it is a visitor's decision being honoured, and the
-        // client should be able to tell why a paid lead is missing from the ad account. The rest
-        // (organic visit, local dev with no credentials) stay quiet, as they always were.
-        googleAdsSkipNote = 'Not reported to Google Ads: the visitor declined marketing cookies.';
-      }
-    }
+    // The ad reports were started before campaigns and CRM (see above) and run alongside them.
+    const [{ googleAdsResult, googleAdsSkipNote }, { metaResult, metaSkipNote }] = await adReports;
     const googleAdsNote = googleAdsSkipNote ?? describeGoogleAdsOfflineResult(googleAdsResult);
-
-    let metaResult: MetaCapiResult | null = null;
-    let metaSkipNote: string | null = null;
-    if (options.metaCapi) {
-      const cookieHeader = request.headers.get('cookie');
-      const credentials = options.metaCapi.credentials?.(locals);
-      const fbp = readCookie(cookieHeader, '_fbp') ?? undefined;
-      const fbc = readCookie(cookieHeader, '_fbc') ?? undefined;
-      const metaPlan = planMetaUpload({
-        event,
-        config: options.metaCapi.config,
-        hasCredentials: credentials != null,
-        consent: marketing,
-        fbp,
-        fbc,
-      });
-      if (metaPlan.enabled && options.metaCapi.config.pixelId && credentials) {
-        metaResult = await sendMetaConversion(
-          {
-            pixelId: options.metaCapi.config.pixelId,
-            event,
-            sendIdentifiers: metaPlan.sendIdentifiers === true,
-            fbp,
-            fbc,
-            pageUri,
-            eventId: crypto.randomUUID(),
-            testEventCode: options.metaCapi.testEventCode,
-          },
-          credentials,
-          options.metaCapi.fetch,
-        );
-      } else if (metaPlan.skipKind === 'consent-declined') {
-        metaSkipNote = 'Not reported to Meta: the visitor declined marketing cookies.';
-      }
-    }
     const metaNote = metaSkipNote ?? describeMetaResult(metaResult);
 
     // The durable record, last of the deliveries so it can say what the others did. Only a form
