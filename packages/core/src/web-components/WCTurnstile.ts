@@ -1,3 +1,4 @@
+import { msg } from './utils/i18n.js';
 import { noChange } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import { contactLinks, holdSubmit, scriptSrc, validSiteKey } from './utils/turnstile.js';
@@ -136,7 +137,7 @@ export class WCTurnstile extends BaseElement {
       this.#retry = document.createElement('button');
       this.#retry.type = 'button';
       this.#retry.className = 'link turnstile__retry';
-      this.#retry.textContent = 'Try again';
+      this.#retry.textContent = msg(this, 'turnstile.retry');
       this.#retry.hidden = true;
       this.#retry.addEventListener('click', this.#onRetry);
     }
@@ -188,7 +189,7 @@ export class WCTurnstile extends BaseElement {
           },
           'error-callback': () => {
             this.#token = '';
-            this.#giveUp('The spam check could not run');
+            this.#giveUp(msg(this, 'turnstile.couldNotRun'));
           },
         });
       },
@@ -196,7 +197,7 @@ export class WCTurnstile extends BaseElement {
         this.#started = false;
         // Blocked or offline. A required check keeps the submit held and offers a retry and another
         // way to reach us; an optional one lets the form post token-less, as it does with no JS.
-        this.#giveUp('The spam check could not load');
+        this.#giveUp(msg(this, 'turnstile.couldNotLoad'));
       },
     );
   };
@@ -212,7 +213,7 @@ export class WCTurnstile extends BaseElement {
       this.#sayUnavailable(what);
       return;
     }
-    this.#say(`${what}, so the form will be sent without it.`);
+    this.#say(msg(this, 'turnstile.sendWithout', { what }));
     if (this.#wantsSubmit) {
       this.#wantsSubmit = false;
       this.#form?.requestSubmit();
@@ -226,15 +227,15 @@ export class WCTurnstile extends BaseElement {
   /** "Couldn't load, can't send for now" + Try again + the ways to reach the organization. */
   #sayUnavailable(what: string): void {
     if (!this.#status) return;
-    this.#status.replaceChildren(`${what}, so this form cannot be sent right now.`);
+    this.#status.replaceChildren(msg(this, 'turnstile.cannotSend', { what }));
     const links = contactLinks({
       phone: this.getAttribute('contact-phone'),
       email: this.getAttribute('contact-email'),
     });
     if (links.length) {
-      this.#status.append(' You can reach us at ');
+      this.#status.append(msg(this, 'turnstile.reachUs'));
       links.forEach((l, i) => {
-        if (i) this.#status!.append(' or ');
+        if (i) this.#status!.append(msg(this, 'turnstile.or'));
         const a = document.createElement('a');
         a.href = l.href;
         a.textContent = l.label;
@@ -248,7 +249,7 @@ export class WCTurnstile extends BaseElement {
   #onRetry = (): void => {
     if (this.#retry) this.#retry.hidden = true;
     this.#failed = false;
-    this.#say('Trying the spam check again…');
+    this.#say(msg(this, 'turnstile.retrying'));
     const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
     if (api && this.#widgetId) {
       api.reset(this.#widgetId);
@@ -273,14 +274,14 @@ export class WCTurnstile extends BaseElement {
     // submit that will never be sent, say again why, and point at the retry.
     if (this.#required && this.#failed) {
       event.preventDefault();
-      this.#sayUnavailable('The spam check is not available');
+      this.#sayUnavailable(msg(this, 'turnstile.notAvailable'));
       this.#retry?.focus();
       return;
     }
     // The token hasn't arrived yet. Posting now would send none; wait for it instead.
     event.preventDefault();
     this.#wantsSubmit = true;
-    this.#say('Checking that you are human. Your message will send in a moment.');
+    this.#say(msg(this, 'turnstile.checking'));
     this.#start();
   };
 

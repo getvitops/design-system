@@ -1,3 +1,4 @@
+import { localizeDefaults, msg } from './utils/i18n.js';
 import { html, css, type PropertyValues } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import { DragController } from './utils/DragController.js';
@@ -250,6 +251,13 @@ export class WCImageCompare extends BaseElement {
     this.init();
     this.initDragController();
   }
+  override connectedCallback(): void {
+    super.connectedCallback();
+    localizeDefaults(this, {
+      beforeLabel: 'imageCompare.before',
+      afterLabel: 'imageCompare.after',
+    });
+  }
 
   init() {
     this.position = 50;
@@ -322,11 +330,11 @@ export class WCImageCompare extends BaseElement {
           class="handle"
           part="handle"
           role="separator"
-          aria-label="Image comparison handle"
+          aria-label=${msg(this, 'imageCompare.handle')}
           aria-orientation="${this.vertical ? 'horizontal' : 'vertical'}"
         >
           <div class="grip" part="grip">
-            <span class="visually-hidden">Drag to compare</span>
+            <span class="visually-hidden">${msg(this, 'imageCompare.drag')}</span>
           </div>
         </div>
       </div>

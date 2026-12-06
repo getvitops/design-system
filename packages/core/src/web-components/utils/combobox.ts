@@ -4,6 +4,8 @@
  * asserting without one.
  */
 
+import { countMessage } from './i18n.js';
+
 export interface ComboOption {
   /** What goes in the input when chosen — the `<option value>`. */
   value: string;
@@ -46,10 +48,11 @@ export function moveActive(current: number, delta: 1 | -1, count: number): numbe
 }
 
 /** The polite live-region text: how many options match, so a screen reader hears the narrowing. */
-export function statusText(count: number, query: string, emptyText: string): string {
+export function statusText(count: number, query: string, emptyText: string, lang = 'en'): string {
   if (count === 0) return emptyText;
-  const noun = count === 1 ? 'result' : 'results';
-  return query.trim() ? `${count} ${noun} available` : `${count} ${noun}`;
+  return query.trim()
+    ? countMessage(lang, 'combobox.availableOne', 'combobox.availableMany', count)
+    : countMessage(lang, 'combobox.countOne', 'combobox.countMany', count);
 }
 
 /** The option whose value or label equals `text` exactly (after normalising), for a typed-in match. */

@@ -1,3 +1,4 @@
+import { msg } from './utils/i18n.js';
 import { freshEntry, nextIndex, rowIdentity, scrubRow } from './utils/repeat.js';
 import { initFromLightDom } from './utils/upgrade.js';
 
@@ -102,7 +103,7 @@ export class WCMultiField extends HTMLElement {
   }
 
   get #noun(): string {
-    return this.getAttribute('item-label') ?? 'item';
+    return this.getAttribute('item-label') ?? msg(this, 'multiField.item');
   }
 
   /* ── Setup ───────────────────────────────────────────────────────────────── */
@@ -114,10 +115,13 @@ export class WCMultiField extends HTMLElement {
 
     const actions = document.createElement('div');
     actions.className = 'multifield__actions';
-    const add = this.#button('add', this.getAttribute('add-label') ?? 'Add');
+    const add = this.#button('add', this.getAttribute('add-label') ?? msg(this, 'multiField.add'));
     actions.append(add);
     if (!this.#rows || this.hasAttribute('clear-label')) {
-      this.#clear = this.#button('clear', this.getAttribute('clear-label') ?? 'Clear');
+      this.#clear = this.#button(
+        'clear',
+        this.getAttribute('clear-label') ?? msg(this, 'multiField.clear'),
+      );
       actions.append(this.#clear);
     }
     this.#status = document.createElement('p');
@@ -237,7 +241,9 @@ export class WCMultiField extends HTMLElement {
 
   #addDelete(entry: HTMLElement): void {
     if (entry.querySelector('[data-multifield-action="delete"]')) return;
-    const label = this.getAttribute('delete-label') ?? (this.#rows ? 'Remove' : 'Delete');
+    const label =
+      this.getAttribute('delete-label') ??
+      msg(this, this.#rows ? 'multiField.remove' : 'multiField.delete');
     const button = this.#button('delete', label);
     if (this.#rows) {
       const actions = document.createElement('div');
@@ -264,7 +270,7 @@ export class WCMultiField extends HTMLElement {
       key instanceof HTMLSelectElement
         ? (key.selectedOptions[0]?.textContent ?? '')
         : key.value.trim();
-    title.textContent = text.trim() || `New ${this.#noun}`;
+    title.textContent = text.trim() || msg(this, 'multiField.new', { noun: this.#noun });
   }
 
   #addEntry(byVisitor: boolean): HTMLElement | null {
@@ -285,7 +291,7 @@ export class WCMultiField extends HTMLElement {
     else this.#addDelete(entry);
     if (!byVisitor) return entry;
 
-    this.#announce(`Added ${this.#noun}`);
+    this.#announce(msg(this, 'multiField.added', { noun: this.#noun }));
     this.#refresh();
     this.#emit('add', {});
     entry.querySelector<HTMLElement>(CONTROL)?.focus();
@@ -298,7 +304,7 @@ export class WCMultiField extends HTMLElement {
     const value = entry.querySelector<Control>(CONTROL)?.value ?? '';
     const name = entry.querySelector('summary .field__row-title')?.textContent?.trim();
     entry.remove();
-    this.#announce(name ? `Removed ${name}` : `Removed ${this.#noun}`);
+    this.#announce(msg(this, 'multiField.removed', { noun: name || this.#noun }));
     this.#refresh();
     this.#emit('delete', { value });
     // Focus must land somewhere: the entry above, else the Add button.
@@ -313,7 +319,7 @@ export class WCMultiField extends HTMLElement {
       entry.remove();
     }
     while (this.entries.length < this.#min) if (!this.#addEntry(false)) break;
-    this.#announce('Cleared');
+    this.#announce(msg(this, 'multiField.cleared'));
     this.#refresh();
     this.#emit('clear', {});
   }

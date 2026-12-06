@@ -1,3 +1,4 @@
+import { localizeDefaults } from './utils/i18n.js';
 import { css, type CSSResultGroup } from 'lit';
 import { html } from '@lit-labs/signals';
 import { BaseElement } from './BaseElement.js';
@@ -146,6 +147,15 @@ export class WCCopy extends BaseElement {
   }
 
   private _timeoutId?: ReturnType<typeof setTimeout>;
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    localizeDefaults(this, {
+      label: 'copy.label',
+      copiedLabel: 'copy.copied',
+      failedLabel: 'copy.failed',
+    });
+  }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();

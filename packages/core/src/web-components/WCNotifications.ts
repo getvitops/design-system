@@ -1,3 +1,4 @@
+import { langOf, msg } from './utils/i18n.js';
 import { announce } from './utils/announcer.js';
 import { focusTargetAfterRemoval } from './utils/focus-return.js';
 import {
@@ -146,7 +147,7 @@ export class WCNotifications extends HTMLElement {
   #setup(): void {
     this.#ready = true;
     this.setAttribute('role', 'region');
-    this.setAttribute('aria-label', this.getAttribute('label') ?? 'Notifications');
+    this.setAttribute('aria-label', this.getAttribute('label') ?? msg(this, 'notifications.label'));
     if (!this.hasAttribute('popover')) this.setAttribute('popover', 'manual');
 
     this.#abort = new AbortController();
@@ -258,7 +259,7 @@ export class WCNotifications extends HTMLElement {
       close.type = 'button';
       close.className = 'notification__close';
       close.dataset.notificationClose = '';
-      close.setAttribute('aria-label', 'Close');
+      close.setAttribute('aria-label', msg(this, 'notifications.close'));
       close.textContent = '×';
       el.append(close);
     }
@@ -307,7 +308,7 @@ export class WCNotifications extends HTMLElement {
   }
 
   #announce(input: NotificationInput): void {
-    const text = announcementText(input);
+    const text = announcementText(input, langOf(this));
     if (!text) return;
     const native = (this as unknown as { ariaNotify?: (message: string) => void }).ariaNotify;
     // TODO(support): drop the fallback once `ariaNotify()` meets the support threshold in AGENTS.md.

@@ -263,3 +263,13 @@ publish a fifth page saying the same thing in a worse shape.
 Note `css.generated` is a fact about **this repo's reference config**, not a consumer's, so the
 docs check each config-authored pattern against the config being rendered and say when one is
 absent — naming classes a consumer's build emits nothing for is worse than omitting the row.
+
+**Runtime strings live in one catalog** (`core/src/web-components/utils/i18n.ts`, English and Canadian
+French). An element never writes an English literal a visitor sees or hears: it calls
+`msg(this, key)`, which reads the nearest `lang` and then `<html lang>`, never the browser's language
+(the surrounding text decides the language, not the reader's settings). Label properties keep their
+English constructor defaults, so a pre-connect render is unchanged, and `localizeDefaults()` swaps
+them at connect only while they still hold the English default, so an author attribute is never
+overwritten. `i18n.test.ts` fails a key without a French twin or with a placeholder the French text
+drops; `i18n.dom.test.ts` mounts elements under `lang="fr-CA"`. Tooling elements (theme editor,
+config form) stay English.

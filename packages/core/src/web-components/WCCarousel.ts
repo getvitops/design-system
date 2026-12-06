@@ -1,3 +1,4 @@
+import { langOf, msg } from './utils/i18n.js';
 import { noChange } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import {
@@ -241,7 +242,7 @@ export class WCCarousel extends BaseElement {
   #applyA11yDefaults(track: HTMLElement): void {
     if (!this.hasAttribute('role')) this.setAttribute('role', 'group');
     if (!this.hasAttribute('aria-roledescription')) {
-      this.setAttribute('aria-roledescription', 'carousel');
+      this.setAttribute('aria-roledescription', msg(this, 'carousel.roledescription'));
     }
     // The scroller is what arrow keys act on, so it must be focusable.
     if (!track.hasAttribute('tabindex')) track.tabIndex = 0;
@@ -517,8 +518,8 @@ export class WCCarousel extends BaseElement {
     // the chevron points the way the button travels.
     const rtl = getComputedStyle(this).direction === 'rtl';
     this.#buttons = [
-      make('prev', 'Previous', rtl ? '›' : '‹', -1),
-      make('next', 'Next', rtl ? '‹' : '›', 1),
+      make('prev', msg(this, 'carousel.previous'), rtl ? '›' : '‹', -1),
+      make('next', msg(this, 'carousel.next'), rtl ? '‹' : '›', 1),
     ];
     this.append(...this.#buttons);
   }
@@ -535,14 +536,20 @@ export class WCCarousel extends BaseElement {
     const group = document.createElement('div');
     group.className = 'carousel__markers';
     group.setAttribute('role', 'tablist');
-    group.setAttribute('aria-label', this.getAttribute('aria-label') ?? 'Slides');
+    group.setAttribute(
+      'aria-label',
+      this.getAttribute('aria-label') ?? msg(this, 'carousel.slides'),
+    );
 
     this.#markers = this.#slides.map((slide, i) => {
       const marker = document.createElement('button');
       marker.type = 'button';
       marker.className = 'carousel__marker';
       marker.setAttribute('role', 'tab');
-      marker.setAttribute('aria-label', slideLabel(i, this.#slides.length));
+      marker.setAttribute(
+        'aria-label',
+        slideLabel(i, this.#slides.length, undefined, langOf(this)),
+      );
       marker.setAttribute('aria-selected', String(i === 0));
       if (slide.id) marker.setAttribute('aria-controls', slide.id);
       marker.addEventListener('click', () => {
@@ -653,7 +660,7 @@ export class WCCarousel extends BaseElement {
     const button = this.#autoplayBtn;
     if (!button) return;
     const playing = this.#wantsPlay();
-    button.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    button.setAttribute('aria-label', msg(this, playing ? 'carousel.pause' : 'carousel.play'));
     // No `aria-pressed`: the label already changes between Pause and Play, and a pressed state on
     // top of it makes a screen reader announce a pressed "Play" button.
     button.removeAttribute('aria-pressed');

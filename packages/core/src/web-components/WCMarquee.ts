@@ -22,6 +22,7 @@
  * and it is seamless, author one and it scrolls off. The element only ever makes
  * the spacing right; it is never what makes the thing work.
  */
+import { msg } from './utils/i18n.js';
 import { BaseElement } from './BaseElement.js';
 import { initFromLightDom } from './utils/upgrade.js';
 
@@ -93,11 +94,11 @@ export class WCMarquee extends BaseElement {
     // button is rebuilt, and a button that says "Pause" over a paused marquee is a wrong label.
     const paused = this.hasAttribute('data-paused');
     button.setAttribute('aria-pressed', String(paused));
-    button.textContent = paused ? 'Play animation' : 'Pause animation';
+    button.textContent = msg(this, paused ? 'marquee.play' : 'marquee.pause');
     button.addEventListener('click', () => {
       const paused = this.toggleAttribute('data-paused');
       button.setAttribute('aria-pressed', String(paused));
-      button.textContent = paused ? 'Play animation' : 'Pause animation';
+      button.textContent = msg(this, paused ? 'marquee.play' : 'marquee.pause');
     });
     this.after(button);
     this.#toggle = button;
