@@ -20,17 +20,17 @@ interface Props {
   document: LegalDocument;
   /**
    * Heading level of the title is fixed by the template (`#`): the page needs no other `h1`.
-   * `locale` picks the document's language and the notices'. Default: `en` for the document, the
-   * page's locale for the notices.
+   * `locale` picks the notices' language. Default: the language the document was rendered in
+   * (`document.locale`), so a French document gets French notices whatever the page's locale.
    */
   locale?: string;
 }
 
 const { document, locale: localeProp } = Astro.props;
-// The document's text keeps its `en` default (its nodes are keyed by the locale they were rendered
-// in); the notices around it follow the page's language when no `locale` is passed.
-const html = nodesToHtml(document.nodes, (v) => t(v, localeProp ?? 'en', localeProp ?? 'en'));
-const locale = localeProp ?? pageLocale(Astro);
+// The nodes are plain text already in the document's language; the resolver only matters for a
+// node that carries a `{ en, fr }` map, which a generated document never does.
+const html = nodesToHtml(document.nodes, (v) => t(v, 'en', 'en'));
+const locale = localeProp ?? document.locale ?? pageLocale(Astro);
 const tone = resolveTone('warning');
 const reviewedOn =
   document.reviewedAt &&
@@ -44,6 +44,11 @@ const notice = ui(locale, document.status === 'changed' ? 'legalChanged' : 'lega
 
 <article
   class="legal centered rhythm"
+  lang={
+    document.locale && document.locale !== pageLocale(Astro).slice(0, 2)
+      ? document.locale
+      : undefined
+  }
   data-legal-doc={document.doc}
   data-legal-review={
     document.status === 'reviewed'

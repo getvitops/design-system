@@ -18,6 +18,9 @@ type Status = 'unreviewed' | 'changed' | 'reviewed';
 
 interface Doc {
   doc: string;
+  /** `en` or `fr`; one card per language a document is published in. */
+  locale: string;
+  key: string;
   path: string;
   title: string;
   status: Status;
@@ -87,7 +90,7 @@ function DocumentCard({ d, reload }: { d: Doc; reload: () => void }): React.Reac
       const res = await apiFetch(ROUTE, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ doc: d.doc, ...body }),
+        body: JSON.stringify({ doc: d.doc, locale: d.locale, ...body }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
@@ -106,7 +109,7 @@ function DocumentCard({ d, reload }: { d: Doc; reload: () => void }): React.Reac
     h(
       'header',
       { style: { display: 'flex', gap: '1rem', alignItems: 'baseline', flexWrap: 'wrap' } },
-      h('h2', { style: { margin: 0 } }, d.title),
+      h('h2', { style: { margin: 0 }, lang: d.locale }, d.title),
       badge(d.status),
       h('a', { href: d.path, target: '_blank', rel: 'noreferrer' }, `View ${d.path}`),
     ),
@@ -176,7 +179,7 @@ export function LegalPagesPage(): React.ReactElement {
           ' in vitops.json.',
         )
       : null,
-    ...(listing?.documents ?? []).map((d) => h(DocumentCard, { key: d.doc, d, reload })),
+    ...(listing?.documents ?? []).map((d) => h(DocumentCard, { key: d.key, d, reload })),
   );
 }
 
@@ -199,7 +202,13 @@ export function LegalWidget(): React.ReactElement {
       ),
       ' Visitors see a notice on them until you do.',
     ),
-    h('ul', null, ...pending.map((d) => h('li', { key: d.doc }, `${d.title}: `, badge(d.status)))),
+    h(
+      'ul',
+      null,
+      ...pending.map((d) =>
+        h('li', { key: d.key }, `${d.title} (${d.locale.toUpperCase()}): `, badge(d.status)),
+      ),
+    ),
     h('a', { href: '/_emdash/admin/plugins/vitops/legal' }, 'Review them'),
   );
 }

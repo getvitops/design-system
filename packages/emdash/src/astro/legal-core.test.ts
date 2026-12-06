@@ -10,8 +10,10 @@ import {
   docForPath,
   legalConfig,
   legalDocument,
+  legalForPath,
   legalStates,
   needsReview,
+  reviewKey,
   sha256,
   statusOf,
 } from './legal-core.ts';
@@ -165,5 +167,71 @@ describe('createLegalRoute', () => {
     });
     expect(parse(await handler(ctx)).status).toBe(200);
     expect(Object.keys(store.get(LEGAL_SETTINGS_KEY) as object)).toEqual(['terms']);
+  });
+});
+
+describe('bilingual legal pages', () => {
+  function bilingual(defaultLocale = 'en'): Config {
+    const cfg = config();
+    return {
+      ...cfg,
+      site: {
+        ...cfg.site,
+        defaultLocale,
+        locales: { en: { name: 'English' }, fr: { name: 'Français' } },
+      },
+    } as Config;
+  }
+
+  it('serves each document in each language at its own path', () => {
+    const cfg = bilingual();
+    expect(legalForPath(cfg, '/privacy')).toEqual({ doc: 'privacy', locale: 'en' });
+    expect(legalForPath(cfg, 'fr/confidentialite/')).toEqual({ doc: 'privacy', locale: 'fr' });
+    expect(legalForPath(cfg, '/confidentialite')).toBeUndefined();
+  });
+
+  it('gives a French-default site bare French paths and keeps the English route', () => {
+    const cfg = bilingual('fr-CA');
+    expect(legalForPath(cfg, '/confidentialite')).toEqual({ doc: 'privacy', locale: 'fr' });
+    expect(legalForPath(cfg, '/privacy')).toEqual({ doc: 'privacy', locale: 'fr' });
+    expect(legalForPath(cfg, '/en/privacy')).toEqual({ doc: 'privacy', locale: 'en' });
+  });
+
+  it('renders the French copy in French and keys its review apart', async () => {
+    const cfg = bilingual();
+    const fr = await legalDocument(cfg, 'privacy', {}, 'fr');
+    expect(fr.title).toBe('Politique de confidentialité');
+    expect(fr.path).toBe('/fr/confidentialite');
+    expect(fr.key).toBe('privacy:fr');
+    expect(reviewKey(cfg, 'privacy', 'en')).toBe('privacy');
+  });
+
+  it('lists one state per document per language, and reviewing English leaves French pending', async () => {
+    const cfg = bilingual();
+    const en = await legalDocument(cfg, 'privacy', {}, 'en');
+    const states = await legalStates(cfg, {
+      privacy: { hash: en.hash, reviewedAt: '2026-12-01T00:00:00Z' },
+    });
+    expect(states.map((s) => s.key)).toEqual([
+      'privacy',
+      'privacy:fr',
+      'terms',
+      'terms:fr',
+      'accessibility',
+      'accessibility:fr',
+    ]);
+    expect(states.find((s) => s.key === 'privacy')!.status).toBe('reviewed');
+    expect(states.find((s) => s.key === 'privacy:fr')!.status).toBe('unreviewed');
+  });
+
+  it('the route marks one language reviewed and rejects a language the site does not publish', async () => {
+    const route = createLegalRoute({ config: bilingual() });
+    const handler = route.handler as (ctx: never) => Promise<unknown>;
+    const fr = await legalDocument(bilingual(), 'privacy', {}, 'fr');
+    const { ctx, store } = fakeCtx('POST', { doc: 'privacy', locale: 'fr', hash: fr.hash });
+    expect(parse(await handler(ctx)).status).toBe(200);
+    expect(Object.keys(store.get(LEGAL_SETTINGS_KEY) as object)).toEqual(['privacy:fr']);
+    const bad = fakeCtx('POST', { doc: 'privacy', locale: 'de', hash: fr.hash });
+    expect(parse(await handler(bad.ctx)).status).toBe(400);
   });
 });

@@ -12,6 +12,11 @@
  * says "changed since review". A click that outlived the text it approved would be a false
  * assurance, which is the one failure a legal page cannot afford.
  *
+ * **One review per language.** A bilingual site publishes each document in every language of
+ * `site.locales` (`legalLocales()`), and each translation is reviewed on its own: a lawyer who read
+ * the English has not read the French. The default language's record keeps the bare document key
+ * (`privacy`) it always had, so existing reviews survive; another language's is `privacy:fr`.
+ *
  * Worker-safe: only `@getvitops/generator/{config,legal}` (pinned by `legal-worker-safe.test.ts`
  * in the generator) and Web Crypto.
  */
@@ -19,11 +24,15 @@ import { isConfig, resolveConfig, type Config } from '@getvitops/generator/confi
 import {
   DOC_ORDER,
   DOC_SLUGS,
-  LEGAL_PATHS,
+  defaultLegalLocale,
   enabledDocs,
+  legalLocales,
+  legalPath,
+  legalPaths,
   renderBody,
   renderBodyNodes,
   type LegalDoc,
+  type LegalLocale,
 } from '@getvitops/generator/legal';
 import type { ContentNode } from '@getvitops/utils/content';
 
@@ -38,7 +47,13 @@ export interface LegalReviewRecord {
   reviewedBy?: string | undefined;
 }
 
-export type LegalReviewRecords = Partial<Record<LegalDoc, LegalReviewRecord>>;
+/** Keyed by {@link reviewKey}: `privacy` for the default language, `privacy:fr` for another. */
+export type LegalReviewRecords = Partial<Record<string, LegalReviewRecord>>;
+
+/** The record key for one document in one language. */
+export function reviewKey(cfg: Config, doc: LegalDoc, locale: LegalLocale): string {
+  return locale === defaultLegalLocale(cfg) ? doc : `${doc}:${locale}`;
+}
 
 /**
  * - `unreviewed`: nobody has marked it reviewed.
@@ -49,7 +64,11 @@ export type LegalStatus = 'unreviewed' | 'changed' | 'reviewed';
 
 export interface LegalDocState {
   doc: LegalDoc;
-  /** The route it is served at (`/privacy`). */
+  /** The language this copy is in. */
+  locale: LegalLocale;
+  /** Its review-record key ({@link reviewKey}); unique across documents and languages. */
+  key: string;
+  /** The route it is served at (`/privacy`, `/fr/confidentialite`). */
   path: string;
   title: string;
   status: LegalStatus;
@@ -83,10 +102,25 @@ function titleOf(body: string, doc: LegalDoc): string {
   return /^#\s+(.+)$/m.exec(body)?.[1]?.trim() ?? DOC_SLUGS[doc];
 }
 
-/** Which document, if any, is served at this URL path (`/privacy`, with or without a slash). */
-export function docForPath(cfg: Config, pathname: string): LegalDoc | undefined {
+/**
+ * Which document, in which language, is served at this URL path (`/privacy`, `/fr/confidentialite`,
+ * with or without slashes). A French-default site also answers at the English routes.
+ */
+export function legalForPath(
+  cfg: Config,
+  pathname: string,
+): { doc: LegalDoc; locale: LegalLocale } | undefined {
   const path = `/${pathname.replace(/^\/+|\/+$/g, '')}`;
-  return enabledDocs(cfg).find((d) => LEGAL_PATHS[d] === path);
+  const fallback = defaultLegalLocale(cfg);
+  for (const locale of legalLocales(cfg))
+    for (const doc of enabledDocs(cfg))
+      if (legalPaths(doc, locale, fallback).includes(path)) return { doc, locale };
+  return undefined;
+}
+
+/** Which document, if any, is served at this URL path, in any language. See {@link legalForPath}. */
+export function docForPath(cfg: Config, pathname: string): LegalDoc | undefined {
+  return legalForPath(cfg, pathname)?.doc;
 }
 
 /** One document's state, from config and the stored review records. */
@@ -94,13 +128,17 @@ export async function legalState(
   cfg: Config,
   doc: LegalDoc,
   records: LegalReviewRecords,
+  locale: LegalLocale = defaultLegalLocale(cfg),
 ): Promise<LegalDocState> {
-  const body = renderBody(cfg, doc);
+  const body = renderBody(cfg, doc, undefined, locale);
   const hash = await sha256(body);
-  const record = records[doc];
+  const key = reviewKey(cfg, doc, locale);
+  const record = records[key];
   return {
     doc,
-    path: LEGAL_PATHS[doc],
+    locale,
+    key,
+    path: legalPath(doc, locale, defaultLegalLocale(cfg)),
     title: titleOf(body, doc),
     status: statusOf(hash, record),
     hash,
@@ -108,14 +146,20 @@ export async function legalState(
   };
 }
 
-/** Every enabled document's state, in the generator's stable order. */
+/** Every enabled document's state in every language, in the generator's stable order. */
 export async function legalStates(
   cfg: Config,
   records: LegalReviewRecords,
 ): Promise<LegalDocState[]> {
   return Promise.all(
-    DOC_ORDER.filter((d) => enabledDocs(cfg).includes(d)).map((d) => legalState(cfg, d, records)),
+    everyCopy(cfg).map(({ doc, locale }) => legalState(cfg, doc, records, locale)),
   );
+}
+
+/** Every enabled document × every published language, document-major (privacy en, privacy fr, …). */
+export function everyCopy(cfg: Config): { doc: LegalDoc; locale: LegalLocale }[] {
+  const docs = DOC_ORDER.filter((d) => enabledDocs(cfg).includes(d));
+  return docs.flatMap((doc) => legalLocales(cfg).map((locale) => ({ doc, locale })));
 }
 
 /** One document ready to render: its nodes (banners removed) plus its review state. */
@@ -123,8 +167,12 @@ export async function legalDocument(
   cfg: Config,
   doc: LegalDoc,
   records: LegalReviewRecords,
+  locale: LegalLocale = defaultLegalLocale(cfg),
 ): Promise<LegalDocument> {
-  return { ...(await legalState(cfg, doc, records)), nodes: renderBodyNodes(cfg, doc) };
+  return {
+    ...(await legalState(cfg, doc, records, locale)),
+    nodes: renderBodyNodes(cfg, doc, locale),
+  };
 }
 
 /** Documents that still need a person: anything not `reviewed`. */

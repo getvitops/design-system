@@ -118,3 +118,20 @@ beside the consumer's free-text `privacyPolicy.retention`, not instead of it, so
 all. Because the sentence is part of the body the review hash binds to, changing `retentionDays`
 un-reviews the policy, which is the intent: the text a person approved no longer says what the store
 does.
+
+## Languages
+
+Every template has a Canadian-French twin (`templates/*.fr.ts`), keyed in `LOCALIZED_TEMPLATES[locale][jurisdiction]`.
+
+- **Facts and fragments.** `derivePolicyVars(cfg, locale)` takes its list fragments from `phrases.ts`. That is one table per language, and the French one is typed against the English, so a missing fragment is a type error. Provider purposes and countries the toolchain states itself go through `term()` before the cross-border dedupe. A processor the consumer declares is a fact and is published as written.
+- **Twins change together.** A French template keeps every branch and `${v.*}` of its English twin. The `*.fr.test.ts` parity tests compare heading and bullet counts per config, so a section added in one language and not the other fails.
+- **Which language.**
+  - Rendering defaults to `site.defaultLocale` (`legalLocale()`: any `fr*` is French).
+  - `legalLocales(cfg)` is every language in `site.locales`, default first.
+  - The default language is served at the bare route: `/privacy`, or `/confidentialite` on a French-default site, which also keeps answering at `/privacy`. Another language is prefixed: `/fr/confidentialite`.
+- **Review per language, on EmDash.** A lawyer who read the English has not read the French, so each copy has its own record.
+  - The default language keeps the bare key (`privacy`), so reviews made before languages existed survive.
+  - Another language uses `privacy:fr`.
+  - The admin shows one card per copy.
+  - Switching a site's default language makes its old English record no longer match. The French copy then reads "changed since review", which is correct.
+- **Not a translation service.** The French was written by the toolkit. `REVIEW_NOTICE_FR` says no translator or lawyer has reviewed it, and that stays true until one has.

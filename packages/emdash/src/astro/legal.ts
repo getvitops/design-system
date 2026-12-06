@@ -7,7 +7,7 @@
  */
 import { getPluginSetting } from 'emdash';
 import type { LegalDocument, LegalReviewRecords } from './legal-core.ts';
-import { docForPath, legalConfig, legalDocument } from './legal-core.ts';
+import { legalConfig, legalDocument, legalForPath } from './legal-core.ts';
 import { LEGAL_SETTINGS_KEY } from './legal-constants.ts';
 
 export { LEGAL_TAG } from './legal-constants.ts';
@@ -28,13 +28,13 @@ export async function resolveLegalDoc(
 ): Promise<LegalDocument | null> {
   const cfg = legalConfig(config, options.siteEnv);
   if (!cfg) return null;
-  const doc = docForPath(cfg, slug);
-  if (!doc) return null;
+  const found = legalForPath(cfg, slug);
+  if (!found) return null;
   let records: LegalReviewRecords = {};
   try {
     records = (await getPluginSetting<LegalReviewRecords>('vitops', LEGAL_SETTINGS_KEY)) ?? {};
   } catch {
     // fall through with no records
   }
-  return legalDocument(cfg, doc, records);
+  return legalDocument(cfg, found.doc, records, found.locale);
 }

@@ -15,6 +15,8 @@ async function render(document: LegalDocument) {
 
 const base: LegalDocument = {
   doc: 'privacy',
+  locale: 'en',
+  key: 'privacy',
   path: '/privacy',
   title: 'Privacy Policy',
   status: 'unreviewed',
