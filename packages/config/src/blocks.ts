@@ -116,7 +116,7 @@ export const DeploymentSchema = z.optional(
     ),
     branch: desc(
       z.optional(z.string()),
-      'Branch the design-system-editor sync commits to. Default `"dev"` — never `main`/production directly; a commit here still needs this repo\'s own `promote` PR + admin approval to reach production, the same gate every other change goes through.',
+      'Branch the design-system-editor sync commits to. Default: `"dev"` when `environments.dev` exists (the older `dev → main` flow, where a commit there still needs the `promote` PR and admin approval to reach production), otherwise `"main"`, which is production\'s branch on a prod-first site.',
     ),
   }),
 );

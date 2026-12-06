@@ -182,12 +182,28 @@ Load-bearing, in the order they bite:
   publishing can't be exercised on dev.
 
 `<wc-theme-editor>`'s "Save to source" is the sanctioned prod → git path for design tokens: it
-commits to `site.deployment.branch` (default `dev`), so it rides the next promote. Keep that off
-`main`, or a prod edit becomes a hotfix that skips review.
+commits to `site.deployment.branch`. With none set, a site that declares a `dev` environment commits
+to `dev` (so it rides the next promote, and a prod edit never becomes a hotfix that skips review); a
+prod-first site has no `dev` branch, so it commits to `main`, which deploys production (the edit is
+already live, so the deploy only brings git in line). Only a worker built for `production` commits:
+the template passes `siteEnv: VITOPS_SITE_ENV` to the editor, and a stage worker (or a Worker
+Preview) keeps an edit live there and warns instead, because it would otherwise push a rehearsal
+edit to the production branch.
 
-Not built: per-PR preview environments. Static sites could have them cheaply (`wrangler versions
-upload`), but an EmDash preview needs a database each; a persistent dev plus the per-promote
-rehearsal database covers the need until contention on `dev` is real. Also not built: deploying a
+Not built: per-PR preview environments, and a deliberate decision not to align EmDash sites with
+[Cloudflare Workers Previews](https://developers.cloudflare.com/workers/previews/). A Preview shares
+nothing it is not pointed at, so each one needs its own D1 and R2 seeded from production (the
+`setup stage` copy repeated per branch, with cleanup and a new name pattern for the destructive-copy
+guard); sharing one database does not work either, because EmDash's schema lives in the database
+and a branch's schema change would migrate it under every other branch. A stable stage worker also
+keeps parity that a hostname per branch breaks: the Turnstile widget's hostnames, CRM OAuth
+redirects and secrets, the email sender, `EMDASH_PREVIEW_SECRET`, Access and passkeys are each
+configured once against a hostname that does not change, and `putWorkerSecrets` writes only to the
+prod and stage workers. Cron triggers and queue consumers do not run on Previews either. Static
+sites have no database, so `wrangler versions upload` version URLs could give them per-PR URLs
+cheaply. Revisit if two people are regularly blocked on `stage`, or if Cloudflare ships D1
+branching with Previews. A persistent stage plus the per-promote rehearsal database covers the
+need until then. Also not built: deploying a
 Worker Preview during rehearsal and replaying the schema there — it needs per-site preview
 infrastructure (a `previews` block, a KV namespace, a site URL) the templates don't carry, so the
 schema diff is computed read-only and applied to production only behind its approval.

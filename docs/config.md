@@ -783,7 +783,7 @@ How the site is built and deployed (platform, commands, output directory) — in
 - `outputDirectory` (string)
 - `type` (string)
 - `repo` (string) — `owner/name` of this site's GitHub repository. Read by the EmDash design-system-editor plugin route to auto-commit a client's admin edit back to `branch` — see AGENTS.md's "EmDash plugin as the design-system editing surface" section. Absent means that sync is skipped (the live override still applies); nothing else in this toolchain reads it today.
-- `branch` (string) — Branch the design-system-editor sync commits to. Default `"dev"` — never `main`/production directly; a commit here still needs this repo's own `promote` PR + admin approval to reach production, the same gate every other change goes through.
+- `branch` (string) — Branch the design-system-editor sync commits to. Default: `"dev"` when `environments.dev` exists (the older `dev → main` flow, where a commit there still needs the `promote` PR and admin approval to reach production), otherwise `"main"`, which is production's branch on a prod-first site.
 
 ### `lint` *(optional)*
 
