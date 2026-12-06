@@ -1,6 +1,6 @@
 import { noChange } from 'lit';
 import { BaseElement } from './BaseElement.js';
-import { holdSubmit, scriptSrc, validSiteKey } from './utils/turnstile.js';
+import { contactLinks, holdSubmit, scriptSrc, validSiteKey } from './utils/turnstile.js';
 import { initFromLightDom } from './utils/upgrade.js';
 
 interface TurnstileApi {
@@ -43,6 +43,13 @@ function loadTurnstile(): Promise<TurnstileApi> {
  * form still submits is the server's decision, not this element's: `createConversionRoute`'s
  * `turnstile.required` option decides what a missing token means.
  *
+ * **`required` says what the server will do, so the element never promises otherwise.** With the
+ * `required` attribute (the default `site.security.turnstile.required: true` renders it), a check
+ * that cannot load or errors does not release the submit: a token-less post would be refused. The
+ * element says the form cannot be sent right now, offers **Try again**, and names the
+ * `contact-phone` / `contact-email` it was given. Without `required` a failed check releases the
+ * submit and says so, as before.
+ *
  * **No request until the visitor touches the form.** The Cloudflare script (and its iframe)
  * load on the first `focusin`/`pointerdown`/`input` inside the surrounding `<form>`. A visitor
  * who only reads the page makes no request to challenges.cloudflare.com. Cloudflare recommends
@@ -57,7 +64,7 @@ function loadTurnstile(): Promise<TurnstileApi> {
  *
  * @example
  * ```html
- * <wc-turnstile sitekey="0x4AAAAAAA…">
+ * <wc-turnstile sitekey="0x4AAAAAAA…" required contact-phone="613-555-0123" contact-email="hi@acme.ca">
  *   <p>This form needs JavaScript for its spam check. Email us instead.</p>
  * </wc-turnstile>
  * ```
@@ -85,6 +92,7 @@ export class WCTurnstile extends BaseElement {
   #failed = false;
   #widgetId: string | undefined;
   #fallback: HTMLElement | null = null;
+  #retry: HTMLButtonElement | null = null;
   #status: HTMLElement | null = null;
   #box: HTMLElement | null = null;
 
@@ -123,7 +131,16 @@ export class WCTurnstile extends BaseElement {
     // a node that is un-hidden at the same moment its text is set is "shown", not "changed". An empty
     // paragraph takes no space (see `.turnstile__status:empty` in forms.css).
     this.#status.setAttribute('role', 'status');
-    this.append(this.#box, this.#status);
+    // The retry control exists only for a required check, and stays hidden until a failure.
+    if (this.hasAttribute('required')) {
+      this.#retry = document.createElement('button');
+      this.#retry.type = 'button';
+      this.#retry.className = 'link turnstile__retry';
+      this.#retry.textContent = 'Try again';
+      this.#retry.hidden = true;
+      this.#retry.addEventListener('click', this.#onRetry);
+    }
+    this.append(this.#box, this.#status, ...(this.#retry ? [this.#retry] : []));
     return true;
   }
 
@@ -142,6 +159,8 @@ export class WCTurnstile extends BaseElement {
     this.#widgetId = undefined;
     this.#box?.remove();
     this.#status?.remove();
+    this.#retry?.remove();
+    this.#retry = null;
     this.#fallback?.removeAttribute('hidden');
   }
 
@@ -157,6 +176,7 @@ export class WCTurnstile extends BaseElement {
           callback: (token: string) => {
             this.#token = token;
             this.#failed = false;
+            if (this.#retry) this.#retry.hidden = true;
             this.#say('');
             if (this.#wantsSubmit) {
               this.#wantsSubmit = false;
@@ -168,31 +188,95 @@ export class WCTurnstile extends BaseElement {
           },
           'error-callback': () => {
             this.#token = '';
-            this.#giveUp('The spam check could not run, so the form will be sent without it.');
+            this.#giveUp('The spam check could not run');
           },
         });
       },
       () => {
         this.#started = false;
-        // Blocked or offline. Do not keep cancelling submits for a check that cannot run: say so
-        // and let the form post, token-less, as it does with no JS. The server decides.
-        this.#giveUp('The spam check could not load, so the form will be sent without it.');
+        // Blocked or offline. A required check keeps the submit held and offers a retry and another
+        // way to reach us; an optional one lets the form post token-less, as it does with no JS.
+        this.#giveUp('The spam check could not load');
       },
     );
   };
 
-  /** The check cannot run: release any submit it was holding and stop holding new ones. */
-  #giveUp(message: string): void {
+  /**
+   * The check cannot run. `required`: say the form cannot be sent, offer a retry and contact
+   * details, keep holding. Otherwise release any held submit and stop holding new ones.
+   */
+  #giveUp(what: string): void {
     this.#failed = true;
-    this.#say(message);
+    if (this.#required) {
+      this.#wantsSubmit = false;
+      this.#sayUnavailable(what);
+      return;
+    }
+    this.#say(`${what}, so the form will be sent without it.`);
     if (this.#wantsSubmit) {
       this.#wantsSubmit = false;
       this.#form?.requestSubmit();
     }
   }
 
+  get #required(): boolean {
+    return this.hasAttribute('required');
+  }
+
+  /** "Couldn't load, can't send for now" + Try again + the ways to reach the organization. */
+  #sayUnavailable(what: string): void {
+    if (!this.#status) return;
+    this.#status.replaceChildren(`${what}, so this form cannot be sent right now.`);
+    const links = contactLinks({
+      phone: this.getAttribute('contact-phone'),
+      email: this.getAttribute('contact-email'),
+    });
+    if (links.length) {
+      this.#status.append(' You can reach us at ');
+      links.forEach((l, i) => {
+        if (i) this.#status!.append(' or ');
+        const a = document.createElement('a');
+        a.href = l.href;
+        a.textContent = l.label;
+        this.#status!.append(a);
+      });
+      this.#status.append('.');
+    }
+    if (this.#retry) this.#retry.hidden = false;
+  }
+
+  #onRetry = (): void => {
+    if (this.#retry) this.#retry.hidden = true;
+    this.#failed = false;
+    this.#say('Trying the spam check again…');
+    const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+    if (api && this.#widgetId) {
+      api.reset(this.#widgetId);
+      return;
+    }
+    // The script never loaded: load it again and render a fresh widget.
+    this.#started = false;
+    this.#start();
+  };
+
   #onSubmit = (event: Event): void => {
-    if (!holdSubmit({ live: this.#live, token: this.#token, failed: this.#failed })) return;
+    if (
+      !holdSubmit({
+        live: this.#live,
+        token: this.#token,
+        failed: this.#failed,
+        required: this.#required,
+      })
+    )
+      return;
+    // A required check that has already failed cannot produce a token on its own: do not queue a
+    // submit that will never be sent, say again why, and point at the retry.
+    if (this.#required && this.#failed) {
+      event.preventDefault();
+      this.#sayUnavailable('The spam check is not available');
+      this.#retry?.focus();
+      return;
+    }
     // The token hasn't arrived yet. Posting now would send none; wait for it instead.
     event.preventDefault();
     this.#wantsSubmit = true;

@@ -20,7 +20,7 @@
  * submits as `tel`, which the notification and CRM read as the phone number. A hand-rolled form
  * that names its input `phone` loses the number with nothing logged.
  *
- * `fields` takes rows (`label`, `type`: text | email | tel | textarea | select | checkbox |
+ * `fields` takes rows (`label`, `type`: text | email | tel | textarea | select | radio | checkbox |
  * checkboxes, `required`, `name`, `placeholder`, `help`, `options` one per line); with none given,
  * the four fields above. A `name` you give is kept unless it is reserved, in which case it is
  * renamed rather than silently dropped.
@@ -29,8 +29,10 @@
  * (this page's path, a same-site path only) plus `?sent=1#form-sent` or `?error=1#form-error`. The
  * page is usually prerendered and cannot know which happened, so both messages are always in the
  * markup and `.form-notice--target:not(:target)` hides whichever the URL fragment does not name.
- * They carry `tabindex="-1"` so following the fragment moves focus to the message. One form per
- * page: the fragment ids are fixed.
+ * They carry `tabindex="-1"` so following the fragment moves focus to the message. They sit AFTER
+ * the `<form>`: `.rhythm` spaces siblings by position and counts a `display: none` one, so notices
+ * ahead of the form left it a blank margin at the top of every form card. One form per page: the
+ * fragment ids are fixed.
  *
  * Spam protection, in layers: a honeypot named per the route's default, the route's own
  * origin/rate/size checks, and Cloudflare Turnstile when `site.security.turnstile.siteKey` exists
@@ -77,6 +79,12 @@ export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
   noJsMessage?: string;
   /** Turnstile site key. Default: `site.security.turnstile.siteKey`. `null` turns the widget off. */
   turnstileSiteKey?: string | null;
+  /**
+   * Whether the server refuses a post with no token (default: `site.security.turnstile.required`,
+   * itself true). When true a spam check that cannot load says the form cannot be sent right now,
+   * with a retry and the organization's phone and email, instead of promising a send.
+   */
+  turnstileRequired?: boolean;
   /** Classes for the success and error notices. Defaults tint them with the success / danger roles. */
   successClass?: string;
   errorClass?: string;
@@ -103,6 +111,7 @@ const {
   errorMessage = 'Sorry, your message could not be sent. Please try again, or contact us another way.',
   noJsMessage = 'The spam check on this form needs JavaScript. If it is turned off, please contact us by email or phone instead.',
   turnstileSiteKey,
+  turnstileRequired,
   successClass = 'bg-success-muted',
   errorClass = 'bg-danger-muted',
   successStyle,
@@ -132,33 +141,12 @@ const siteKey =
     : typeof head?.turnstileSiteKey === 'string'
       ? head.turnstileSiteKey
       : null;
+const required = turnstileRequired ?? head?.turnstileRequired !== false;
+const contact = head?.turnstileContact;
 ---
 
 <div {...rest} class:list={['form-block', 'rhythm', className]}>
   <slot />
-
-  <div
-    id="form-sent"
-    class:list={['callout', 'form-notice--target', successClass]}
-    style={successStyle}
-    role="status"
-    tabindex="-1"
-  >
-    <div class="callout__body">
-      <p class="callout__text">{successMessage}</p>
-    </div>
-  </div>
-  <div
-    id="form-error"
-    class:list={['callout', 'form-notice--target', errorClass]}
-    style={errorStyle}
-    role="alert"
-    tabindex="-1"
-  >
-    <div class="callout__body">
-      <p class="callout__text">{errorMessage}</p>
-    </div>
-  </div>
 
   <form method="post" action={action} class="rhythm">
     <input type="hidden" name="_next" value={next} />
@@ -187,6 +175,27 @@ const siteKey =
             </p>
           )}
         </div>
+      ) : f.type === 'radio' ? (
+        <fieldset class="form-group" aria-describedby={describedby}>
+          <legend class="form-group__label">
+            {f.label}
+            {!f.required && <span class="form-group__optional">(optional)</span>}
+          </legend>
+          {f.options.map((o) => (
+            <label class="custom-check">
+              <input type="radio" name={f.name} value={o} {...requiredMark} />
+              <span class="custom-check__box">
+                <span class="custom-check__indicator custom-check__indicator--dot" />
+              </span>
+              <span>{o}</span>
+            </label>
+          ))}
+          {f.help && (
+            <p id={`${f.id}-help`} class="form-group__helper">
+              {f.help}
+            </p>
+          )}
+        </fieldset>
       ) : f.type === 'checkboxes' ? (
         <fieldset class="form-group" aria-describedby={describedby}>
           <legend class="form-group__label">{f.label}</legend>
@@ -281,7 +290,12 @@ const siteKey =
     </div>
 
     {siteKey && (
-      <wc-turnstile sitekey={siteKey}>
+      <wc-turnstile
+        sitekey={siteKey}
+        required={required || undefined}
+        contact-phone={required ? (contact?.phone ?? undefined) : undefined}
+        contact-email={required ? (contact?.email ?? undefined) : undefined}
+      >
         <p class="form-group__helper" data-turnstile-fallback>
           {noJsMessage}
         </p>
@@ -294,4 +308,27 @@ const siteKey =
       </button>
     </p>
   </form>
+
+  <div
+    id="form-sent"
+    class:list={['callout', 'form-notice--target', successClass]}
+    style={successStyle}
+    role="status"
+    tabindex="-1"
+  >
+    <div class="callout__body">
+      <p class="callout__text">{successMessage}</p>
+    </div>
+  </div>
+  <div
+    id="form-error"
+    class:list={['callout', 'form-notice--target', errorClass]}
+    style={errorStyle}
+    role="alert"
+    tabindex="-1"
+  >
+    <div class="callout__body">
+      <p class="callout__text">{errorMessage}</p>
+    </div>
+  </div>
 </div>
