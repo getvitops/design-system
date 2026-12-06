@@ -60,9 +60,15 @@ const nav = await loadNavMenus(getMenu);
 const footerSitemap = await getMenu('footer-sitemap');
 const footerLegal = await getMenu('footer-legal');
 const orgName = config.organization?.name || siteTitle;
-// The page language is the site's first declared locale, not a hard-coded one: screen readers pick
-// their pronunciation from it. A bilingual site sets `lang` per page from its own routing.
-const lang = Object.keys(config.site?.locales ?? {})[0] ?? 'en';
+// The page language: screen readers pick their pronunciation from it, and the toolkit's components
+// choose their default text by it. Astro's current locale when i18n routing is on, else the site's
+// `defaultLocale` (not merely the first `locales` key, which JSON order does not promise to mean
+// anything), else English.
+const lang =
+  Astro.currentLocale ??
+  config.site?.defaultLocale ??
+  Object.keys(config.site?.locales ?? {})[0] ??
+  'en';
 ---
 
 <!doctype html>
