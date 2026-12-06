@@ -21,6 +21,7 @@ const WORKER_ENTRIES = [
   'contact-form/index.ts',
   'reviews/select.ts',
   'content.ts',
+  'purge/page.ts',
 ];
 
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]/g;

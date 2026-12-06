@@ -330,6 +330,9 @@ catalogs:
     postcss-lit:
       specifier: ^1.4.1
       version: 1.4.1
+    postcss-selector-parser:
+      specifier: ^7.1.0
+      version: 7.2.1
     publint:
       specifier: ^0.3.25
       version: 0.3.25
@@ -650,6 +653,12 @@ importers:
       png-to-ico:
         specifier: 'catalog:'
         version: 3.0.2
+      postcss:
+        specifier: 'catalog:'
+        version: 8.5.33
+      postcss-selector-parser:
+        specifier: 'catalog:'
+        version: 7.2.1
       purgecss:
         specifier: 'catalog:'
         version: 9.1.0

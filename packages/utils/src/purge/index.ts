@@ -18,6 +18,10 @@ import { join } from 'node:path';
 import { DYNAMIC_ATTRIBUTES, SAFELIST, extractor } from './safelist.ts';
 
 export { DYNAMIC_ATTRIBUTES, SAFELIST, extractor } from './safelist.ts';
+export { compileIndex, splitCore } from './compile.ts';
+export { CORE_END_AFTER_PARTIAL, CORE_END_RULE } from './page.ts';
+export { collectTokens, filterCss } from './page.ts';
+export type { CssIndex, IndexNode } from './page.ts';
 
 export interface PurgeInput {
   css: string;
