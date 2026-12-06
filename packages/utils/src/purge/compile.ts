@@ -184,15 +184,34 @@ function splitNodes(nodes: ChildNode[]): {
 }
 
 /**
- * Cut a compiled stylesheet at `CORE_END_RULE`: `core` is everything before it (theme, base,
- * tokens, utilities and the start of the components layer), `patterns` everything after, with the
- * enclosing `@layer components {}` reopened so it stands alone. The marker rule is removed.
- * `core` then loads first, so source order inside the layer is unchanged. When the sheet has no
- * marker, everything is `core` and `patterns` is empty.
+ * Cut a compiled stylesheet at `CORE_END_RULE`. `patterns` is only the rest of the layer that holds
+ * the marker (the tailwind bundle's `@layer components`), reopened so it stands alone. `core` is
+ * everything else: theme, base, the start of the components layer, and every top-level node after
+ * that layer (`@layer utilities`, the token `:root` blocks, `@property`, a site's scoped styles).
+ *
+ * Why the trailing nodes go to core. They are either needed on every page (the tokens, `@property`)
+ * or small and widely used (utilities), so filtering them per page saved little while inlining them
+ * on every page cost about a third of the inline sheet. Moving them ahead of the pattern rules
+ * changes nothing in the cascade: layer order is fixed by the `@layer a, b;` statement and by each
+ * layer's first appearance, both in core, and unlayered rules beat every layer whatever their
+ * position. Their order among themselves is kept.
+ *
+ * The marker rule is removed. When it sits at the top level rather than in a layer, everything after
+ * it is `patterns`. When the sheet has no marker, everything is `core` and `patterns` is empty.
  */
 export function splitCore(css: string): { core: string; patterns: string } {
-  const { before, after, found } = splitNodes(postcss.parse(css).nodes);
-  if (!found) return { core: css, patterns: '' };
-  const text = (nodes: ChildNode[]): string => postcss.root({ nodes }).toString();
-  return { core: text(before), patterns: text(after) };
+  const nodes = postcss.parse(css).nodes;
+  const text = (list: ChildNode[]): string => postcss.root({ nodes: list }).toString();
+  const at = nodes.findIndex(holdsMarker);
+  if (at === -1) return { core: css, patterns: '' };
+  const holder = nodes[at]!;
+  const before = nodes.slice(0, at).map((n) => n.clone());
+  const trailing = nodes.slice(at + 1).map((n) => n.clone());
+  if (holder.type === 'rule') return { core: text(before), patterns: text(trailing) };
+  const inner = splitNodes((holder as AtRule).nodes ?? []);
+  const head = holder.clone({ nodes: [] }) as AtRule;
+  const tail = holder.clone({ nodes: [] }) as AtRule;
+  head.append(...inner.before);
+  tail.append(...inner.after);
+  return { core: text([...before, head, ...trailing]), patterns: text([tail]) };
 }

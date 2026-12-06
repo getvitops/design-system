@@ -104,14 +104,33 @@ describe('splitCore', () => {
     expect(patterns).toContain(
       '@layer components{.b{color:blue}@media (min-width:40em){.b{color:teal}}}',
     );
-    expect(patterns).toContain('@layer utilities{.u{margin:0}}');
     expect(patterns).not.toContain('.a{');
   });
 
-  it('keeps cascade order: core then patterns reads like the original', () => {
+  it('puts every top-level node after the components layer in core, in order', () => {
+    const { core, patterns } = splitCore(
+      `${sheet}:root{--x:1}@property --tw-a{syntax:"*";inherits:false}.scoped[data-cid]{color:red}`,
+    );
+    expect(core).toContain('@layer utilities{.u{margin:0}}');
+    expect(core.indexOf('@layer utilities')).toBeLessThan(core.indexOf(':root{--x:1}'));
+    expect(core.indexOf(':root{--x:1}')).toBeLessThan(core.indexOf('@property --tw-a'));
+    expect(core).toContain('.scoped[data-cid]{color:red}');
+    expect(patterns).not.toContain('utilities');
+    expect(patterns).not.toContain(':root');
+  });
+
+  it('keeps the order of rules inside the components layer: core then patterns', () => {
     const { core, patterns } = splitCore(sheet);
     const rules = (text: string): string[] => [...text.matchAll(/\.([a-z])\{/g)].map((m) => m[1]!);
-    expect([...rules(core), ...rules(patterns)]).toEqual(rules(sheet.replace(CORE_END_RULE, '')));
+    // Original components layer: .a, then .b twice (base and media query).
+    expect([...rules(core).filter((r) => r !== 'u'), ...rules(patterns)]).toEqual(['a', 'b', 'b']);
+  });
+
+  it('cuts at a top-level marker and keeps everything after it as patterns', () => {
+    expect(splitCore(`.a{color:red}${CORE_END_RULE}.b{color:blue}`)).toEqual({
+      core: '.a{color:red}',
+      patterns: '.b{color:blue}',
+    });
   });
 
   it('treats a sheet without the marker as all core', () => {

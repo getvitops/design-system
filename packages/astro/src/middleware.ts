@@ -232,7 +232,7 @@ export interface VitopsPageCssOptions {
 
 /**
  * Per-page CSS for **on-demand** pages: the render-blocking stylesheet becomes the shared core
- * (theme, base, utilities, layout patterns; one cached file for the whole site) plus an inline
+ * (theme, base, layout patterns, utilities, tokens; one cached file for the whole site) plus an inline
  * `<style>` holding only the pattern rules this page's HTML can match.
  *
  * The integration writes what this needs at build time (`css.pageCss`, on by default with the
