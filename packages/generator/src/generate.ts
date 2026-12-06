@@ -967,7 +967,9 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   const put = (rel: string, content: string) => {
     const p = join(outDir, rel);
     mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p, content);
+    // Not rewritten when identical: a dev server watches the output directory, and a write that
+    // changes nothing still fires a change event (which restarts Astro's dev server mid-startup).
+    if (!(existsSync(p) && readFileSync(p, 'utf8') === content)) writeFileSync(p, content);
     written.push(p);
   };
 
