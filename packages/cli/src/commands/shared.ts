@@ -4,7 +4,7 @@
  * (in `commands/search.ts` / `commands/ads.ts`).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { legacyConfigHint, resolveConfig, type Config } from '@getvitops/generator';
 import { msg } from '../args.ts';
@@ -12,6 +12,15 @@ import { msg } from '../args.ts';
 export function fail(message: string): never {
   console.error(`✖ ${message}`);
   process.exit(1);
+}
+
+/** The project's name from `package.json` (scope stripped): also its worker, D1 and R2 prefix. */
+export function projectName(): string {
+  const path = resolve('package.json');
+  if (!existsSync(path)) fail('package.json not found — run this from the project root');
+  const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name?: string };
+  if (!pkg.name) fail('package.json has no "name" field');
+  return pkg.name!.replace(/^@[^/]+\//, '');
 }
 
 /**

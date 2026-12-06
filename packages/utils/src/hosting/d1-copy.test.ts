@@ -226,3 +226,22 @@ describe('rewriteDbBinding', () => {
     expect(() => rewriteDbBinding({}, 'a', 'b')).toThrow();
   });
 });
+
+describe('stage targets', () => {
+  it('a -stage database is a valid wipe target, and still never production', async () => {
+    const { assertSafeTarget, planD1Copy, stageDatabaseName } = await import('./d1-copy.ts');
+    expect(stageDatabaseName('acme')).toBe('acme-stage');
+    const ok = {
+      targetName: 'acme-stage',
+      targetId: 's',
+      targetReportedId: 's',
+      prodId: 'p',
+      kind: 'stage' as const,
+    };
+    expect(planD1Copy({ ...ok, source: 'acme' }).wipeTarget).toBe(true);
+    expect(() => assertSafeTarget({ ...ok, targetName: 'acme' })).toThrow(/-stage/);
+    expect(() => assertSafeTarget({ ...ok, targetId: 'p', targetReportedId: 'p' })).toThrow(
+      /production id/,
+    );
+  });
+});

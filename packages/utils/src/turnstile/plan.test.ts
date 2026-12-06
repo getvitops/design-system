@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { createWidget, deriveDomains, hasDrift, listWidgets, patchSiteKey, plan } from './index.ts';
+import {
+  addWidgetDomains,
+  createWidget,
+  deriveDomains,
+  hasDrift,
+  listWidgets,
+  patchSiteKey,
+  plan,
+} from './index.ts';
 import { resolveAccountId } from './cloudflare.ts';
 
 const setup = { name: 'Example', domains: ['example.com'] };
@@ -77,6 +85,25 @@ describe('deriveDomains', () => {
       }),
     ).toEqual(['example.com']);
   });
+
+  it('covers the domain, its workers.dev hostnames and the not-yet-created stage one', () => {
+    expect(
+      deriveDomains({
+        domains: { canonical: 'https://acme.ca' },
+        environments: {
+          production: { url: 'https://acme.ca', defaultUrl: 'https://acme.team.workers.dev' },
+        },
+      }).sort(),
+    ).toEqual(['acme-stage.team.workers.dev', 'acme.ca', 'acme.team.workers.dev']);
+  });
+
+  it('adds no stage hostname for a default URL that is not on workers.dev', () => {
+    expect(
+      deriveDomains({
+        environments: { production: { url: 'https://acme.ca', defaultUrl: 'https://x.pages.dev' } },
+      }).sort(),
+    ).toEqual(['acme.ca', 'x.pages.dev']);
+  });
 });
 
 describe('patchSiteKey', () => {
@@ -141,5 +168,71 @@ describe('executor request shapes', () => {
     const r = await resolveAccountId('t', undefined, fetchImpl);
     expect(r.ok).toBe(false);
     expect(r.message).toContain('CLOUDFLARE_ACCOUNT_ID');
+  });
+});
+
+describe('extending an existing widget', () => {
+  const siteKey = '0xKEY12345';
+  it('plans an update that keeps the existing hostnames and adds the new ones', () => {
+    const p = plan(
+      {
+        name: 'Example',
+        siteKey,
+        domains: ['example.com', 'stage.example.com', 'acme.team.workers.dev'],
+      },
+      { accountId: 'a', widgets: [widget] },
+    );
+    // stage.example.com is covered as a subdomain; the workers.dev name is not.
+    expect(p.widget.action).toBe('update');
+    expect(p.widget.detail).toContain('acme.team.workers.dev');
+    expect(p.domains).toEqual(['example.com', 'acme.team.workers.dev']);
+    expect(hasDrift(p)).toBe(true);
+  });
+
+  it('blocks rather than exceed ten hostnames', () => {
+    const many = { ...widget, domains: Array.from({ length: 10 }, (_, i) => `d${i}.example`) };
+    const p = plan(
+      { name: 'x', siteKey, domains: ['new.example'] },
+      { accountId: 'a', widgets: [{ ...many, sitekey: siteKey }] },
+    );
+    expect(p.widget.action).toBe('blocked');
+  });
+});
+
+describe('addWidgetDomains', () => {
+  const j = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  it('PUTs the union with name and mode carried over', async () => {
+    const calls: { method: string; body?: unknown }[] = [];
+    const r = await addWidgetDomains('t', 'a', '0xK', ['new.dev'], async (_u, init) => {
+      calls.push({
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      });
+      return init?.method === 'PUT'
+        ? j({ success: true, result: {} })
+        : j({ success: true, result: { name: 'W', mode: 'invisible', domains: ['kept.com'] } });
+    });
+    expect(r).toEqual({ ok: true, domains: ['kept.com', 'new.dev'] });
+    expect(calls[1]).toEqual({
+      method: 'PUT',
+      body: { name: 'W', mode: 'invisible', domains: ['kept.com', 'new.dev'] },
+    });
+  });
+
+  it('refuses past ten hostnames without calling PUT', async () => {
+    const methods: string[] = [];
+    const r = await addWidgetDomains('t', 'a', '0xK', ['x.dev'], async (_u, init) => {
+      methods.push(init?.method ?? 'GET');
+      return j({
+        success: true,
+        result: {
+          name: 'W',
+          mode: 'managed',
+          domains: Array.from({ length: 10 }, (_, i) => `d${i}.com`),
+        },
+      });
+    });
+    expect(r.ok).toBe(false);
+    expect(methods).toEqual(['GET']);
   });
 });

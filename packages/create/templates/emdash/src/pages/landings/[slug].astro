@@ -1,7 +1,6 @@
 ---
-import { getEmDashEntry } from 'emdash';
 import { Blocks, defineBlockComponents } from 'emdash/ui';
-import { blockTypeComponents, setPageCache } from '@getvitops/emdash/astro';
+import { blockTypeComponents, loadEntryPage } from '@getvitops/emdash/astro';
 import Layout from '../../layouts/Layout.astro';
 
 // Landing pages composed from sections. Each entry's `layout` field is a list of `vitops_section`
@@ -9,14 +8,12 @@ import Layout from '../../layouts/Layout.astro';
 // editor builds a whole page in the admin without a template per page.
 //
 // Rendered on demand and cached like `pages`: an entry is served at /landings/<slug>, and a publish
-// purges it (see .agents/skills/emdash-content-and-deploys). A slug with no entry is a 404.
-const slug = Astro.params.slug;
-if (!slug) return Astro.rewrite('/404');
-
-const { entry: page, error, cacheHint } = await getEmDashEntry('landings', slug);
-if (error) throw error;
-setPageCache(Astro, cacheHint);
-if (!page) return Astro.rewrite('/404');
+// purges it (see .agents/skills/emdash-content-and-deploys). `loadEntryPage` queries, tags the response
+// with the cache hint (so a publish purges this page, and a missing entry's cached 404) and rewrites a
+// slug with no entry to the 404 page, in that order.
+const loaded = await loadEntryPage(Astro, 'landings', Astro.params.slug);
+if (loaded.response) return loaded.response;
+const { entry: page } = loaded;
 
 // `page.data` is `unknown` until `.emdash/types.ts` is generated, so the casts keep a fresh
 // scaffold passing `astro check`.

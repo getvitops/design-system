@@ -54,6 +54,13 @@ export interface BudgetFailure {
 export type PageStatus = 'audited' | 'skipped' | 'error';
 
 /**
+ * A generated legal page's review state, read from its `data-legal-review` attribute
+ * (`<LegalPage>` in `@getvitops/emdash`). Reported, never a failure: an unreviewed policy is a
+ * decision for a person, and the audit's job is to say so before launch.
+ */
+export type LegalReviewState = 'pending' | 'changed' | 'reviewed';
+
+/**
  * The second axe pass, run with `data-contrast="more"` on `<html>`, for a site that declares
  * `site.accessibility.contrastToggle` (WCAG technique G174).
  */
@@ -75,6 +82,8 @@ export interface PageResult {
   violations?: AxeViolation[];
   /** Present only when the contrast toggle was declared; see `PageContrast`. */
   contrast?: PageContrast;
+  /** Present only on a generated legal page; see `LegalReviewState`. */
+  legalReview?: LegalReviewState;
   failures: BudgetFailure[];
 }
 

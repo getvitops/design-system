@@ -70,7 +70,12 @@ Eight things are load-bearing:
   generated privacy policy (see the Legal documents section). Before this existed, that field made
   the policy assert something nothing in the toolchain checked — a bare token in the submission
   is, by default, treated as absent-because-no-JS rather than rejected (`required: true` opts a
-  specific form out of the no-JS promise deliberately, rather than by omission). The widget markup
+  specific form out of the no-JS promise deliberately, rather than by omission). The emdash template
+  sets it from `site.security.turnstile.required` (default `true`), and `<ContactForm>` and
+  `<wc-turnstile required>` read the same value, so the client never promises "the form will be sent
+  without it" to a server that will refuse it: a required check that cannot load keeps the submit
+  held, says the form cannot be sent right now, offers Try again and the organization's phone and
+  email (`contactLinks()` validates both before they become `tel:`/`mailto:` links). The widget markup
   itself is the consumer's own — there is no `FormRenderer` for it to hook into, matching how the
   rest of the form is already hand-written.
 

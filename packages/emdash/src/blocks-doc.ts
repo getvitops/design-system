@@ -115,6 +115,7 @@ export function renderBlocksDoc(blocks: readonly PortableTextBlockDef[] = BLOCKS
     '',
     'A `checkboxes` field ("tick any number") posts one entry per ticked box under the same name; the route',
     'joins them with `", "`. HTML cannot require "at least one", so `required` is not applied to the group.',
+    'A `radio` field ("choose one", shown as buttons) posts the chosen option; `required` applies to the group.',
     '',
     'The generated privacy policy reads `site.templates` form entries, not this block. Convert the saved',
     'block with `formTemplateFromBlock(block)` from `@getvitops/emdash` and paste the result under',

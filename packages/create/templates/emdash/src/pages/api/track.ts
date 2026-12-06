@@ -31,13 +31,6 @@ export const prerender = false;
 type Site = Parameters<typeof toNotifyContext>[0];
 const site = config as unknown as Site;
 
-/**
- * Challenge every form post that carries no token when a Turnstile key exists. `false` keeps a
- * no-JavaScript visitor able to submit, at the price that a bot can simply omit the token and be
- * held only by the honeypot, origin and rate checks. A form that gets spam should keep this true.
- */
-const TURNSTILE_REQUIRED = true;
-
 const bindings: Record<string, unknown> = env;
 const secret = (name: string): string | undefined => {
   const v = bindings[name];
@@ -145,7 +138,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
       ? { crm: { config: site.site.crm, credentials: () => crmCredentials() } }
       : {}),
     ...(siteKey && turnstileSecret
-      ? { turnstile: { secretKey: turnstileSecret, required: TURNSTILE_REQUIRED } }
+      ? {
+          // One switch: site.security.turnstile.required (default true), the same value the form's
+          // own message is built from, so "cannot be sent right now" and "will be sent without it"
+          // always match what this route does with a token-less post.
+          turnstile: {
+            secretKey: turnstileSecret,
+            required: site.site.security?.turnstile?.required ?? true,
+          },
+        }
       : {}),
     // The request's own origin: a cross-site form post carries a different `Origin` and is
     // refused. Set `site.domains.canonical` and this follows it instead.

@@ -15,7 +15,7 @@ import { defaultConfig } from '../index.ts';
 import { DOC_ORDER, DOC_SLUGS, LEGAL_PATHS } from './templates/index.ts';
 import { resolveConfig, validateConfig, type Config, type OrganizationConfig } from '../config.ts';
 import { derivePolicyVars } from './derive.ts';
-import { enabledDocs, generateLegal, renderMarkdown } from './index.ts';
+import { enabledDocs, generateLegal, renderBody, renderMarkdown } from './index.ts';
 import { detectProcessorKeys, processorsMissingLocation } from './providers.ts';
 import { parseMarkdown, toHtmlFragment, toPortableText } from './render.ts';
 
@@ -997,5 +997,72 @@ describe('LEGAL_PATHS', () => {
     // served at `/cookies`); nothing may assume one is the other.
     expect(LEGAL_PATHS.cookies).toBe('/cookies');
     for (const doc of DOC_ORDER) expect(LEGAL_PATHS[doc]).toMatch(/^\/[a-z]+$/);
+  });
+});
+
+describe('one structure across the four documents', () => {
+  const withAll = () => {
+    const site = baseSite();
+    site.legal = {
+      ...site.legal,
+      privacyPolicy: { enabled: true, lastUpdated: '2026-08-01' },
+      termsOfService: { enabled: true, lastUpdated: '2026-09-15' },
+      cookieConsent: {
+        enabled: true,
+        type: 'opt-in',
+        lastUpdated: '2026-10-20',
+        categories: ['Essential'],
+      },
+      accessibilityStatement: { enabled: true, lastUpdated: '2026-11-12' },
+    };
+    return fixture(site);
+  };
+
+  test('each document prints its OWN date, in the same long format', () => {
+    const cfg = withAll();
+    expect(renderMarkdown(cfg, 'privacy')).toContain('Last updated: August 1, 2026');
+    expect(renderMarkdown(cfg, 'terms')).toContain('Last updated: September 15, 2026');
+    expect(renderMarkdown(cfg, 'cookies')).toContain('Last updated: October 20, 2026');
+    expect(renderMarkdown(cfg, 'accessibility')).toContain('Last updated: November 12, 2026');
+  });
+
+  test('a document with no date of its own prints none, never another document’s', () => {
+    const cfg = fixture(); // privacy dated, terms and cookies not
+    expect(renderMarkdown(cfg, 'terms')).not.toContain('Last updated');
+    expect(renderMarkdown(cfg, 'cookies')).not.toContain('Last updated');
+    expect(renderMarkdown(cfg, 'privacy')).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
+  test('the contact email is a mailto link in every document', () => {
+    const cfg = withAll();
+    for (const doc of ['privacy', 'terms', 'cookies'] as const)
+      expect(renderMarkdown(cfg, doc)).toContain(
+        '[privacy@acme.example](mailto:privacy@acme.example)',
+      );
+  });
+});
+
+describe('renderBody (what a review binds to)', () => {
+  test('drops both review banners and nothing else', () => {
+    const cfg = fixture();
+    for (const jurisdiction of ['ca', 'qc'] as const) {
+      const site = { ...cfg.site, legal: { ...cfg.site.legal!, jurisdiction } };
+      const c = { ...cfg, site } as Config;
+      for (const doc of ['privacy', 'terms', 'cookies'] as const) {
+        const full = renderMarkdown(c, doc);
+        const body = renderBody(c, doc);
+        expect(body).not.toContain('not legal advice');
+        expect(body).not.toContain('Law 25): this document');
+        expect(body.length).toBeLessThan(full.length);
+        expect(body).toContain('## ');
+      }
+    }
+  });
+
+  test('is stable for an unchanged config and moves when the facts do', () => {
+    const a = renderBody(fixture(), 'privacy');
+    expect(renderBody(fixture(), 'privacy')).toBe(a);
+    const changed = fixture({}, { email: 'someone-else@acme.example' });
+    expect(renderBody(changed, 'privacy')).not.toBe(a);
   });
 });

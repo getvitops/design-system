@@ -890,6 +890,23 @@ describe('vitops_form', () => {
     expect(html).toContain('Send message');
   });
 
+  it('is a bare stack with no tone, and a painted card (even neutral) once a tone is chosen', async () => {
+    const bare = await renderForm({ ...SAMPLE_FORM_BLOCK, tone: undefined, color: undefined });
+    expect(bare).toMatch(/class="form-block rhythm tone"|class="[^"]*\btone"/);
+    expect(bare).not.toContain('tone--tint');
+    const neutral = await renderForm({ ...SAMPLE_FORM_BLOCK, tone: 'neutral' });
+    expect(neutral).toContain('tone tone--tint');
+  });
+
+  it('renders a radio field as a fieldset of radios', async () => {
+    const html = await renderForm({
+      _type: 'vitops_form',
+      fields: [{ label: 'Plan', type: 'radio', options: 'Basic\nPro' }],
+    });
+    expect(html).toContain('<fieldset class="form-group"');
+    expect(html.match(/type="radio"/g)).toHaveLength(2);
+  });
+
   describe('email-list opt-in', () => {
     it('renders an unticked checkbox and the list key for the sample form', async () => {
       const html = await renderForm(SAMPLE_FORM_BLOCK);
@@ -985,7 +1002,9 @@ describe('vitops_form', () => {
     head.turnstileSiteKey = '0x4AAAAAAAexample1234';
     try {
       const html = await renderForm(SAMPLE_FORM_BLOCK);
-      expect(html).toContain('<wc-turnstile sitekey="0x4AAAAAAAexample1234">');
+      expect(html).toContain('<wc-turnstile sitekey="0x4AAAAAAAexample1234"');
+      // Required by default (`site.security.turnstile.required`), so the element never promises a send.
+      expect(html).toMatch(/<wc-turnstile[^>]*\srequired/);
       expect(html).toContain('data-turnstile-fallback');
       expect(html).toContain('needs JavaScript');
       // The widget script is loaded by the element on interaction, never emitted here.
@@ -1420,5 +1439,28 @@ describe('reveal (staggered entrance)', () => {
       expect(field, `${type} declares reveal`).toBeDefined();
       expect(field?.options.map((o) => o.value)).toEqual(['', ...Object.keys(REVEALS)]);
     }
+  });
+});
+
+describe('vitops_cards icon', () => {
+  const cards = (extra: object) => ({
+    cards: [{ title: 'Cut costs', body: 'Spend less.', ...extra }],
+  });
+
+  it('draws the icon from the sprite above the title, hidden from assistive tech', async () => {
+    const html = await render(Cards, cards({ icon: 'home' }));
+    expect(html).toContain('class="icon card__icon" aria-hidden="true"');
+    expect(html).toContain('href="/vitops/icons.svg#icon-home"');
+    expect(html.indexOf('card__icon')).toBeLessThan(html.indexOf('Cut costs'));
+  });
+
+  it('drops a name that is not a plain icon id rather than putting it in the markup', async () => {
+    const html = await render(Cards, cards({ icon: '"><script>x</script>' }));
+    expect(html).not.toContain('card__icon');
+    expect(html).not.toContain('<script');
+  });
+
+  it('renders no icon box when none is chosen', async () => {
+    expect(await render(Cards, cards({}))).not.toContain('card__icon');
   });
 });

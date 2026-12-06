@@ -18,6 +18,7 @@ export const FIELD_TYPES = [
   'tel',
   'textarea',
   'select',
+  'radio',
   'checkbox',
   'checkboxes',
 ] as const;
@@ -138,15 +139,17 @@ export function resolveFields(
       : 'text';
     const name = fieldName(row['name'], label, type, taken);
     const options =
-      type === 'select' || type === 'checkboxes'
+      type === 'select' || type === 'checkboxes' || type === 'radio'
         ? str(row['options'])
             .split('\n')
             .map((o) => o.trim())
             .filter(Boolean)
         : [];
-    // A select with nothing to choose is unusable; render it as free text instead.
+    // A select or radio group with nothing to choose is unusable; render it as free text instead.
     const effective: FieldType =
-      (type === 'select' || type === 'checkboxes') && options.length === 0 ? 'text' : type;
+      (type === 'select' || type === 'checkboxes' || type === 'radio') && options.length === 0
+        ? 'text'
+        : type;
     out.push({
       name,
       id: `form-${out.length + 1}-${name}`,
@@ -154,7 +157,10 @@ export function resolveFields(
       type: effective,
       required: row['required'] === true,
       placeholder:
-        effective === 'checkbox' || effective === 'select' || effective === 'checkboxes'
+        effective === 'checkbox' ||
+        effective === 'select' ||
+        effective === 'checkboxes' ||
+        effective === 'radio'
           ? ''
           : str(row['placeholder']),
       help: str(row['help']),

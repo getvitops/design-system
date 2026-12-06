@@ -28,8 +28,8 @@ cached at the edge, the Worker serving the admin and API) styled by the Vitops d
 - Content lives in the EmDash database, not the repo. Read it with `getEmDashCollection` /
   `getEmDashEntry` from `emdash`; render Portable Text with `<PortableText />` from `emdash/ui`.
 - **Where truth lives:** content (entries, media, menus) is **production's**, edited there; code,
-  `vitops.json` and schema are **git's** (`dev` → `main`). The dev database is a disposable copy
-  refreshed from prod, never promoted back.
+  `vitops.json` and schema are **git's** (`main`). A stage database, if the site has one, is a
+  disposable copy refreshed from prod, never promoted back.
 - `seed/seed.json` applies only to an empty database. To change a running site's content model, use
   the admin (`/_emdash/admin`) or its MCP server (`/_emdash/api/mcp`).
 - Hosting comes from `vitopsHosting()` in `astro.config.mjs`; never hard-code an adapter or
@@ -38,16 +38,20 @@ cached at the edge, the Worker serving the admin and API) styled by the Vitops d
   `vpr lint:design` fails the pre-commit hook on unresolvable classes and layout primitives you
   hand-rolled (`centered`, `region`, `rhythm`, `subgrid`, `grid-auto`, `cluster` exist for those).
 - `src/assets/placeholder/` is wireframe stand-in imagery; delete it once real assets land.
-- Sample legal pages (`/terms`, `/privacy`) are deliberately short, unfinished placeholders; don't
-  "improve" them into something that reads as a finished policy.
+- `/privacy`, `/terms`, `/cookies` and `/accessibility` are generated from `site.legal` in
+  `vitops.json` (`[...slug].astro` → `<LegalPage>`); there is nothing to write or paste. Change the
+  facts in the config, not the prose. They show a review notice until an admin marks them reviewed
+  under **Legal pages** in the admin; never mark one reviewed for the client. An EmDash page at the
+  same slug overrides the generated one.
 - `SETUP.html` is the onboarding checklist (the `setup` skill). Tick a box only for a step you
   completed, never for a human-only one (the Cloudflare API token, domain cutover, legal documents).
 
 ## Branches
 
-Work on **`dev`**; every push auto-deploys the isolated `-dev` worker. **`main`** is production and
-protected: never push or merge to it. It ships only through the `promote` skill, and only when the
-user explicitly asks. Shipping is not a package release: no changeset or version bump.
+Work on a feature branch and open a PR into **`main`**, which deploys production on merge, so never
+merge it unless the user explicitly asks. If the site has a stage worker (`vpr init:stage` adds one),
+push to the `stage` branch to try a change on `stage.<domain>` first. Shipping is not a package
+release: no changeset or version bump.
 
 ## Commands
 

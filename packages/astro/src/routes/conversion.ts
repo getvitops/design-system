@@ -289,7 +289,9 @@ export interface ConversionRouteOptions {
      * visitor with JS disabled, and this factory is built around that path
      * staying usable. Set `true` only for a form where verified-human matters
      * enough to accept that trade-off — doing so means that form no longer
-     * works without JS, on purpose.
+     * works without JS, on purpose. The emdash template passes
+     * `site.security.turnstile.required` (default `true`) here, and `<ContactForm>` reads the
+     * same value, so the widget's message never promises a send this route would refuse.
      */
     required?: boolean;
   };

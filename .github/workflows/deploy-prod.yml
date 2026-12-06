@@ -1,17 +1,17 @@
 # Deploys `site/` (this repo's own docs site) to production (docs.vitops.ca)
-# on push to `main`. `main` is branch-protected — it only advances via the
-# Promote workflow (promote.yml) — and the `production` GitHub Environment
-# below has required reviewers restricted to admins, so this job PAUSES for
-# approval before it runs. See deploy-dev.yml's docblock for why this isn't a
-# caller of site-deploy-static.yml.
+# on push to `main`. The docs site is prod-only for now: there is no dev worker
+# and no promote step. `main` is branch-protected (changes arrive by pull
+# request, gated by the required `ci` check), and the `production` GitHub
+# Environment below may still carry required reviewers, which pauses this job
+# for approval; that is a repository setting, not something this file decides.
+#
+# NOT a caller of the reusable site-deploy-static.yml: that workflow assumes a
+# standalone site repo where `pnpm run build` alone is enough. `site/`'s build
+# depends on this monorepo's own `vp` task graph, so the job runs
+# `vp run docs:build` from the repo root. It still deploys through the same
+# `site/wrangler.jsonc` mechanism every client site uses.
 #
 # Required repo secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-#
-# NOT gated on ci.yml, unlike the client path (site-deploy-static.yml's
-# `needs: ci`). It reaches `main` only via the Promote workflow, which opens
-# a `dev → main` PR gated by the required `ci` status check — so by the time
-# this job's trigger fires, CI has already passed on this exact code. The
-# admin-reviewer pause on the `production` environment is the second gate.
 name: Deploy prod (docs)
 
 on:

@@ -7,6 +7,7 @@
  * executor (`run.ts`) decides nothing.
  */
 import type {
+  LegalReviewState,
   AuditBudgets,
   AuditReport,
   AuditTarget,
@@ -364,6 +365,73 @@ export function resolveContrastToggle(
   };
 }
 
+/**
+ * The review state a generated legal page declares (`data-legal-review="pending|changed|reviewed"`),
+ * read from its served HTML. Pure, so `vitops setup domain --check` (which fetches the live page)
+ * and the browser audit agree on what counts. `undefined` for a page that is not a generated one,
+ * including an editor-written page at the same slug.
+ */
+export function legalReviewFromHtml(html: string): LegalReviewState | undefined {
+  const m = /\sdata-legal-review="(pending|changed|reviewed)"/.exec(html);
+  return m?.[1] as LegalReviewState | undefined;
+}
+
+/** Whether a served `robots.txt` blocks the whole site (`Disallow: /` under `User-agent: *`). */
+export function robotsTxtBlocks(txt: string): boolean {
+  let star = false;
+  for (const raw of txt.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    const m = /^(user-agent|disallow)\s*:\s*(.*)$/i.exec(line);
+    if (!m) continue;
+    if (m[1]!.toLowerCase() === 'user-agent') star = m[2]!.trim() === '*';
+    else if (star && m[2]!.trim() === '/') return true;
+  }
+  return false;
+}
+
+/** Whether a served page's `<meta name="robots">` says noindex. */
+export function robotsMetaNoindex(html: string): boolean {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? [])
+    if (
+      /\bname\s*=\s*["']?robots["']?/i.test(tag) &&
+      /\bcontent\s*=\s*["'][^"']*\bnoindex\b/i.test(tag)
+    )
+      return true;
+  return false;
+}
+
+/**
+ * Where the three statements about indexing disagree: what the config expects, what `robots.txt`
+ * serves and what the page's meta tag says. Two sources that differ is how a stage site ends up
+ * crawlable (or production blocked) with nothing failing. Empty when they agree.
+ */
+export function robotsDisagreements(seen: {
+  /** The config's own answer: is this environment meant to be noindex? */
+  expectBlocked: boolean;
+  /** `robots.txt` body, or `null` when it could not be fetched. */
+  txt: string | null;
+  /** The home page's HTML, or `null` when it could not be fetched. */
+  html: string | null;
+}): string[] {
+  const out: string[] = [];
+  const txtBlocks = seen.txt == null ? undefined : robotsTxtBlocks(seen.txt);
+  const metaBlocks = seen.html == null ? undefined : robotsMetaNoindex(seen.html);
+  const want = seen.expectBlocked ? 'noindex' : 'indexable';
+  if (txtBlocks !== undefined && txtBlocks !== seen.expectBlocked)
+    out.push(
+      `robots.txt ${txtBlocks ? 'blocks' : 'allows'} crawling but the config says this environment is ${want}`,
+    );
+  if (metaBlocks !== undefined && metaBlocks !== seen.expectBlocked)
+    out.push(
+      `the page's robots meta ${metaBlocks ? 'says noindex' : 'allows indexing'} but the config says this environment is ${want}`,
+    );
+  if (txtBlocks !== undefined && metaBlocks !== undefined && txtBlocks !== metaBlocks)
+    out.push(
+      `robots.txt ${txtBlocks ? 'blocks' : 'allows'} crawling while the page's robots meta ${metaBlocks ? 'says noindex' : 'allows indexing'}`,
+    );
+  return out;
+}
+
 export function auditedPage(
   path: string,
   url: string,
@@ -373,6 +441,8 @@ export function auditedPage(
   budgets: AuditBudgets,
   /** The second axe pass, when the site declares the contrast toggle. */
   more?: { violations: AxeViolation[]; toggle: boolean },
+  /** The page's `data-legal-review` value, when it is a generated legal page. */
+  legalReview?: string | null,
 ): PageResult {
   const resolved = more
     ? resolveContrastToggle(violations, more.violations, more.toggle)
@@ -385,6 +455,9 @@ export function auditedPage(
     metrics,
     violations,
     ...(resolved ? { contrast: resolved.contrast } : {}),
+    ...(legalReview === 'pending' || legalReview === 'changed' || legalReview === 'reviewed'
+      ? { legalReview }
+      : {}),
     failures: [
       ...evaluatePage(metrics, resolved?.gated ?? violations, budgets),
       ...(resolved?.failures ?? []),
@@ -469,6 +542,18 @@ export function renderPageMarkdown(page: PageResult, budgets: AuditBudgets): str
               : ''
           }`
         : 'Contrast toggle: **missing** from this page.',
+    );
+  }
+  if (page.legalReview) {
+    lines.push(
+      '',
+      page.legalReview === 'reviewed'
+        ? 'Legal review: reviewed.'
+        : `⚠ Legal review: **${page.legalReview}**. ${
+            page.legalReview === 'changed'
+              ? 'This document changed since it was reviewed.'
+              : 'Nobody has marked this document reviewed.'
+          } Visitors see a review notice on it; mark it reviewed under Legal pages in the admin before launch.`,
     );
   }
   if (page.failures.length) {

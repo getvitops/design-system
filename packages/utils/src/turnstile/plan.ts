@@ -9,14 +9,15 @@
  *
  * Idempotency lives here. A widget that already covers the site's domains resolves
  * to `skip`, so a re-run is all skips by construction rather than by the executor
- * checking twice. And there is no update or delete verb anywhere in this module's
- * vocabulary: an existing widget is only ever *adopted* (its public site key is
- * written to the config), never edited, rotated or removed.
+ * checking twice. An existing widget is *adopted* (its public site key is written to the
+ * config) and, when the site has grown a hostname it does not cover, *extended*: `update`
+ * only ever adds domains (the executor merges, never replaces), and there is no rotate or
+ * delete verb.
  */
 import { table } from '../plan-format.ts';
 import type { TurnstileSetup, TurnstileState, WidgetSummary } from './types.ts';
 
-export type StepAction = 'create' | 'skip' | 'blocked';
+export type StepAction = 'create' | 'update' | 'skip' | 'blocked';
 
 export interface StepPlan {
   action: StepAction;
@@ -30,7 +31,7 @@ export interface TurnstilePlan {
   config: StepPlan;
   /** The widget the config should point at, when one already exists (adopted). */
   adopt?: WidgetSummary | undefined;
-  /** Hostnames the created widget will cover. */
+  /** Hostnames the widget will cover (for an `update`, the existing ones plus the new). */
   domains: string[];
   /** What only a human can do — most importantly, where the secret goes. */
   reminders: string[];
@@ -102,20 +103,34 @@ export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePla
   const existing = configured ?? state.widgets.find((w) => covers(w, setup.domains));
   if (existing) {
     const uncovered = setup.domains.filter((d) => !covers(existing, [d]));
+    const merged = [...existing.domains, ...uncovered];
+    if (merged.length > MAX_DOMAINS)
+      return {
+        widget: {
+          action: 'blocked',
+          detail: `adding ${uncovered.join(', ')} to "${existing.name}" would exceed Cloudflare's ${MAX_DOMAINS} hostnames per widget — remove one in the dashboard`,
+        },
+        config: { action: 'blocked', detail: 'needs a widget first' },
+        domains: setup.domains,
+        reminders: [],
+      };
     return {
-      widget: {
-        action: 'skip',
-        detail:
-          uncovered.length === 0
-            ? `widget "${existing.name}" already covers ${setup.domains.join(', ')}`
-            : `widget "${existing.name}" exists but does not cover ${uncovered.join(', ')} — add them in the dashboard; this command never edits a widget`,
-      },
+      widget:
+        uncovered.length === 0
+          ? {
+              action: 'skip',
+              detail: `widget "${existing.name}" already covers ${setup.domains.join(', ')}`,
+            }
+          : {
+              action: 'update',
+              detail: `add ${uncovered.join(', ')} to widget "${existing.name}" (existing hostnames are kept)`,
+            },
       config:
         setup.siteKey === existing.sitekey
           ? { action: 'skip', detail: 'site key already in vitops.json' }
           : { action: 'create', detail: `write ${existing.sitekey} to vitops.json` },
       adopt: existing,
-      domains: setup.domains,
+      domains: merged,
       reminders: [
         'The secret of an existing widget cannot be read back. Lost it? Rotate it in the dashboard (Turnstile > the widget > Rotate secret), then `wrangler secret put VITOPS_TURNSTILE_SECRET`.',
       ],
@@ -138,7 +153,7 @@ export function hasDrift(p: TurnstilePlan): boolean {
   return p.widget.action !== 'skip' || p.config.action !== 'skip';
 }
 
-const GLYPH: Record<StepAction, string> = { create: '+', skip: '·', blocked: '!' };
+const GLYPH: Record<StepAction, string> = { create: '+', update: '~', skip: '·', blocked: '!' };
 
 export function formatPlan(p: TurnstilePlan): string {
   const rows = (
@@ -150,7 +165,7 @@ export function formatPlan(p: TurnstilePlan): string {
   return table(['', 'step', 'detail'], rows, p.reminders);
 }
 
-export type StepStatus = 'created' | 'present' | 'blocked' | 'failed';
+export type StepStatus = 'created' | 'updated' | 'present' | 'blocked' | 'deferred' | 'failed';
 
 export interface TurnstileResult {
   step: string;

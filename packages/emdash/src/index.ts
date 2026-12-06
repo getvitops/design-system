@@ -45,6 +45,7 @@ import {
   designSystemOverrideFragment,
   type DesignSystemEditorOptions,
 } from './design-system-route.ts';
+import { createLegalRoute, type LegalOptions } from './legal-route.ts';
 
 export { BLOCKS } from './blocks.ts';
 export { selectBlocks } from './blocks.ts';
@@ -59,6 +60,24 @@ export type { BlockKitFieldDef, BlockSelection, PortableTextBlockDef } from './b
 export { vitopsHosting } from './hosting.ts';
 export type { HostingTarget, VitopsHosting, VitopsHostingOptions } from './hosting.ts';
 export type { DesignSystemEditorOptions } from './design-system-route.ts';
+export type { LegalOptions } from './legal-route.ts';
+export {
+  LEGAL_ROUTE_PATH,
+  LEGAL_SETTINGS_KEY,
+  LEGAL_TAG,
+  docForPath,
+  legalConfig,
+  legalDocument,
+  legalState,
+  legalStates,
+  needsReview,
+} from './astro/legal-core.ts';
+export type {
+  LegalDocState,
+  LegalDocument,
+  LegalReviewRecord,
+  LegalStatus,
+} from './astro/legal-core.ts';
 
 /**
  * Read from package.json rather than hand-maintained.
@@ -107,6 +126,15 @@ export interface VitopsEmdashOptions {
    */
   designSystemEditor?: DesignSystemEditorOptions | false;
   /**
+   * Mounts a **Legal** admin page at `/legal`: every document enabled in `site.legal`, its review
+   * status (unreviewed, reviewed, changed since review), a preview and **Mark reviewed**. The pages
+   * themselves are served by `<LegalPage>` / `resolveLegalDoc()` from `@getvitops/emdash/astro`,
+   * which need only the same `config`. When omitted, `designSystemEditor.config` is used, so a
+   * site that already passes its `vitops.json` there gets the page with `legal: true`.
+   * Off by default.
+   */
+  legal?: LegalOptions | boolean;
+  /**
    * Which blocks the editor offers. All of the `vitops_*` blocks by default. Use `exclude` to
    * drop one a client should not see, `include` for an allowlist, and `extra` to add the
    * site's own — whose renderers the site supplies, see {@link BlockSelection}.
@@ -132,7 +160,9 @@ export function vitopsEmdash(options: VitopsEmdashOptions = {}): PluginDescripto
     format: 'native',
     entrypoint: '@getvitops/emdash',
     componentsEntry: '@getvitops/emdash/astro',
-    ...(options.designSystemEditor ? { adminEntry: '@getvitops/emdash/admin' } : {}),
+    ...(options.designSystemEditor || options.legal
+      ? { adminEntry: '@getvitops/emdash/admin' }
+      : {}),
     options,
     capabilities: [
       ...(options.scripts === 'fragments' || options.designSystemEditor
@@ -148,6 +178,12 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
   const scripts = options.scripts ?? 'integration';
   const wcBase = options.wcBase ?? '/vitops';
   const editor = options.designSystemEditor || undefined;
+  if (options.legal === true && !editor)
+    throw new Error(
+      'vitopsEmdash({ legal: true }) reads the site config from designSystemEditor.config, which is not set: pass legal: { config } instead.',
+    );
+  const legal: LegalOptions | undefined =
+    options.legal === true ? editor && { config: editor.config } : options.legal || undefined;
   const fragmentsEnabled = scripts === 'fragments' || !!editor;
   // The site's colour roles, for every block's `tone` select: stated, or read from the config
   // the design-system editor already carries — see tones-route.ts.
@@ -201,10 +237,19 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
 
     admin: {
       portableTextBlocks: selectBlocks(options.blocks),
-      ...(editor
+      ...(editor || legal
         ? {
             entry: '@getvitops/emdash/admin',
-            pages: [{ path: '/design-system', label: 'Design System', icon: 'palette' }],
+            pages: [
+              ...(editor
+                ? [{ path: '/design-system', label: 'Design System', icon: 'palette' }]
+                : []),
+              ...(legal ? [{ path: '/legal', label: 'Legal pages', icon: 'scales' }] : []),
+            ],
+            // A dashboard notice, so a document that needs review is seen without opening the page.
+            ...(legal
+              ? { widgets: [{ id: 'legal-review', size: 'half', title: 'Legal pages' }] }
+              : {}),
           }
         : {}),
     },
@@ -216,6 +261,7 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
       // Same shape as a menu summary (`name`, `label`), so the same route factory lists areas.
       [WIDGET_AREAS_ROUTE]: createMenusRoute(() => getWidgetAreas()),
       ...(editor ? { 'design-system': createDesignSystemRoute(editor) } : {}),
+      ...(legal ? { legal: createLegalRoute(legal) } : {}),
     },
   });
 }

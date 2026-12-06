@@ -20,10 +20,12 @@ also answers the conversion beacons.
 - **Spam protection:** a honeypot field, the route's origin / size / per-IP rate checks, and
   Cloudflare Turnstile once `vitops setup turnstile` has put the public key in
   `site.security.turnstile.siteKey` and saved the Worker secret `VITOPS_TURNSTILE_SECRET` (never in
-  `vitops.json`). With a key set the route fails closed if the secret is missing. `TURNSTILE_REQUIRED`
-  in the route (default `true`) makes a token-less post a refusal, which means the form needs
-  JavaScript; set it `false` to keep a no-JS submit working and accept that a bot can then skip the
-  token. Turnstile is category `necessary` (it protects the form being sent), loads only when a
+  `vitops.json`). With a key set the route fails closed if the secret is missing.
+  `site.security.turnstile.required` (default `true`) is the one switch: it makes a token-less post a
+  refusal, which means the form needs JavaScript, and `<ContactForm>` reads the same value, so a spam
+  check that cannot load says "cannot be sent right now" with a retry and the organization's phone and
+  email instead of promising a send the route would refuse. Set it `false` to keep a no-JS submit
+  working and accept that a bot can then skip the token. Turnstile is category `necessary` (it protects the form being sent), loads only when a
   visitor first uses the form, and its origin is allowed in the Report-Only CSP in
   `public/_headers`.
 - **Privacy policy inventory.** `vitops legal` derives "what personal information we collect" from

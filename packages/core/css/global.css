@@ -50,6 +50,22 @@
   block-size: auto;
 }
 
+/* `hidden` means hidden. The UA's own `[hidden] { display: none }` is the weakest rule in the cascade,
+   so any pattern that sets `display` (`.callout`, `.banner`, `.consent`, `.stepper__actions`) shows an
+   element that carries the attribute. This is Tailwind's preflight rule, so the css and bricks formats
+   behave as the tailwind one already does; patterns no longer patch it one at a time.
+
+   `!important` in the LOWEST framework layer is deliberate: important declarations invert layer order,
+   so this beats every layered pattern and utility and any unlayered consumer rule that is not itself
+   important. `until-found` is exempt because it hides with `content-visibility`, not `display`, and
+   must stay rendered for find-in-page to reach it.
+
+   Something that must show without JavaScript (a `:target` notice) cannot use the attribute: it keeps
+   a class rule such as `.form-notice--target:not(:target)`. */
+[hidden]:where(:not([hidden='until-found'])) {
+  display: none !important;
+}
+
 /* Drop the UA's 8px body margin. The framework owns page gutters via `.centered`
    (--gutter), so the UA default just offsets every full-bleed surface — sticky
    headers and `bg-*` bands end up inset by 8px with a sliver of canvas showing

@@ -25,6 +25,20 @@ describe('formTemplateFromBlock', () => {
     });
   });
 
+  it('maps a radio group to a select, the same choose-one question for the policy', () => {
+    const tpl = formTemplateFromBlock({
+      fields: [{ label: 'Plan', type: 'radio', options: 'Basic\nPro' }],
+    });
+    expect(tpl.fields[0]).toMatchObject({
+      name: 'plan',
+      type: 'select',
+      options: [
+        { label: 'Basic', value: 'Basic' },
+        { label: 'Pro', value: 'Pro' },
+      ],
+    });
+  });
+
   it('adds the opt-in checkbox as a field, so the policy describes it', () => {
     const tpl = formTemplateFromBlock(SAMPLE_FORM_BLOCK);
     expect(tpl.fields.at(-1)).toEqual({

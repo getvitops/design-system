@@ -185,6 +185,7 @@ export const PROJECTIONS: readonly Projection[] = [
  */
 export const UNPROJECTED: Readonly<Record<string, string>> = {
   'organization.contact': 'A string-or-object union; the portal edits the primary location instead',
+  'site.lint': 'Developer tooling for `vitops lint`; edited in the repo, never by the client',
   'site.dns': 'Infrastructure; staff set it through `vitops setup`',
   'site.cloudflare': 'Infrastructure escape hatch',
   'site.google': 'Infrastructure; the GCP project is a staff concern',

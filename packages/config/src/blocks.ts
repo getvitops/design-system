@@ -93,6 +93,10 @@ export const SecuritySchema = z.optional(
     turnstile: z.optional(
       z.strictObject({
         siteKey: desc(z.optional(z.string()), 'Cloudflare Turnstile site key (public).'),
+        required: desc(
+          z.optional(z.boolean()),
+          "Whether a form post with no valid Turnstile token is refused (default `true`). The form then tells a visitor whose spam check cannot load that it cannot be sent right now, with a retry and the organization's phone and email, instead of promising a send the server will reject. `false` lets a visitor with no JavaScript (or a blocked check) still submit, at the price that a bot can omit the token and is held only by the honeypot, origin and rate checks.",
+        ),
       }),
     ),
   }),

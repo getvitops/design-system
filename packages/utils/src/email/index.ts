@@ -14,6 +14,7 @@
  */
 export {
   blockedDomains,
+  deferredDomains,
   dnsStatus,
   formatPlan,
   formatSummary,
@@ -41,3 +42,20 @@ export type {
 // DNS_TXT propagation problem it was written for is the exact one this module
 // polls for too.
 export { backoffSchedule } from '../onboarding/plan.ts';
+
+/**
+ * The sender a new site gets: `noreply@send.<host>`. On a `send.` subdomain, never the apex the
+ * site lives on, so onboarding Email Sending cannot rewrite the apex's `_dmarc` record and
+ * transactional mail's reputation stays apart from the domain's regular mail.
+ */
+export function proposeSender(canonicalOrHost: string | undefined): string | undefined {
+  if (!canonicalOrHost) return undefined;
+  let host: string;
+  try {
+    host = new URL(canonicalOrHost).hostname;
+  } catch {
+    host = canonicalOrHost.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  }
+  host = host.replace(/^www\./, '').replace(/^send\./, '');
+  return host.includes('.') ? `noreply@send.${host}` : undefined;
+}

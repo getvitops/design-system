@@ -25,6 +25,8 @@ import {
   sendingDns,
   backoffSchedule,
   collectFromAddresses,
+  deferredDomains,
+  proposeSender,
   type DomainResult,
   type FromCandidate,
   type ZoneSendingState,
@@ -32,7 +34,9 @@ import {
 import { normalizeEmailChannel, resolveSender } from '@getvitops/utils/notify';
 import { scanFiles } from '@getvitops/utils';
 import type { Config } from '@getvitops/generator';
+import { patchEmailFrom } from '@getvitops/utils/hosting';
 import { parse } from '../args.ts';
+import { exitDeferred, patchJsonConfig, recordDeferred } from '../auth/index.ts';
 import { CLOUDFLARE_TOKEN_HINT, loadCloudflareToken } from '../credentials.ts';
 import { fail, loadConfig, siteConfig, SITE_OPTS } from './shared.ts';
 import { EMAIL_HELP } from '../help.ts';
@@ -48,16 +52,27 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function gatherCandidates(
   cfg: Config,
   srcDir: string,
-): { candidates: FromCandidate[]; dynamicNotes: string[] } {
+  proposeFrom = false,
+): { candidates: FromCandidate[]; dynamicNotes: string[]; proposed?: string | undefined } {
   const candidates: FromCandidate[] = [];
   const dynamicNotes: string[] = [];
 
   const channel = normalizeEmailChannel(cfg.site.notifications?.email);
   const canonical = cfg.site.domains?.canonical;
-  const address = resolveSender(channel ?? { provider: 'cloudflare' }, { canonical });
+  // A new site has no `from`: propose `noreply@send.<host>` rather than the apex default, whose
+  // onboarding would rewrite the apex's _dmarc. Only when asked, so `email check` keeps judging
+  // what the site would really send from today.
+  const target = canonical ?? cfg.site.environments?.['production']?.url;
+  const proposed = proposeFrom && !channel?.from ? proposeSender(target) : undefined;
+  const address = proposed ?? resolveSender(channel ?? { provider: 'cloudflare' }, { canonical });
   if (address) {
     const domain = address.split('@')[1];
-    if (domain) candidates.push({ address, domain, source: channel?.from ? 'config' : 'derived' });
+    if (domain)
+      candidates.push({
+        address,
+        domain,
+        source: channel?.from || proposed ? 'config' : 'derived',
+      });
   }
 
   if (existsSync(srcDir)) {
@@ -71,19 +86,25 @@ function gatherCandidates(
       dynamicNotes.push(`! ${d.file}:${d.line}: from is computed (\`${d.expr}\`) — not checked`);
   }
 
-  return { candidates, dynamicNotes };
+  return { candidates, dynamicNotes, proposed };
 }
 
 /** Observe each candidate domain's zone, keyed by the domain itself (not the zone name). */
 async function observeZones(
   token: string | undefined,
   domains: string[],
-): Promise<{ states: Map<string, ZoneSendingState>; failures: string[] }> {
+): Promise<{ states: Map<string, ZoneSendingState>; failures: string[]; absent: Set<string> }> {
   const states = new Map<string, ZoneSendingState>();
   const failures: string[] = [];
-  if (!token) return { states, failures };
+  // A zone that is simply not in the account yet (a client we are taking on, domain still elsewhere).
+  const absent = new Set<string>();
+  if (!token) return { states, failures, absent };
   for (const domain of domains) {
     const zone = await findZoneForHost(token, domain);
+    if (zone.absent) {
+      absent.add(domain);
+      continue;
+    }
     if (!zone.ok || !zone.zoneId) {
       failures.push(`${domain}: ${zone.message}`);
       continue;
@@ -95,7 +116,7 @@ async function observeZones(
     }
     states.set(domain, { zoneId: zone.zoneId, subdomains: res.subdomains });
   }
-  return { states, failures };
+  return { states, failures, absent };
 }
 
 async function confirm(question: string): Promise<boolean> {
@@ -125,6 +146,8 @@ async function cmdEmailSetup(argv: string[]) {
       check: { type: 'boolean', default: false },
       'no-prompt': { type: 'boolean', default: false },
       timeout: { type: 'string', default: '5' },
+      // Used by `vitops setup all` on a new site: pick noreply@send.<host>, onboard it, record it.
+      'write-from': { type: 'boolean', default: false },
     },
     true,
   );
@@ -134,8 +157,9 @@ async function cmdEmailSetup(argv: string[]) {
   const dry = a.flag('dry');
   const check = a.flag('check');
 
-  const { candidates, dynamicNotes } = explicitDomain
+  const { candidates, dynamicNotes, proposed } = explicitDomain
     ? {
+        proposed: undefined as string | undefined,
         candidates: [
           {
             address: `noreply@${explicitDomain}`,
@@ -145,7 +169,7 @@ async function cmdEmailSetup(argv: string[]) {
         ],
         dynamicNotes: [],
       }
-    : gatherCandidates(cfg, a.path('src'));
+    : gatherCandidates(cfg, a.path('src'), a.flag('write-from'));
 
   if (candidates.length === 0)
     fail(
@@ -156,8 +180,8 @@ async function cmdEmailSetup(argv: string[]) {
   if (!cfToken && !dry) fail(CLOUDFLARE_TOKEN_HINT);
 
   const domains = [...new Set(candidates.map((c) => c.domain))];
-  const { states, failures } = await observeZones(cfToken, domains);
-  const emailPlan = planSendingDomains({ candidates, provider: 'cloudflare' }, states);
+  const { states, failures, absent } = await observeZones(cfToken, domains);
+  const emailPlan = planSendingDomains({ candidates, provider: 'cloudflare' }, states, absent);
 
   if (dry || check) {
     console.log(formatEmailPlan(emailPlan));
@@ -170,6 +194,11 @@ async function cmdEmailSetup(argv: string[]) {
     return;
   }
 
+  for (const d of deferredDomains(emailPlan)) {
+    console.log(`… ${d.domain}: ${d.onboard.detail}`);
+    recordDeferred({ step: 'email', detail: d.onboard.detail });
+  }
+
   const interactive = !a.flag('no-prompt') && Boolean(process.stdin.isTTY && process.stdout.isTTY);
   const timeoutMs = Number(a.str('timeout')) * 1000;
 
@@ -178,6 +207,10 @@ async function cmdEmailSetup(argv: string[]) {
   for (const d of emailPlan.domains) {
     if (d.onboard.action === 'skip') {
       results.push({ domain: d.domain, onboard: 'present', reminders: [] });
+      continue;
+    }
+    if (d.onboard.action === 'deferred') {
+      results.push({ domain: d.domain, onboard: 'deferred', reminders: [] });
       continue;
     }
     if (d.onboard.action === 'blocked') {
@@ -241,7 +274,25 @@ async function cmdEmailSetup(argv: string[]) {
   console.log(`\n${formatEmailSummary(results)}`);
   for (const n of dynamicNotes) console.log(n);
   for (const f of failures) console.error(`! ${f}`);
+
+  // Record the chosen sender once its domain is onboarded (or already was): the config then
+  // names the one sender that form notifications and EmDash's magic link both use.
+  if (proposed && !failed) {
+    const onboarded = results.some(
+      (r) =>
+        r.domain === proposed.split('@')[1] && (r.onboard === 'created' || r.onboard === 'present'),
+    );
+    if (onboarded) {
+      const w = patchJsonConfig(a.path('input'), (raw) => patchEmailFrom(raw, proposed));
+      console.log(
+        w.written
+          ? `✓ site.notifications.email.from = ${proposed}`
+          : `! add site.notifications.email.from = "${proposed}" yourself (${w.reason})`,
+      );
+    }
+  }
   if (failed) process.exit(1);
+  if (results.some((r) => r.onboard === 'deferred')) exitDeferred();
 }
 
 /**
@@ -284,15 +335,16 @@ async function cmdEmailCheck(argv: string[]) {
   }
 
   const domains = [...new Set(candidates.map((c) => c.domain))];
-  const { states, failures } = await observeZones(cfToken, domains);
-  const emailPlan = planSendingDomains({ candidates, provider: 'cloudflare' }, states);
+  const { states, failures, absent } = await observeZones(cfToken, domains);
+  const emailPlan = planSendingDomains({ candidates, provider: 'cloudflare' }, states, absent);
 
   for (const n of dynamicNotes) console.log(n);
+  for (const d of deferredDomains(emailPlan)) console.log(`… ${d.domain}: ${d.onboard.detail}`);
   for (const f of failures) console.error(`! ${f}`);
 
   const blocked = blockedDomains(emailPlan);
   if (blocked.length === 0) {
-    console.log(`✓ every from domain is onboarded`);
+    if (deferredDomains(emailPlan).length === 0) console.log(`✓ every from domain is onboarded`);
     return;
   }
   for (const b of blocked) console.error(`! ${b.domain}: ${b.onboard.detail}`);

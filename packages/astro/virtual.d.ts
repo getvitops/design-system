@@ -74,6 +74,9 @@ declare module 'virtual:getvitops/head' {
     // the banner must have a row for.
     ads: { enabled: boolean; properties: Record<string, unknown> } | null;
     turnstileSiteKey: string | null;
+    // `site.security.turnstile.required` (default true) and the contact details a failed spam check offers.
+    turnstileRequired: boolean;
+    turnstileContact: { phone: string | null; email: string | null };
   }
   const data: HeadData;
   export default data;

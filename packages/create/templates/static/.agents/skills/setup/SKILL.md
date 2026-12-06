@@ -38,10 +38,11 @@ gates, and where to stop. It does not restate the steps; read `SETUP.html`
 
 ## Hard stops — ask the human, do not attempt
 
-- **The Cloudflare API token.** No API can create one; there is no command to
-  run. Tell the user to create it at
-  <https://dash.cloudflare.com/profile/api-tokens> (Workers + D1 + R2 edit)
-  and run `gh secret set CLOUDFLARE_API_TOKEN`, then continue.
+- **The agency bootstrap token.** `vitops setup all` mints its own one-hour
+  Cloudflare token and the CI token from `VITOPS_CF_BOOTSTRAP_TOKEN` (a token
+  whose only permission is "API Tokens: Edit"). If it is not set and there is no
+  `CLOUDFLARE_API_TOKEN` either, ask the user for one; do not create tokens by
+  hand-driving the dashboard. Never print a token, and never put one in a file.
 - **The domain cutover** (`vitops setup domain`, stage 4b in `SETUP.html`).
   Uncommenting the custom-domain route and deploying overwrites the zone's DNS
   record at that instant — it takes an existing live site down. `setup domain`
@@ -57,6 +58,15 @@ gates, and where to stop. It does not restate the steps; read `SETUP.html`
   starting point from the config, not a reviewed policy. Generate it, tell the
   user it needs review, and stop — do not paste it into the admin or commit it
   yourself.
+
+## Deferred is not blocked
+
+A step reported as **deferred** (the sender email, DNS checks, the CI token's zone
+permissions, the default URL) is waiting for something that arrives later: usually
+the client's domain joining the Cloudflare account, or the first deploy. Nothing
+is wrong and `setup all` exits 0. Report the listed release condition to the user
+and rerun `vp exec vitops setup all` once it holds. Do not try to force a deferred
+step.
 
 ## If something is blocked
 

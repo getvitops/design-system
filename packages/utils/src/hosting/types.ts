@@ -9,13 +9,24 @@
  */
 
 /** What the operator wants provisioned, derived from the config + CLI flags. */
+/**
+ * `prod-first`: one `main` branch, one production worker (the emdash template). `dev-main`: the
+ * older flow, a `dev` integration branch and an isolated `-dev` worker, kept for the static
+ * template and for sites scaffolded before prod-first.
+ */
+export type HostingFlow = 'prod-first' | 'dev-main';
+
 export interface HostingSetup {
   platform: 'cloudflare' | 'node';
+  /** Default `prod-first`. */
+  flow?: HostingFlow | undefined;
   /** Repo name (also the D1/R2 name prefix), derived from `package.json`'s name. */
   projectName: string;
   repoVisibility: 'public' | 'private';
-  /** Whether the isolated dev D1 + R2 should be provisioned (cloudflare only). */
-  devResources: boolean;
+  /** Whether the D1 + R2 should be provisioned (the production pair, or the `-dev` pair under `dev-main`). */
+  resources: boolean;
+  /** Require an admin's approval before production deploys (needs GitHub Pro/Team when private). */
+  requireApproval?: boolean | undefined;
   /** GitHub `owner/repo`, once known — absent before `repo` has run. */
   repoNwo?: string | undefined;
 }
@@ -27,13 +38,19 @@ export interface HostingState {
   d1Present: boolean;
   d1Id?: string | undefined;
   r2Present: boolean;
+  /** The account's `workers.dev` subdomain (`<name>.<subdomain>.workers.dev`), when registered. */
+  workersSubdomain?: string | undefined;
+  /** `site.environments.production.defaultUrl` as configured. */
+  defaultUrl?: string | undefined;
+  /** `VITOPS_CF_BOOTSTRAP_TOKEN` is set, so a CI token can be minted instead of hand-made. */
+  bootstrapToken?: boolean | undefined;
   ghAuthed: boolean;
   originRemote?: string | undefined;
   repoNwo?: string | undefined;
   branches: string[];
   defaultBranch?: string | undefined;
   mainProtected: boolean;
-  /** `production`/`dev` environment names already present on the repo. */
+  /** Environment names (`production`, `stage`) already present on the repo. */
   environments: string[];
   /** Repo secret names already set (values are never readable via the API). */
   secretsPresent: string[];

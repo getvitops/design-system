@@ -7,8 +7,9 @@
  * the create response carries `secret`. The token needs the **Account > Turnstile > Edit**
  * permission (API reference names: `Turnstile Sites Write`, or `Account Settings Write`).
  *
- * As in `onboarding/cloudflare.ts` there is deliberately no update, rotate or delete verb:
- * the destructive operations are absent rather than guarded. `fetchImpl` is injected and
+ * As in `onboarding/cloudflare.ts` there is deliberately no rotate or delete verb, and the one
+ * update (`addWidgetDomains`) can only add hostnames: it reads the widget, unions the new names
+ * in and PUTs the result, so nothing a person added in the dashboard is dropped. `fetchImpl` is injected and
  * every call returns a structured result rather than throwing.
  */
 import type { WidgetSummary } from './types.ts';
@@ -121,4 +122,38 @@ export async function createWidget(
       message: cfError(res.status, body) + (res.status === 403 ? PERMISSION_HINT : ''),
     };
   return { ok: true, sitekey: body.result.sitekey, secret: body.result.secret };
+}
+
+/**
+ * Add hostnames to an existing widget. Reads the widget first and PUTs the union, so a hostname
+ * someone added by hand survives; name and mode are carried over unchanged. Never removes a domain.
+ */
+export async function addWidgetDomains(
+  token: string,
+  accountId: string,
+  sitekey: string,
+  add: string[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; domains?: string[]; message?: string }> {
+  const base = `${API}/accounts/${encodeURIComponent(accountId)}/challenges/widgets/${encodeURIComponent(sitekey)}`;
+  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+  const current = await fetchImpl(base, { headers });
+  const cur = await json<{ name: string; mode: string; domains?: string[] }>(current);
+  if (!current.ok || !cur.success || !cur.result)
+    return { ok: false, message: cfError(current.status, cur) };
+  const domains = [...new Set([...(cur.result.domains ?? []), ...add])];
+  if (domains.length > 10)
+    return { ok: false, message: `${domains.length} hostnames exceeds Cloudflare's limit of 10` };
+  const res = await fetchImpl(base, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ name: cur.result.name, mode: cur.result.mode, domains }),
+  });
+  const body = await json<unknown>(res);
+  if (!res.ok || !body.success)
+    return {
+      ok: false,
+      message: cfError(res.status, body) + (res.status === 403 ? PERMISSION_HINT : ''),
+    };
+  return { ok: true, domains };
 }

@@ -18,11 +18,11 @@
  */
 import { list, type PolicyVars } from '../derive.ts';
 import { caslSection } from './casl.ts';
-import { bullets, QC_REVIEW_NOTICE, REVIEW_NOTICE, updatedLine } from './shared.ts';
+import { bullets, QC_REVIEW_NOTICE, REVIEW_NOTICE, updatedLine, urlLink } from './shared.ts';
 
 export function privacyQc(v: PolicyVars): string {
   return `# Privacy Policy
-${updatedLine(v)}
+${updatedLine(v.lastUpdated)}
 ${REVIEW_NOTICE}
 ${QC_REVIEW_NOTICE}
 
@@ -167,7 +167,8 @@ function providersSection(v: PolicyVars): string {
 
 ${bullets(
   v.processors.map(
-    (p) => `${p.name}, for ${p.purpose}${p.privacyUrl ? ` (privacy policy: ${p.privacyUrl})` : ''}`,
+    (p) =>
+      `${p.name}, for ${p.purpose}${p.privacyUrl ? ` (privacy policy: ${urlLink(p.privacyUrl)})` : ''}`,
   ),
 )}`;
 }

@@ -33,12 +33,14 @@ Public pages render on demand in the Worker and are cached at the edge. **A publ
 deploy**: it purges the cache tags of what changed, so the change is live on the next request. A
 deploy ships code only.
 
-- **Every public route sets its cache hint.** `index.astro`, `[...slug].astro` and
-  `landings/[slug].astro` call `setPageCache(Astro, cacheHint)` (from `@getvitops/emdash/astro`)
-  with the `cacheHint` their EmDash query returned (`getEmDashEntry`, `getEmDashCollection`), before
-  handling a miss so publishing a missing entry purges its cached 404. A route that skips it is
-  cached under its route rule's lifetime with no tags, so a publish does not reach it. Do not
-  hand-set a long `Cache-Control` instead.
+- **Every public route sets its cache hint.** Use `loadEntryPage(Astro, 'pages', slug)` (single
+  entry, rewrites a miss to `/404`) or `loadEntry(Astro, collection, slug)` (entry or `null`) from
+  `@getvitops/emdash/astro`: each queries, tags the response and handles a miss in the one order that
+  works, setting the hint before the miss so publishing a missing entry purges its cached 404. A
+  route that lists entries (`getEmDashCollection`) passes that query's `cacheHint` to
+  `setPageCache(Astro, cacheHint)` itself. A route that skips the hint is cached under its route
+  rule's lifetime with no tags, so a publish does not reach it. Do not hand-set a long
+  `Cache-Control` instead.
 - **The cache is configured in one place.** `vitopsHosting()` returns `cache` (the provider:
   `cacheCloudflare()` on Workers, `memoryCache()` on Node) and `routeRules` (the lifetimes);
   `astro.config.mjs` passes both to `defineConfig`. The long `maxAge` only bounds staleness if a
@@ -54,6 +56,12 @@ deploy ships code only.
     `designSavePurge()` middleware (`src/middleware.ts`) invalidates it after a successful save, and
     the `ds-overrides` style is `html:root{…}` so an editor's value beats a token the site restates
     in its own `:root`.
+- **There is no cache warming.** The first visitor after a publish pays one on-demand render.
+  `content:afterPublish` is not a place to warm it: EmDash runs that hook deferred from inside the
+  publish handler and purges the tags after the handler returns (and a scheduled publish purges from
+  the cron driver's `onPublished`), so a warm request from the hook can land before the purge and
+  re-cache the stale page. A real warm step would sit after the purge, on both the REST and the
+  scheduled path; nobody has measured a first-render cost worth that.
 - **Don't prerender a public route.** `export const prerender = true` and `getStaticPaths` freeze
   widget areas, the design-system override and content at build time and bring back "a publish needs
   a rebuild". The scaffold ships none; `404.astro` is on demand so content routes can
@@ -99,15 +107,27 @@ search engines to 404s while the site serves `/<slug>`. The check that used to w
   outside the CMS with git dates, and nothing when there are none. `vitops search notify` finds both and
   prints why each is submitted. Needs a full git clone in CI (`fetch-depth: 0`). A second `Sitemap:`
   line can go in Settings → SEO → robots.txt; EmDash only appends its own when none is present.
+- **`robots.txt` is EmDash's, not `public/`'s.** EmDash serves `/robots.txt` from a route that
+  follows the database's `staging` setting, so a stage worker is `Disallow: /` and production is not,
+  from the same build. A `public/robots.txt` is served before any route and pins one answer into
+  both workers, so `vitops()` writes none on an EmDash site and warns when one exists. Extra rules go
+  in Settings → SEO → robots.txt. `vitops setup domain --check` fetches `/robots.txt` and the home
+  page and warns when the config, the file and the robots meta disagree.
+- **First deploy stops at `EMDASH_TARGET_FINGERPRINT`.** The migration step refuses a target nobody
+  has confirmed. The preflight step before it fails early and prints the exact
+  `gh variable set EMDASH_TARGET_FINGERPRINT --env <environment> --body <fingerprint>`; check that the
+  account and database in the inspect step above it are the ones you expect before running it.
 - Clear a stuck D1 migration lock with `vp exec emdash migrate --take-over-lock <id>` (needs
   `--expected-target-fingerprint` non-interactively).
 
 ## Legal pages and the audit
 
-- The sample `/terms` and `/privacy` pages are short placeholders. To replace them, fill in
-  `vitops.json`'s `organization`/`site.legal`, run
-  `vp exec vitops legal --format portable-text --out ./legal`, and paste each document into the page
-  in the admin. The output still needs review before launch.
+- `/privacy`, `/terms`, `/cookies` and `/accessibility` are generated from `vitops.json`'s
+  `organization` and `site.legal` on every request: there is nothing to paste. Fix a wrong policy by
+  correcting the config. An EmDash page at the same slug replaces the generated one.
+- Each shows a review notice until an admin marks it reviewed under **Legal pages** in the admin;
+  editing the config so the text changes takes the mark off. Never mark one reviewed on a client's
+  behalf: the point is that a person has read it.
 - `vitops audit` needs optional packages and a browser, checked before it starts a server:
   `vp add -D @axe-core/playwright lighthouse && vp exec playwright install chromium`
   (`playwright` itself is already a devDependency). Its page list is the built sitemap, then the

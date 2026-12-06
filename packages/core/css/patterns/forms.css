@@ -260,6 +260,13 @@ input[type='color'] {
     opacity: 1;
     transform: scale(1);
   }
+  /* A radio's mark: a dot, not a tick. */
+  .custom-check__indicator--dot {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
   .custom-check__indicator--indeterminate {
     display: none;
     inline-size: 0.5rem;

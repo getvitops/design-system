@@ -86,3 +86,56 @@ describe('<wc-turnstile> status region', () => {
     expect(status.hasAttribute('hidden')).toBe(false);
   });
 });
+
+const REQUIRED_MARKUP = `
+  <form action="/send" method="post">
+    <input name="email" />
+    <wc-turnstile sitekey="0x4AAAAAAAbcdefGHIJ" required contact-phone="613-555-0123" contact-email="hi@acme.ca">
+      <p data-turnstile-fallback>The spam check needs JavaScript.</p>
+    </wc-turnstile>
+    <button>Send</button>
+  </form>`;
+
+async function mountRequired() {
+  document.body.innerHTML = REQUIRED_MARKUP;
+  await new Promise((r) => requestAnimationFrame(r));
+  const form = document.querySelector('form') as HTMLFormElement;
+  const el = document.querySelector('wc-turnstile') as HTMLElement;
+  return { form, el };
+}
+
+describe('<wc-turnstile required> when the script cannot load', () => {
+  it('says the form cannot be sent, names a retry and the contact details, and keeps holding', async () => {
+    const { form, el } = await mountRequired();
+    const requestSubmit = vi.fn();
+    form.requestSubmit = requestSubmit;
+    form.querySelector('input')!.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(submit(form).defaultPrevented).toBe(true); // held while loading
+    await scriptFails();
+    const status = el.querySelector('.turnstile__status')!;
+    expect(status.textContent).toContain('cannot be sent right now');
+    expect(status.textContent).not.toContain('will be sent without it');
+    expect(status.querySelector('a[href="tel:6135550123"]')).not.toBeNull();
+    expect(status.querySelector('a[href="mailto:hi@acme.ca"]')).not.toBeNull();
+    const retry = el.querySelector<HTMLButtonElement>('.turnstile__retry')!;
+    expect(retry.hidden).toBe(false);
+    // The held submit is not replayed, and a new one is still refused.
+    expect(requestSubmit).not.toHaveBeenCalled();
+    expect(submit(form).defaultPrevented).toBe(true);
+  });
+
+  it('Try again hides itself and loads the check once more', async () => {
+    const { form, el } = await mountRequired();
+    form.querySelector('input')!.dispatchEvent(new Event('focusin', { bubbles: true }));
+    await scriptFails();
+    const retry = el.querySelector<HTMLButtonElement>('.turnstile__retry')!;
+    retry.click();
+    expect(retry.hidden).toBe(true);
+    expect(el.querySelector('.turnstile__status')!.textContent).toContain('again');
+  });
+
+  it('renders no retry button when the check is not required', async () => {
+    const { el } = await mount();
+    expect(el.querySelector('.turnstile__retry')).toBeNull();
+  });
+});

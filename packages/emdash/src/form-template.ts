@@ -52,7 +52,13 @@ export function formTemplateFromBlock(block: unknown): FormTemplate {
   });
   const fields = resolveFields(rows, subscribeReserved(subscribe)).map((f) => ({
     name: f.name,
-    type: f.type === 'checkboxes' ? ('checkbox' as const) : f.type,
+    // A radio group is a choose-one question like a select, and the policy describes both alike.
+    type:
+      f.type === 'checkboxes'
+        ? ('checkbox' as const)
+        : f.type === 'radio'
+          ? ('select' as const)
+          : f.type,
     label: f.label,
     ...(f.required ? { required: true } : {}),
     ...(f.options.length ? { options: f.options.map((o) => ({ label: o, value: o })) } : {}),

@@ -9,7 +9,14 @@ import { describe, expect, it, vi } from 'vitest';
 // @ts-ignore: `.astro` modules have no declaration under the plain tsconfig.
 import ContactForm from './ContactForm.astro';
 
-const head = vi.hoisted(() => ({ turnstileSiteKey: null as string | null }));
+const head = vi.hoisted(
+  () =>
+    ({ turnstileSiteKey: null }) as {
+      turnstileSiteKey: string | null;
+      turnstileRequired?: boolean;
+      turnstileContact?: { phone: string | null; email: string | null };
+    },
+);
 vi.mock('virtual:getvitops/head', () => ({ default: head }));
 
 async function render(props: Record<string, unknown> = {}, path = '/contact/') {
@@ -63,6 +70,24 @@ describe('<ContactForm />', () => {
     expect(html).toContain('Thanks. Your message has been sent.');
   });
 
+  it('puts the notices after the form, so the rhythm gives the form no margin from them', async () => {
+    const html = await render();
+    expect(html.indexOf('<form')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="form-sent"')).toBeGreaterThan(html.indexOf('</form>'));
+    expect(html.indexOf('id="form-error"')).toBeGreaterThan(html.indexOf('</form>'));
+  });
+
+  it('renders a radio group as one fieldset of radios sharing a name, required on each', async () => {
+    const html = await render({
+      fields: [{ label: 'Plan', type: 'radio', options: 'Basic\nPro', required: true }],
+    });
+    expect(html).toContain('<legend class="form-group__label">');
+    expect(html.match(/<input type="radio" name="plan"/g)).toHaveLength(2);
+    expect(html).toContain('value="Pro"');
+    expect(html.match(/required/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(html).toContain('custom-check__indicator--dot');
+  });
+
   it('emits no Turnstile widget, and no third-party reference, without a site key', async () => {
     head.turnstileSiteKey = null;
     const html = await render();
@@ -75,6 +100,31 @@ describe('<ContactForm />', () => {
     expect(await render()).toContain('<wc-turnstile sitekey="0xSITE"');
     expect(await render({ turnstileSiteKey: '0xOTHER' })).toContain('sitekey="0xOTHER"');
     expect(await render({ turnstileSiteKey: null })).not.toContain('wc-turnstile');
+  });
+
+  it('renders the widget as required, with the organization contact, by default', async () => {
+    head.turnstileSiteKey = '0xSITE';
+    head.turnstileRequired = true;
+    head.turnstileContact = { phone: '613-555-0123', email: 'hi@acme.ca' };
+    const html = await render();
+    expect(html).toContain('required');
+    expect(html).toContain('contact-phone="613-555-0123"');
+    expect(html).toContain('contact-email="hi@acme.ca"');
+  });
+
+  it('omits required and the contact details when the site does not require the check', async () => {
+    head.turnstileSiteKey = '0xSITE';
+    head.turnstileRequired = false;
+    head.turnstileContact = { phone: '613-555-0123', email: 'hi@acme.ca' };
+    const html = await render();
+    const tag = /<wc-turnstile[^>]*>/.exec(html)![0];
+    expect(tag).not.toContain('required');
+    expect(tag).not.toContain('contact-');
+    expect(
+      /<wc-turnstile[^>]*\brequired/.exec(await render({ turnstileRequired: true })),
+    ).not.toBeNull();
+    delete head.turnstileRequired;
+    delete head.turnstileContact;
   });
 
   it('only posts to a same-site path, so the action cannot be pointed off-site', async () => {

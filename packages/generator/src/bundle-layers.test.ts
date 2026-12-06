@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,6 +114,30 @@ describe.skipIf(!hasAssets)('css bundle cascade layers', () => {
     // layer, so a consumer's own reset — unlayered, or in a layer they declare
     // before vitops.base — still wins.
     expect(layerOf(css, 'box-sizing:border-box')).toBe('vitops.base');
+  });
+
+  it('hides `hidden` elements in base, whatever display a pattern sets', async () => {
+    const css = await bundle();
+    expect(layerOf(css, '[hidden]:where(')).toBe('vitops.base');
+    // `!important`, so it beats a layered pattern's `display: flex` (important declarations invert layer
+    // order, and base is the earliest layer) and `until-found` is exempt (it hides by content-visibility).
+    expect(css).toMatch(
+      /\[hidden\]:where\(:not\(\[hidden=?["']?until-found["']?\]\)\)\{display:none!important\}/,
+    );
+  });
+
+  it('no pattern restates the reset: `[hidden]` is global, not patched per component', () => {
+    const patterns = join(HERE, '..', '..', 'core', 'css', 'patterns');
+    const offenders = readdirSync(patterns)
+      .filter((f) => f.endsWith('.css'))
+      .flatMap((f) =>
+        [
+          ...readFileSync(join(patterns, f), 'utf8').matchAll(
+            /[^{}]*\[hidden\][^{}]*\{[^}]*display:\s*none/g,
+          ),
+        ].map((m) => `${f}: ${m[0].trim().slice(0, 60)}`),
+      );
+    expect(offenders).toEqual([]);
   });
 
   it('ranks a colour utility above a pattern — the whole point', async () => {

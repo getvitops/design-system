@@ -225,19 +225,19 @@ each pattern is `packages/generator/src/tiers.ts` — see
 
 ## 2.1 Repo map
 
-| Path                 | What's in it                                                                                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/`          | The eight workspace packages                                                                                                                                                    |
-| `site/`              | The public docs site (private, isolated from the release DAG)                                                                                                                   |
-| `lib/`               | `build-theme.ts` (dogfoods the generator), `deploy.ts` (rsync/symlink)                                                                                                          |
-| `src/`               | **Only** `design-system.json` — this repo's dev/example config                                                                                                                  |
-| `bricks/`            | `load.php` + `elements/*.php` (13 Bricks elements). No `packages/bricks` yet.                                                                                                   |
-| `docs/`              | The OKF documentation bundle — **generated and tracked**                                                                                                                        |
-| `dist/`              | The deployable Bricks payload — gitignored                                                                                                                                      |
-| `public/`            | The repo's own favicon set                                                                                                                                                      |
-| `index.html`         | Human/local-dev docsite; dogfoods the built `css` format                                                                                                                        |
-| `.changeset/`        | Changesets config (the `fixed` group lives here)                                                                                                                                |
-| `.github/workflows/` | `ci.yml`; `site-{ci,deploy-static,deploy-emdash,promote}.yml` (reusable, `@v1`); `deploy-{dev,prod}.yml` + `promote.yml` (this repo's own docs deploy); `release-workflows.yml` |
+| Path                 | What's in it                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/`          | The eight workspace packages                                                                                                                                         |
+| `site/`              | The public docs site (private, isolated from the release DAG)                                                                                                        |
+| `lib/`               | `build-theme.ts` (dogfoods the generator), `deploy.ts` (rsync/symlink)                                                                                               |
+| `src/`               | **Only** `design-system.json` — this repo's dev/example config                                                                                                       |
+| `bricks/`            | `load.php` + `elements/*.php` (13 Bricks elements). No `packages/bricks` yet.                                                                                        |
+| `docs/`              | The OKF documentation bundle — **generated and tracked**                                                                                                             |
+| `dist/`              | The deployable Bricks payload — gitignored                                                                                                                           |
+| `public/`            | The repo's own favicon set                                                                                                                                           |
+| `index.html`         | Human/local-dev docsite; dogfoods the built `css` format                                                                                                             |
+| `.changeset/`        | Changesets config (the `fixed` group lives here)                                                                                                                     |
+| `.github/workflows/` | `ci.yml`; `site-{ci,deploy-static,deploy-emdash,promote}.yml` (reusable, `@v1`); `deploy-prod.yml` (this repo's own docs deploy, prod only); `release-workflows.yml` |
 
 **The root `package.json` has no `scripts` block.** Everything goes through `vp run <task>`
 (`vite-plus`). The root depends on `@getvitops/generator` as a workspace dev dep — that's the
@@ -297,21 +297,21 @@ copies. `site.seo` follows the same rule (ADR-0002): `SeoSchema` is in `@getvito
 
 ### `packages/generator/src/`
 
-| File                | Purpose                                                                                                                                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`          | Public API barrel + `defaultConfig()` (the `vitops init` starter)                                                                                                             |
-| `generate.ts`       | The generator. Also owns `CSS_LAYERS`, `CHUNK_LAYER`, `TAILWIND_SKIP`, `roleColorUtilities`                                                                                   |
-| `schema.ts`         | The `design-system.json` schema in `zod/mini` — **the single source of truth**                                                                                                |
-| `config.ts`         | The three-section umbrella config; `resolveConfig`, `resolveInput`/`isConfig`, `JURISDICTIONS`, `AD_PROVIDERS`                                                                |
-| `tokens.ts`         | OKLCH palette expansion on a shared lightness ladder + the semantic token grammar                                                                                             |
-| `token-refs.ts`     | Every authored `var(--…)` must resolve to a token we emit; also `movedTokens` for `lint --fix`                                                                                |
-| `tiers.ts`          | The authored tier manifest — which tiers provide each pattern, and the `use` line                                                                                             |
-| `layer-contract.ts` | One class, one classification — asserted twice so css and tailwind can't drift                                                                                                |
-| `shared.ts`         | Constants shared by `generate.ts` and `docs.ts` (a direct import would be a cycle)                                                                                            |
-| `docs.ts`           | `generateDocs()` — the OKF bundle, incl. a small PHP parse of the Bricks elements                                                                                             |
-| `design-md.ts`      | The `design` format — `DESIGN.md`                                                                                                                                             |
-| `icons-sprite.ts`   | `buildIconSprite`, `spriteId` — the `<use href="…#id">` grammar                                                                                                               |
-| `legal/`            | `index.ts` · `derive.ts` (config facts → `PolicyVars`) · `providers.ts` · `render.ts` (closed markdown subset) · `templates/{index,shared,privacy.ca,terms.ca,cookies.ca}.ts` |
+| File                | Purpose                                                                                                                                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`          | Public API barrel + `defaultConfig()` (the `vitops init` starter)                                                                                                                                                                       |
+| `generate.ts`       | The generator. Also owns `CSS_LAYERS`, `CHUNK_LAYER`, `TAILWIND_SKIP`, `roleColorUtilities`                                                                                                                                             |
+| `schema.ts`         | The `design-system.json` schema in `zod/mini` — **the single source of truth**                                                                                                                                                          |
+| `config.ts`         | The three-section umbrella config; `resolveConfig`, `resolveInput`/`isConfig`, `JURISDICTIONS`, `AD_PROVIDERS`                                                                                                                          |
+| `tokens.ts`         | OKLCH palette expansion on a shared lightness ladder + the semantic token grammar                                                                                                                                                       |
+| `token-refs.ts`     | Every authored `var(--…)` must resolve to a token we emit; also `movedTokens` for `lint --fix`                                                                                                                                          |
+| `tiers.ts`          | The authored tier manifest — which tiers provide each pattern, and the `use` line                                                                                                                                                       |
+| `layer-contract.ts` | One class, one classification — asserted twice so css and tailwind can't drift                                                                                                                                                          |
+| `shared.ts`         | Constants shared by `generate.ts` and `docs.ts` (a direct import would be a cycle)                                                                                                                                                      |
+| `docs.ts`           | `generateDocs()` — the OKF bundle, incl. a small PHP parse of the Bricks elements                                                                                                                                                       |
+| `design-md.ts`      | The `design` format — `DESIGN.md`                                                                                                                                                                                                       |
+| `icons-sprite.ts`   | `buildIconSprite`, `spriteId` — the `<use href="…#id">` grammar                                                                                                                                                                         |
+| `legal/`            | `index.ts` (also the Worker-safe `@getvitops/generator/legal` entry) · `derive.ts` (config facts → `PolicyVars`) · `providers.ts` · `render.ts` (closed markdown subset) · `templates/{index,shared,privacy.ca,terms.ca,cookies.ca}.ts` |
 
 `scripts/prepare.mjs` populates `assets/` (gitignored, but shipped in `files`): core's `css/` +
 built `dist/*.js`, the repo's `bricks/`, plus `schema.json` and `config.schema.json`.
@@ -485,7 +485,7 @@ then regenerate.
 
 `.github/workflows/issue-triage.yml` runs a read-only Claude triage over new issues (see AGENTS.md's "Issue reporting and triage"); its instructions are `.github/triage/prompt.md`.
 
-`.github/workflows/deploy-dev.yml` / `deploy-prod.yml` build `site/` and deploy to Cloudflare
+`.github/workflows/deploy-prod.yml` builds `site/` and deploy to Cloudflare
 Workers static assets at `docs.vitops.ca` (apex custom domain configured in `site/wrangler.jsonc`,
 which is what lets the integration's absolute asset paths resolve with no Astro `base`).
 The old GitHub Pages workflow (`docs.yml`) was deleted after the Cloudflare prod deploy succeeded.

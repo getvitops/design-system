@@ -62,7 +62,45 @@ surface every consumer has regardless of stack:
 | **any stack** | `vitops legal [--doc <name>] [--format md\|html\|portable-text] [--out <dir>]` — stdout without `--out`. Hugo, Eleventy, a hand-built WP theme need no integration code.                                                                                            |
 | **WordPress** | `generate({ site })` also emits `dist/legal/*.html`; `bricks/load.php` registers `[vitops_legal doc="privacy"]`, whose `doc` is matched against a fixed allowlist (it lands in a filesystem read). `legal.test.ts` drift-guards that allowlist against `DOC_SLUGS`. |
 | **Astro**     | `vitops({ legal: { input, out } })` — a sibling of `css`, not a widening of it. Runs inside `@getvitops/vite`'s `run()` so it regenerates on config change; writes markdown to a content collection. No route injection (nothing in the repo does that).            |
-| **EmDash**    | `--format portable-text`, pasted into the admin. The scaffolded seed keeps its short, obviously-unfinished placeholders on purpose — a full generated policy for a fictional business is likelier to ship unread.                                                   |
+| **EmDash**    | Rendered at request time by `<LegalPage>` (`@getvitops/emdash/astro`); see "Rendering and review on EmDash" below. `--format portable-text` still works for a site that wants the text in the CMS.                                                                  |
 
 Every document opens with a non-optional review banner. These are rendered from a template by
 a build tool; the one failure mode with real consequences is a consumer publishing one as-is.
+
+## Rendering and review on EmDash
+
+The scaffolded EmDash site has **no seeded legal pages**. `[...slug].astro` looks for an entry at the
+slug first (an editor-written page always wins: a lawyer's text overrides the generated one), then
+falls back to `resolveLegalDoc(config, slug)`, which renders the enabled document for that route.
+The page carries the `legal` cache tag. The template's `vitops.json` enables all four documents, with
+a placeholder email and canonical domain, because `validateConfig` refuses an enabled document with no
+contact or canonical URL.
+
+`@getvitops/generator/legal` is its own entry for this: it is what a Worker imports at request time,
+so it reaches no `node:*`, lightningcss or parse5 (`legal-worker-safe.test.ts` walks the built graph;
+`legal/` imports `@getvitops/utils/content` and `/url`, never the barrel).
+
+**Review is bound to the text.** `renderBody()` is the document minus its review banners (removed by exact
+match on `REVIEW_NOTICE` / `QC_REVIEW_NOTICE`); the plugin stores `{ hash, reviewedAt, reviewedBy }` per
+document under the `legalReview` plugin setting, where the hash is the SHA-256 of that body. A document is
+`reviewed` while the stored hash equals the current one, `changed` when it does not, `unreviewed` when
+nothing is stored. Three consequences worth keeping:
+
+- **A click never outlives the text it approved.** Edit the config so the prose differs and the page
+  goes back to a notice. The hash excludes the banners so showing or hiding one cannot change it.
+- **The admin sends the hash it displayed.** `POST /_emdash/api/plugins/vitops/legal { doc, hash }`
+  refuses with 409 when the live hash differs, so approving text nobody read is not possible by race.
+- **Admin only.** The route needs `plugins:manage`: marking reviewed is the one action here that changes
+  what visitors see. `designSavePurge()` invalidates the `legal` tag on a successful POST, because a plugin
+  route has no cache handle.
+
+Notices, so a pending document is seen: the public page shows a warning callout (and
+`data-legal-review="pending|changed|reviewed"`), the admin has a **Legal pages** page and a dashboard widget
+listing what needs review, and `vitops audit` / `vitops setup domain --check` warn from the served
+attribute. They only warn: an unreviewed policy is a person's decision, not a build failure.
+
+**Each document prints its own date, in one format.** `terms` and the cookie notice read their own
+`lastUpdated` (`site.legal.termsOfService.lastUpdated`, `site.legal.cookieConsent.lastUpdated`), never the
+privacy policy's; a document with no date prints none. `longDate()` and `updatedLine()` in
+`templates/shared.ts` are the one formatter. Contact emails and provider privacy URLs render as links in every
+document (`link()` / `urlLink()`).

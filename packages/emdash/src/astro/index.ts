@@ -12,6 +12,7 @@ import { resolveTheme } from './blocks/tone.ts';
 export { rootAttrs } from './blocks/attrs.ts';
 export { DESIGN_SAVE_PATH, DESIGN_TAG, designSavePurge, setPageCache } from './cache.ts';
 export type { CacheContext, CacheHintLike } from './cache.ts';
+export { loadEntry, loadEntryPage } from './entry-page.ts';
 import WidgetArea from './blocks/WidgetArea.astro';
 import Accordion from './blocks/Accordion.astro';
 import ActionLink from './blocks/ActionLink.astro';
@@ -87,6 +88,13 @@ export const blockComponents = {
 export const blockTypeComponents = {
   vitops_section: Section,
 };
+
+/**
+ * The generated legal pages: `resolveLegalDoc(config, slug)` finds the document served at a slug
+ * (and its review state); `<LegalPage document={…} />` renders it. See `../legal.ts`.
+ */
+export { resolveLegalDoc, LEGAL_TAG } from './legal.ts';
+export { default as LegalPage } from './LegalPage.astro';
 
 /** Renders a `portableText` field and turns `vitops_band` markers into sections around the blocks after them. */
 export { default as VitopsContent } from './VitopsContent.astro';

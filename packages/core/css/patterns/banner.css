@@ -63,13 +63,6 @@
   }
 }
 
-/* `.banner`'s own `display: flex` and the UA `[hidden] { display: none }` are
-   both 0-1-0 — a tie the author sheet wins on source order, so a hidden
-   banner would render anyway. Name `[hidden]` explicitly so it always wins. */
-.banner[hidden] {
-  display: none;
-}
-
 /*
  * `<wc-dismissable>` wraps a banner or notification — block content — and animates its own
  * opacity/scale on dismiss, so it needs a box of its own: `display: contents` would drop

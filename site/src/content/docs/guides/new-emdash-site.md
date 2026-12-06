@@ -129,17 +129,25 @@ xdg-open SETUP.html   # or: open SETUP.html
 per step. In order:
 
 1. **Host** — Cloudflare Workers by default.
-2. **GitHub repo + branch policy** — `vp exec vitops setup repo`. `dev` is the unprotected integration
-   branch; `main` is production, protected, and reached only through the promote workflow.
-3. **Hosting resources** — `vp exec vitops setup hosting`: the isolated dev D1 database and R2 bucket, and the
-   repo secrets. You create the Cloudflare API token by hand; no API can mint one.
+2. **GitHub repo + branch policy** — `vp exec vitops setup repo`. An EmDash site is prod-first: `main` is the
+   only branch and deploys the production worker, on its `*.workers.dev` hostname until the domain is cut over.
+   A `stage` worker is optional (`vp exec vitops setup stage`).
+3. **Hosting resources** — `vp exec vitops setup hosting`: the production D1 database and R2 bucket, the D1 id
+   pinned in `wrangler.jsonc`, the worker's `workers.dev` hostname recorded as
+   `site.environments.production.defaultUrl`, and the repo secrets.
+   With `VITOPS_CF_BOOTSTRAP_TOKEN` set (a Cloudflare token whose only permission is "API Tokens: Edit") the CI
+   token is minted for you; otherwise you create it by hand. `vp exec vitops setup all` runs this, Turnstile,
+   sender email and the CRM connection in one pass, and never stops on a domain you do not control yet: steps
+   that wait for the zone are reported as deferred and a rerun picks them up.
 4. **Domain strategy** — go live on `*.workers.dev` first, with `robots: noindex,nofollow`. The custom-domain
    cutover is a separate, deliberate step that takes any existing site at that domain offline the moment
    you deploy.
 5. **Configuration** — fill in `vitops.json` fully.
 6. **Search Console, ads, sender email** — `vp exec vitops setup search`, `setup ads`, `email setup`.
-7. **Legal** — generate the privacy policy, terms and cookie notice from your config
-   (`vp exec vitops legal --format portable-text`), then have them reviewed before publishing.
+7. **Legal** — the privacy policy, terms, cookie notice and accessibility statement are generated
+   from your config at `/privacy`, `/terms`, `/cookies` and `/accessibility`. Fill in `organization`
+   and `site.legal`, have each document reviewed, then mark it reviewed under **Legal pages** in the
+   admin. Until then visitors see a review notice.
 8. **Launch gates** — robots, canonical domain, favicons, lint, typecheck, the production approval.
 
 An agent can work the same list autonomously through `.agents/skills/setup/`. It stops at the steps that

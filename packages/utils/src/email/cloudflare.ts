@@ -52,7 +52,15 @@ export async function findZoneForHost(
   token: string,
   host: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ ok: boolean; status: number; zoneId?: string; zoneName?: string; message?: string }> {
+): Promise<{
+  ok: boolean;
+  status: number;
+  zoneId?: string;
+  zoneName?: string;
+  message?: string;
+  /** The lookup worked and no zone matched: distinct from a failed lookup. */
+  absent?: boolean;
+}> {
   const labels = host.split('.');
   let lastStatus = 0;
   for (let i = 0; i <= labels.length - 2; i++) {
@@ -70,6 +78,7 @@ export async function findZoneForHost(
   return {
     ok: false,
     status: lastStatus,
+    absent: true,
     message: `no Cloudflare zone found for "${host}" or any parent domain (is it in this account, and does the token carry Zone:Read?)`,
   };
 }

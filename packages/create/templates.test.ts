@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import { validateConfig } from '@getvitops/generator';
+import { resolveConfig, validateConfig } from '@getvitops/generator';
+import { LEGAL_PATHS, enabledDocs } from '@getvitops/generator/legal';
 // @ts-ignore — a cross-package source import; `allowImportingTsExtensions` is off here.
 import { CONSENT_STUB, THEME_SCRIPT } from '../astro/src/inline-scripts.ts';
 // @ts-ignore — a cross-package source import; `allowImportingTsExtensions` is off here.
@@ -274,8 +275,9 @@ describe.each(templateNames)('template %s workflows', (name) => {
     expect(readdirSync(reusable)).toContain(uses![1]);
   });
 
-  it('carries the main → dev back-merge caller', () => {
-    expect(readdirSync(dir)).toContain('backmerge.yml');
+  it('carries the back-merge caller only where there is a dev branch to merge into', () => {
+    // The emdash template is prod-first: one branch, so nothing to back-merge.
+    expect(readdirSync(dir).includes('backmerge.yml')).toBe(name !== 'emdash');
   });
 });
 
@@ -299,18 +301,44 @@ describe('emdash seed menus', () => {
     expect(primary.items.map((i) => i.url)).toEqual(['/contact']);
   });
 
-  it('points footer-legal at the three `vitops legal` documents', () => {
+  it('points footer-legal at the four generated legal documents', () => {
     const legal = seed.menus.find((m) => m.name === 'footer-legal')!;
-    expect(legal.items.map((i) => i.url)).toEqual(['/privacy', '/terms', '/cookies']);
+    expect(legal.items.map((i) => i.url)).toEqual([
+      '/privacy',
+      '/terms',
+      '/cookies',
+      '/accessibility',
+    ]);
   });
 
-  it('resolves every menu item to a seeded page', () => {
+  it('seeds no placeholder legal pages: the platform generates them', () => {
+    expect(seed.content.pages.map((p) => p.slug)).not.toEqual(expect.arrayContaining(['privacy']));
+    for (const slug of ['privacy', 'terms', 'cookies', 'accessibility'])
+      expect(seed.content.pages.map((p) => p.slug)).not.toContain(slug);
+  });
+
+  it('resolves every menu item to a seeded page or a generated legal page', () => {
     const slugs = new Set(seed.content.pages.map((p) => p.slug));
+    const generated = new Set(Object.values(LEGAL_PATHS));
     for (const menu of seed.menus)
       for (const item of menu.items) {
+        if (generated.has(item.url)) continue;
         const slug = item.url === '/' ? 'home' : item.url.slice(1);
         expect(slugs.has(slug), `${menu.name}: ${item.url} has no seeded page`).toBe(true);
       }
+  });
+
+  it('enables every document a footer-legal link points at, so none of them 404s', () => {
+    const cfg = resolveConfig(
+      JSON.parse(readFileSync(join(TEMPLATES, 'emdash', 'vitops.json'), 'utf8')),
+    );
+    expect(enabledDocs(cfg).sort()).toEqual(['accessibility', 'cookies', 'privacy', 'terms']);
+  });
+
+  it('renders the generated pages from [...slug].astro and mounts the Legal admin page', () => {
+    const read = (file: string) => readFileSync(join(TEMPLATES, 'emdash', file), 'utf8');
+    expect(read('src/pages/[...slug].astro')).toMatch(/resolveLegalDoc\(config, slug\)/);
+    expect(read('astro.config.mjs')).toMatch(/legal: true/);
   });
 });
 
@@ -350,9 +378,8 @@ describe('emdash template landing pages', () => {
 
   it('renders it through the plugin’s block-type map, on demand and cache-tagged', () => {
     const route = read('src/pages/landings/[slug].astro');
-    expect(route).toContain("getEmDashEntry('landings', slug)");
+    expect(route).toContain("loadEntryPage(Astro, 'landings', Astro.params.slug)");
     expect(route).toContain('blockTypeComponents');
-    expect(route).toContain('setPageCache(Astro, cacheHint)');
     expect(route).not.toContain('prerender = true');
     expect(route).toContain('page.data.layout');
   });
@@ -376,9 +403,13 @@ describe('emdash template rendering mode', () => {
   );
 
   it.each(['index', '[...slug]', 'landings/[slug]'])(
-    'src/pages/%s.astro sets its cache hint',
+    'src/pages/%s.astro tags its response with the entry’s cache hint',
     (page) => {
-      expect(read(`src/pages/${page}.astro`)).toContain('setPageCache(Astro, cacheHint)');
+      // `loadEntry`/`loadEntryPage` query, tag and handle a miss in the one correct order, so a route
+      // that uses either cannot forget the hint; a hand-rolled route must still call `setPageCache`.
+      expect(read(`src/pages/${page}.astro`)).toMatch(
+        /loadEntry(Page)?\(Astro, |setPageCache\(Astro, cacheHint\)/,
+      );
     },
   );
 
@@ -422,10 +453,10 @@ describe('emdash template sitemap', () => {
 
 /**
  * A reusable workflow only gets permissions its caller grants, and a repo's default token is read-only,
- * so a caller of `site-promote.yml` without them fails at startup (a red run with no logs). Both
- * templates call it, and the promote job opens a PR, which needs both scopes.
+ * so a caller of `site-promote.yml` without them fails at startup (a red run with no logs). The static
+ * template calls it (the emdash template is prod-first and has no promotion), and the promote job opens a PR, which needs both scopes.
  */
-describe.each(templateNames)('%s promote.yml permissions', (name) => {
+describe.each(templateNames.filter((n) => n !== 'emdash'))('%s promote.yml permissions', (name) => {
   it('grants what site-promote.yml asks for', () => {
     const promote = readFileSync(
       join(TEMPLATES, name, '.github', 'workflows', 'promote.yml'),
@@ -436,41 +467,50 @@ describe.each(templateNames)('%s promote.yml permissions', (name) => {
 });
 
 /**
- * The environment split (AGENTS.md, CI/CD): promotion rehearses on a THROWAWAY copy of production and never
- * touches the long-lived dev site, and a scheduled run must never reset dev. The copy's own safety checks are
- * asserted in `@getvitops/utils` (`hosting/d1-copy.test.ts`); here the wiring that would quietly undo them.
+ * The emdash template is prod-first: one `main` branch deploying one production worker, with an
+ * optional stage worker added by `vitops setup stage`. These pin the wiring that would quietly
+ * bring the old dev → main flow back.
  */
-describe('emdash environment workflows', () => {
-  const wf = (name: string) =>
-    readFileSync(join(TEMPLATES, 'emdash', '.github', 'workflows', name), 'utf8');
+describe('emdash prod-first workflows', () => {
+  const wfDir = join(TEMPLATES, 'emdash', '.github', 'workflows');
+  const wf = (name: string) => readFileSync(join(wfDir, name), 'utf8');
 
-  it('promote rehearses by default, and only through the reusable workflow', () => {
-    const promote = wf('promote.yml');
-    expect(promote).toMatch(
-      /rehearse:\s*\n\s*description:[^\n]*\n\s*type: boolean\n\s*default: true/,
-    );
-    expect(promote).toContain('rehearse: ${{ inputs.rehearse }}');
+  it('ships exactly ci and deploy', () => {
+    expect(readdirSync(wfDir).sort()).toEqual(['ci.yml', 'deploy.yml']);
   });
 
-  it('a scheduled sync only reports; it never resets dev', () => {
-    const sync = wf('sync-dev.yml');
-    expect(sync).toContain("mode: ${{ github.event_name == 'schedule' && 'report' || 'sync' }}");
-    // The old name must not linger in new scaffolds: it was a blind scheduled reset.
-    expect(existsSync(join(TEMPLATES, 'emdash', '.github', 'workflows', 'refresh-dev.yml'))).toBe(
-      false,
-    );
-    expect(existsSync(join(TEMPLATES, 'emdash', 'scripts', 'refresh-dev.mjs'))).toBe(false);
+  it('deploys main to the production environment through the reusable workflow', () => {
+    const deploy = wf('deploy.yml');
+    expect(deploy).toContain('branches: [main]');
+    expect(deploy).toContain('environment: production');
+    expect(deploy).not.toMatch(/is-dev:\s*true/);
+    expect(deploy).not.toContain('schema-from-url');
   });
 
-  it('schema replay onto production is off until variables are set, and only on a push', () => {
-    const prod = wf('deploy-prod.yml');
-    expect(prod).toContain(
-      "schema-from-url: ${{ github.event_name == 'push' && vars.SCHEMA_FROM_URL || '' }}",
+  it('carries no dev worker script, secret or branch', () => {
+    expect(existsSync(join(TEMPLATES, 'emdash', 'scripts', 'build-dev-wrangler.mjs'))).toBe(false);
+    const pkg = readFileSync(join(TEMPLATES, 'emdash', 'package.json'), 'utf8');
+    expect(pkg).not.toContain('deploy:dev');
+    expect(pkg).not.toContain('DEV_D1_ID');
+    expect(pkg).toContain('"deploy:stage"');
+    expect(pkg).toContain('vitops emdash wrangler --env stage');
+  });
+
+  it('declares production only; stage is added by `vitops setup stage`', () => {
+    const cfg = JSON.parse(readFileSync(join(TEMPLATES, 'emdash', 'vitops.json'), 'utf8')) as {
+      site: { environments: Record<string, unknown> };
+    };
+    expect(Object.keys(cfg.site.environments)).toEqual(['production']);
+  });
+
+  it('builds for the environment the workflow names', () => {
+    expect(readFileSync(join(TEMPLATES, 'emdash', 'astro.config.mjs'), 'utf8')).toContain(
+      "siteEnv: process.env.VITOPS_SITE_ENV ?? 'production'",
     );
   });
 
-  it('the static template, which has no database, carries none of it', () => {
-    for (const name of ['sync-dev.yml', 'refresh-dev.yml']) {
+  it('the static template, which has no database, carries no sync workflow', () => {
+    for (const name of ['sync-dev.yml', 'sync-stage.yml', 'refresh-dev.yml']) {
       expect(existsSync(join(TEMPLATES, 'static', '.github', 'workflows', name))).toBe(false);
     }
   });
