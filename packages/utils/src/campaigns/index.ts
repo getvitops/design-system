@@ -13,16 +13,19 @@
  */
 import type { ConversionEvent } from '../tracking/types.ts';
 import { identifySubmitter } from '../tracking/identity.ts';
+import { subscribeToGoogleContacts } from './google-contacts.ts';
+import { subscribeToMicrosoft365 } from './microsoft-365.ts';
 import { planCampaigns } from './plan.ts';
 import { subscribeToSendFox } from './sendfox.ts';
 import { subscribeToZohoCampaigns } from './zoho-campaigns.ts';
+import { subscribeToZohoContacts } from './zoho-contacts.ts';
 import type {
   CampaignCredentials,
   CampaignListOutcome,
   CampaignsConfig,
   CampaignsResult,
 } from './types.ts';
-import { CAMPAIGN_PROVIDER_LABELS } from './types.ts';
+import { CAMPAIGN_PROVIDER_LABELS, CONTACT_LIST_PROVIDERS } from './types.ts';
 
 export interface CampaignsDeps {
   credentials?: CampaignCredentials | undefined;
@@ -93,6 +96,44 @@ export async function deliverToCampaigns(
       );
       break;
     }
+    case 'google-contacts': {
+      if (credentials.provider !== 'google-contacts') break;
+      lists = await subscribeToGoogleContacts(
+        subscriber,
+        plan.lists.map((l) => l.config.googleContacts!.group),
+        plan.lists.map((l) => l.key),
+        credentials.googleContacts,
+        fetchImpl,
+        timeoutMs,
+      );
+      break;
+    }
+    case 'microsoft-365': {
+      if (credentials.provider !== 'microsoft-365') break;
+      lists = await subscribeToMicrosoft365(
+        subscriber,
+        plan.lists.map((l) => l.config.microsoft365!.folderId),
+        plan.lists.map((l) => l.key),
+        config.microsoft365!,
+        credentials.microsoft365,
+        fetchImpl,
+        timeoutMs,
+      );
+      break;
+    }
+    case 'zoho-contacts': {
+      if (credentials.provider !== 'zoho-contacts') break;
+      lists = await subscribeToZohoContacts(
+        subscriber,
+        plan.lists.map((l) => l.label),
+        plan.lists.map((l) => l.key),
+        config.zohoContacts!,
+        credentials.zohoContacts,
+        fetchImpl,
+        timeoutMs,
+      );
+      break;
+    }
     default: {
       // A provider added to `CampaignProvider` with no case above fails the build here.
       const _exhaustive: never = config.provider;
@@ -130,20 +171,50 @@ export function describeCampaignsResult(result: CampaignsResult | null): string 
     ? ` (opt-in ${new Date(result.consent.at).toISOString()}${result.consent.pageUri ? ` from ${result.consent.pageUri}` : ''}${result.consent.ip ? `, ip ${result.consent.ip}` : ''})`
     : '';
   const parts: string[] = [];
-  if (ok.length) parts.push(`Subscribed to ${ok.join(', ')} on ${name}${proof}`);
+  // A contact list keeps no unsubscribe state, so the person reading this email owns that duty.
+  const contactList = CONTACT_LIST_PROVIDERS.has(result.provider);
+  if (ok.length)
+    parts.push(`${contactList ? 'Added to' : 'Subscribed to'} ${ok.join(', ')} on ${name}${proof}`);
   for (const f of failed)
-    parts.push(`⚠ Not subscribed to ${f.key} on ${name}: ${f.reason ?? 'unknown reason'}`);
+    parts.push(
+      `⚠ Not ${contactList ? 'added to' : 'subscribed to'} ${f.key} on ${name}: ${f.reason ?? 'unknown reason'}`,
+    );
+  if (contactList && ok.length)
+    parts.push('contact list only — unsubscribe requests must be honoured by hand (CASL)');
   return parts.join('; ');
 }
 
 export { isOptedIn, planCampaigns, PROVIDER_REQUIREMENTS } from './plan.ts';
-export { fetchSendFoxLists, fetchZohoCampaignsLists, missingLists } from './lists.ts';
+export {
+  createGoogleContactGroup,
+  createMicrosoft365ContactFolder,
+  fetchGoogleContactGroups,
+  fetchMicrosoft365ContactFolders,
+  fetchSendFoxLists,
+  fetchZohoCampaignsLists,
+  missingLists,
+} from './lists.ts';
 export type { LiveList, ListProblem } from './lists.ts';
 export { subscribeToSendFox } from './sendfox.ts';
+export {
+  clearGoogleContactsTokenCache,
+  googleContactsAccessToken,
+  subscribeToGoogleContacts,
+} from './google-contacts.ts';
+export {
+  clearMicrosoft365TokenCache,
+  mailboxPath,
+  microsoft365AccessToken,
+  subscribeToMicrosoft365,
+} from './microsoft-365.ts';
 export { subscribeToZohoCampaigns, zohoCampaignsHost } from './zoho-campaigns.ts';
-export { CAMPAIGN_PROVIDER_LABELS } from './types.ts';
+export { subscribeToZohoContacts, verifyZohoContacts, zohoContactsHost } from './zoho-contacts.ts';
+export { CAMPAIGN_PROVIDER_LABELS, CONTACT_LIST_PROVIDERS } from './types.ts';
 export type {
   CampaignCredentials,
+  GoogleContactsCredentials,
+  Microsoft365Config,
+  Microsoft365Credentials,
   CampaignListConfig,
   CampaignListOutcome,
   CampaignPlan,
@@ -156,4 +227,6 @@ export type {
   SendFoxCredentials,
   ZohoCampaignsConfig,
   ZohoCampaignsCredentials,
+  ZohoContactsConfig,
+  ZohoContactsCredentials,
 } from './types.ts';

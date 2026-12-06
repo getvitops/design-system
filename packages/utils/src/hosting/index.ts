@@ -43,7 +43,13 @@ export {
   workerNames,
 } from './worker-secrets.ts';
 export type { SecretWrite } from './worker-secrets.ts';
-export { patchCrm, patchDefaultUrl, patchEmailFrom, setDatabaseId } from './config-patch.ts';
+export {
+  patchCampaigns,
+  patchCrm,
+  patchDefaultUrl,
+  patchEmailFrom,
+  setDatabaseId,
+} from './config-patch.ts';
 export { STAGE_SUFFIX, stageWranglerConfig } from './stage-config.ts';
 export {
   patchStageEnvironment,

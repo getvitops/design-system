@@ -255,7 +255,7 @@ export const CRM_SCOPES = {
 const JOBBER_AUTHORIZE = 'https://api.getjobber.com/api/oauth/authorize';
 const JOBBER_TOKEN = 'https://api.getjobber.com/api/oauth/token';
 
-function needEnv(...names: string[]): string[] {
+export function needEnv(...names: string[]): string[] {
   const missing = names.filter((n) => !process.env[n]);
   if (missing.length)
     fail(
@@ -265,7 +265,7 @@ function needEnv(...names: string[]): string[] {
   return names.map((n) => process.env[n]!);
 }
 
-async function promptSecret(question: string): Promise<string | undefined> {
+export async function promptSecret(question: string): Promise<string | undefined> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return undefined;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
@@ -448,7 +448,7 @@ async function cmdCrmConnect(argv: string[]) {
   if (failed) process.exit(1);
 }
 
-async function signIn(
+export async function signIn(
   req: Omit<OAuthRequest, 'port'> & { port?: string | undefined },
 ): Promise<OAuthTokens> {
   try {

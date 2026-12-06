@@ -1803,16 +1803,31 @@ export function validateConfig(input: unknown): ConfigValidationResult {
   if (site.campaigns) {
     const at = ['site', 'campaigns'];
     const provider = site.campaigns.provider;
-    if (provider === 'zoho-campaigns' && site.campaigns.zohoCampaigns == null)
+    // What each provider needs: the per-list id slot, and the block beside `lists` if it has one.
+    const needs: Record<
+      typeof provider,
+      {
+        idKey?: 'zohoCampaigns' | 'sendfox' | 'googleContacts' | 'microsoft365';
+        block?: 'zohoCampaigns' | 'microsoft365' | 'zohoContacts';
+      }
+    > = {
+      'zoho-campaigns': { idKey: 'zohoCampaigns', block: 'zohoCampaigns' },
+      sendfox: { idKey: 'sendfox' },
+      'google-contacts': { idKey: 'googleContacts' },
+      'microsoft-365': { idKey: 'microsoft365', block: 'microsoft365' },
+      // Labels only: Zoho's API cannot add a contact to a category, so a list has no id slot.
+      'zoho-contacts': { block: 'zohoContacts' },
+    };
+    const { idKey, block } = needs[provider];
+    if (block && site.campaigns[block] == null)
       errors.push(
         issue(
-          [...at, 'zohoCampaigns'],
-          'site.campaigns.provider is "zoho-campaigns" but site.campaigns.zohoCampaigns is missing',
+          [...at, block],
+          `site.campaigns.provider is "${provider}" but site.campaigns.${block} is missing`,
         ),
       );
     for (const [key, list] of Object.entries(site.campaigns.lists)) {
-      const idKey = provider === 'zoho-campaigns' ? 'zohoCampaigns' : 'sendfox';
-      if (list[idKey] == null)
+      if (idKey && list[idKey] == null)
         errors.push(
           issue(
             [...at, 'lists', key, idKey],

@@ -77,3 +77,23 @@ export function patchCrm(
   const current = (site['crm'] ?? {}) as Record<string, unknown>;
   return { ...raw, site: { ...site, crm: { ...current, ...crm } } };
 }
+
+/**
+ * Merge into `site.campaigns`: top-level keys shallowly, `lists` per list and per id slot, so
+ * recording a new `googleContacts.group` on one list never drops another list or the slot beside it.
+ */
+export function patchCampaigns(
+  raw: Record<string, unknown>,
+  campaigns: Record<string, unknown>,
+): Record<string, unknown> {
+  const site = (raw['site'] ?? {}) as Record<string, unknown>;
+  const current = (site['campaigns'] ?? {}) as Record<string, unknown>;
+  const { lists: incoming, ...rest } = campaigns as {
+    lists?: Record<string, Record<string, unknown>>;
+  } & Record<string, unknown>;
+  const existing = (current['lists'] ?? {}) as Record<string, Record<string, unknown>>;
+  const lists: Record<string, Record<string, unknown>> = { ...existing };
+  for (const [key, slots] of Object.entries(incoming ?? {}))
+    lists[key] = { ...existing[key], ...slots };
+  return { ...raw, site: { ...site, campaigns: { ...current, ...rest, lists } } };
+}

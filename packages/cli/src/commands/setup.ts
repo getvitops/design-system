@@ -1,6 +1,6 @@
 /**
  * `vitops setup` — the scripted path from an empty scaffold to a live site.
- * Subcommands: `repo | hosting | stage | domain | turnstile | email | crm | search | ads | all`.
+ * Subcommands: `repo | hosting | stage | domain | turnstile | email | crm | campaigns | search | ads | all`.
  *
  * Absorbs what each template's `scripts/init-{github,hosting}.mjs` used to do
  * template-locally, so the capability reaches every consumer, not just a fresh
@@ -106,6 +106,7 @@ const SETUP_HELP = `vitops setup <sub> [options]
   vitops setup turnstile [--dry] [--check] [--no-write] [--no-secret]
   vitops setup email   [options]   (forwards to \`vitops email setup --write-from\`)
   vitops setup crm     [options]   (forwards to \`vitops crm connect\`)
+  vitops setup campaigns [options] (forwards to \`vitops campaigns connect\`)
   vitops setup search  [options]   (forwards to \`vitops search setup\`)
   vitops setup ads     [options]   (forwards to \`vitops ads setup\`)
   vitops setup all     [--dry] [--check] [--public] [--platform <p>]
@@ -1083,18 +1084,19 @@ interface AllStep {
 }
 
 /** Which optional steps this site has facts for, from the raw `vitops.json`. */
-function siteFacts(): { crm: boolean; searchConsole: boolean; ads: boolean } {
+function siteFacts(): { crm: boolean; campaigns: boolean; searchConsole: boolean; ads: boolean } {
   try {
     const raw = JSON.parse(readFileSync(resolve('vitops.json'), 'utf8')) as {
-      site?: { crm?: unknown; searchConsole?: unknown; ads?: unknown };
+      site?: { crm?: unknown; campaigns?: unknown; searchConsole?: unknown; ads?: unknown };
     };
     return {
       crm: Boolean(raw.site?.crm),
+      campaigns: Boolean(raw.site?.campaigns),
       searchConsole: Boolean(raw.site?.searchConsole),
       ads: Boolean(raw.site?.ads),
     };
   } catch {
-    return { crm: false, searchConsole: false, ads: false };
+    return { crm: false, campaigns: false, searchConsole: false, ads: false };
   }
 }
 
@@ -1137,6 +1139,24 @@ async function cmdSetupAll(argv: string[]): Promise<void> {
       skip: facts.crm
         ? undefined
         : 'no site.crm in vitops.json — run `vitops crm connect --provider <p>` to add one',
+    },
+    {
+      name: 'campaigns',
+      argv: ['campaigns', 'connect', ...dryCheck],
+      skip: facts.campaigns
+        ? undefined
+        : 'no site.campaigns in vitops.json — run `vitops campaigns connect --provider <p>` to add one',
+    },
+    {
+      // Creates the Google contact group / Microsoft 365 folder behind each list. A no-op for the
+      // campaign tools, and it creates things, so `--check` never runs it.
+      name: 'campaign-lists',
+      argv: ['campaigns', 'setup', ...(a.flag('dry') ? ['--dry'] : [])],
+      skip: !facts.campaigns
+        ? 'no site.campaigns in vitops.json'
+        : a.flag('check')
+          ? 'creates containers, so --check does not run it'
+          : undefined,
     },
     {
       name: 'search',
@@ -1235,6 +1255,8 @@ export async function cmdSetup(argv: string[]): Promise<void> {
       return runChild(['email', 'setup', '--write-from', ...rest]);
     case 'crm':
       return runChild(['crm', 'connect', ...rest]);
+    case 'campaigns':
+      return runChild(['campaigns', 'connect', ...rest]);
     case 'all':
       return cmdSetupAll(rest);
     case undefined:
@@ -1244,7 +1266,7 @@ export async function cmdSetup(argv: string[]): Promise<void> {
       return;
     default:
       fail(
-        `unknown "setup" subcommand "${sub}" (expected: repo | hosting | stage | domain | turnstile | email | crm | search | ads | all). Try: vitops --help`,
+        `unknown "setup" subcommand "${sub}" (expected: repo | hosting | stage | domain | turnstile | email | crm | campaigns | search | ads | all). Try: vitops --help`,
       );
   }
 }

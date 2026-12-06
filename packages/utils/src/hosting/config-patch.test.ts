@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vite-plus/test';
-import { patchCrm, patchDefaultUrl, patchEmailFrom, setDatabaseId } from './config-patch.ts';
+import {
+  patchCampaigns,
+  patchCrm,
+  patchDefaultUrl,
+  patchEmailFrom,
+  setDatabaseId,
+} from './config-patch.ts';
 
 describe('patchDefaultUrl', () => {
   test('merges one field and keeps the rest', () => {
@@ -84,6 +90,42 @@ describe('patchEmailFrom / patchCrm', () => {
     );
     expect(out).toEqual({
       site: { crm: { provider: 'bigin', fieldMap: { a: 'b' }, bigin: { dataCenter: 'ca' } } },
+    });
+  });
+});
+
+describe('patchCampaigns', () => {
+  test('records an id on one list without touching the others or the slot beside it', () => {
+    const out = patchCampaigns(
+      {
+        site: {
+          campaigns: {
+            provider: 'google-contacts',
+            lists: {
+              news: { label: 'News' },
+              blog: { label: 'Blog', googleContacts: { group: 'contactGroups/b' } },
+            },
+          },
+        },
+      },
+      { lists: { news: { googleContacts: { group: 'contactGroups/n' } } } },
+    );
+    expect(out).toEqual({
+      site: {
+        campaigns: {
+          provider: 'google-contacts',
+          lists: {
+            news: { label: 'News', googleContacts: { group: 'contactGroups/n' } },
+            blog: { label: 'Blog', googleContacts: { group: 'contactGroups/b' } },
+          },
+        },
+      },
+    });
+  });
+
+  test('adds the block when there is none yet', () => {
+    expect(patchCampaigns({}, { provider: 'sendfox' })).toEqual({
+      site: { campaigns: { provider: 'sendfox', lists: {} } },
     });
   });
 });

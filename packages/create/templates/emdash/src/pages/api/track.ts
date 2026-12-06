@@ -11,6 +11,8 @@
  *   VITOPS_TURNSTILE_SECRET            created by `vitops setup turnstile`
  *   EMAIL                              the `send_email` binding in wrangler.jsonc
  *   VITOPS_HUBSPOT_ACCESS_TOKEN        or VITOPS_ZOHO_* / VITOPS_JOBBER_*, when `site.crm` is set
+ *   VITOPS_SENDFOX_TOKEN               or VITOPS_ZOHO_CAMPAIGNS_* / VITOPS_GOOGLE_CONTACTS_* /
+ *                                      VITOPS_ZOHO_CONTACTS_* / VITOPS_M365_*, when `site.campaigns` is set
  *
  * Where a submission goes: `site.notifications.email` (or the primary location's email) and,
  * when `site.crm` is set, the CRM. The email is the durability floor: a failed CRM write never
@@ -87,6 +89,58 @@ function crmCredentials() {
   }
 }
 
+/** Email-list signup credentials, from Worker secrets. `undefined` skips the signup and says why. */
+function campaignsCredentials() {
+  const campaigns = site.site.campaigns;
+  if (!campaigns) return undefined;
+  switch (campaigns.provider) {
+    case 'zoho-campaigns': {
+      const clientId = secret('VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID');
+      const clientSecret = secret('VITOPS_ZOHO_CAMPAIGNS_CLIENT_SECRET');
+      const refreshToken = secret('VITOPS_ZOHO_CAMPAIGNS_REFRESH_TOKEN');
+      return clientId && clientSecret && refreshToken
+        ? {
+            provider: 'zoho-campaigns' as const,
+            zohoCampaigns: { clientId, clientSecret, refreshToken },
+          }
+        : undefined;
+    }
+    case 'sendfox': {
+      const accessToken = secret('VITOPS_SENDFOX_TOKEN');
+      return accessToken ? { provider: 'sendfox' as const, sendfox: { accessToken } } : undefined;
+    }
+    case 'google-contacts': {
+      const clientId = secret('VITOPS_GOOGLE_CONTACTS_CLIENT_ID');
+      const clientSecret = secret('VITOPS_GOOGLE_CONTACTS_CLIENT_SECRET');
+      const refreshToken = secret('VITOPS_GOOGLE_CONTACTS_REFRESH_TOKEN');
+      return clientId && clientSecret && refreshToken
+        ? {
+            provider: 'google-contacts' as const,
+            googleContacts: { clientId, clientSecret, refreshToken },
+          }
+        : undefined;
+    }
+    case 'zoho-contacts': {
+      const clientId = secret('VITOPS_ZOHO_CONTACTS_CLIENT_ID');
+      const clientSecret = secret('VITOPS_ZOHO_CONTACTS_CLIENT_SECRET');
+      const refreshToken = secret('VITOPS_ZOHO_CONTACTS_REFRESH_TOKEN');
+      return clientId && clientSecret && refreshToken
+        ? {
+            provider: 'zoho-contacts' as const,
+            zohoContacts: { clientId, clientSecret, refreshToken },
+          }
+        : undefined;
+    }
+    case 'microsoft-365': {
+      const clientId = secret('VITOPS_M365_CLIENT_ID');
+      const clientSecret = secret('VITOPS_M365_CLIENT_SECRET');
+      return clientId && clientSecret
+        ? { provider: 'microsoft-365' as const, microsoft365: { clientId, clientSecret } }
+        : undefined;
+    }
+  }
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
   const context = toNotifyContext(site);
   const isForm = /multipart\/form-data|application\/x-www-form-urlencoded/.test(
@@ -136,6 +190,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
     binding: () => bindings['EMAIL'] as never,
     ...(site.site.crm
       ? { crm: { config: site.site.crm, credentials: () => crmCredentials() } }
+      : {}),
+    ...(site.site.campaigns
+      ? { campaigns: { config: site.site.campaigns, credentials: () => campaignsCredentials() } }
       : {}),
     ...(siteKey && turnstileSecret
       ? {
