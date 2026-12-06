@@ -1219,6 +1219,28 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         label: 'Count up when scrolled into view',
         initial_value: true,
       },
+      {
+        type: 'select',
+        action_id: 'figureSize',
+        label: 'Figure size',
+        initial_value: '',
+        options: [
+          { label: 'Display (default)', value: '' },
+          { label: 'Large', value: 'large' },
+          { label: 'Medium', value: 'medium' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'cardWidth',
+        label: 'Widest a single card may grow',
+        initial_value: '',
+        options: [
+          { label: 'Full width (default)', value: '' },
+          { label: 'Narrow', value: 'narrow' },
+          { label: 'Medium', value: 'medium' },
+        ],
+      },
       revealField(),
       ...toneFields(),
     ],
@@ -1249,6 +1271,28 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Message left, buttons right', value: 'start' },
           { label: 'Centered', value: 'center' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'measure',
+        label: 'Text width',
+        initial_value: '',
+        options: [
+          { label: 'Full width (default)', value: '' },
+          { label: 'Comfortable reading width', value: 'comfortable' },
+          { label: 'Narrow', value: 'narrow' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'titleSize',
+        label: 'Heading size',
+        initial_value: '',
+        options: [
+          { label: 'Title (default)', value: '' },
+          { label: 'Large', value: 'large' },
+          { label: 'Medium', value: 'medium' },
         ],
       },
       {

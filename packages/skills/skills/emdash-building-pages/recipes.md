@@ -10,8 +10,8 @@ and `<`.)
 
 | Want                                                      | Use                                                                                                                  |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| A stat card with the number beside its text               | `vitops_stats` `layout: inline`; `--stats-max-inline-size` keeps a lone card narrow                                  |
-| A closing call-to-action with a comfortable text line     | `--callout-text-measure` (e.g. `38.75rem`) and `--callout-title-size` in the `style` field                           |
+| A stat card with the number beside its text               | `vitops_stats` `layout: inline`; `cardWidth: narrow` keeps a lone card narrow, `figureSize` shrinks the figure       |
+| A closing call-to-action with a comfortable text line     | `vitops_callout` `measure: comfortable` and `titleSize` (no CSS in the `style` field)                                |
 | A link strip or stat card that belongs to the block above | `vitops_section` `attach: close` (a short gap) or `flush`; `--region-attach-keep` is the share of the gap that stays |
 | The body of a split section level with the heading        | `vitops_section` `layout: split` + `split_align: title`                                                              |
 | `*accent*` in a lead-in                                   | works in `sub` as in the heading                                                                                     |

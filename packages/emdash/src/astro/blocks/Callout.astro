@@ -6,6 +6,7 @@
  * with the role's solid when `solid` is on.
  */
 import RichText from './RichText.astro';
+import { SIZE_STEPS, TEXT_MEASURES, sizeDecl } from './sizing.ts';
 import { resolveTone, joinStyle } from './tone.ts';
 import { headingTag, resolveBlockValue, safeHref, text } from './value.ts';
 
@@ -21,6 +22,8 @@ interface Value {
   solid?: boolean;
   tone?: string;
   color?: string;
+  measure?: string;
+  titleSize?: string;
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
@@ -46,7 +49,11 @@ import { rootAttrs } from './attrs.ts';
         value.solid && 'tone--solid',
         value.align === 'center' && 'callout--center',
       ],
-      joinStyle(tone.style),
+      joinStyle(
+        tone.style,
+        sizeDecl('--callout-text-measure', TEXT_MEASURES, value.measure),
+        sizeDecl('--callout-title-size', SIZE_STEPS, value.titleSize),
+      ),
     )}
   >
     <div class="callout__body">
