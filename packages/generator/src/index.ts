@@ -168,7 +168,15 @@ export {
   DOC_ORDER,
   DOC_SLUGS,
   LEGAL_PATHS,
+  LEGAL_PATHS_FR,
+  LEGAL_LOCALES,
   TEMPLATES,
+  TEMPLATES_FR,
+  defaultLegalLocale,
+  legalLocale,
+  legalLocales,
+  legalPath,
+  legalPaths,
 } from './legal/index.ts';
 export type {
   GenerateLegalOptions,
@@ -181,6 +189,7 @@ export type {
   Block,
   Span,
   DocSet,
+  LegalLocale,
 } from './legal/index.ts';
 
 // robots.txt. A sibling of `generateLegal`: renders from a Config, not a

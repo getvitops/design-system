@@ -9,7 +9,7 @@
  *   vitops agents    [--input <json>] [--out AGENTS.md] [--docs-dir <dir>]
  *   vitops docs      [topic] [--input <json>] [--all]
  *   vitops lint      [--input <json>] [--format <fmt>] [--src <dir>]
- *   vitops legal     [--input <vitops.json>] [--doc <name>] [--format <md|html|portable-text>] [--out <dir>]
+ *   vitops legal     [--input <vitops.json>] [--doc <name>] [--format <md|html|portable-text>] [--locale <en|fr>] [--out <dir>]
  *   vitops robots    [--input <vitops.json>] [--site-env <name>] [--out <dir>]
  *   vitops reviews   [--input <vitops.json>] [--location <key>] [--dry] [--check] [--out <dir>]
  *   vitops search    setup [--domain <name>] [--dry] [--check]  |  notify [--dry] [--all] [--check]
@@ -41,6 +41,7 @@ import {
   defaultSiteConfig,
   generateDocs,
   generateLegal,
+  LEGAL_LOCALES,
   enabledDocs,
   processorsMissingLocation,
   accessibilityStatementWarnings,
@@ -64,6 +65,7 @@ import {
   type StylesheetFormat,
   type DesignSystem,
   type LegalDoc,
+  type LegalLocale,
   type LegalOutput,
   type ResolvedInput,
   type Config,
@@ -578,9 +580,13 @@ async function cmdLegal(argv: string[]) {
     doc: { type: 'string', short: 'd', multiple: true },
     format: { type: 'string', short: 'f', default: 'md' },
     out: { type: 'string', short: 'o' },
+    locale: { type: 'string' },
   });
 
   const output = a.str('format') as LegalOutput;
+  const localeArg = a.str('locale');
+  if (localeArg && !LEGAL_LOCALES.includes(localeArg as LegalLocale))
+    fail(`unknown locale "${localeArg}" (expected: ${LEGAL_LOCALES.join(' | ')})`);
   if (!LEGAL_OUTPUTS.has(output))
     fail(`unknown format "${output}" (expected: ${[...LEGAL_OUTPUTS].join(' | ')})`);
 
@@ -596,7 +602,11 @@ async function cmdLegal(argv: string[]) {
       'no legal documents are enabled — set site.legal.privacyPolicy.enabled (or termsOfService / cookieConsent / accessibilityStatement) in your config, or name one with --doc',
     );
 
-  const files = generateLegal(site, { docs, output });
+  const files = generateLegal(site, {
+    docs,
+    output,
+    ...(localeArg ? { locale: localeArg as LegalLocale } : {}),
+  });
 
   /**
    * A processor placed nowhere cannot appear in the cross-border disclosure — there

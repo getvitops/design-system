@@ -127,3 +127,26 @@ describe('derivePolicyVars in French', () => {
     expect(derivePolicyVars(fixture()).techInfo).toContain('your numerical IP address');
   });
 });
+
+describe('rendering by locale', () => {
+  test('a French-default site renders its documents in French; English is unchanged', async () => {
+    const { renderMarkdown, generateLegal, legalLocales } = await import('./index.ts');
+    expect(renderMarkdown(fixture(), 'privacy')).toMatch(/^# Politique de confidentialité/);
+    expect(renderMarkdown(fixture(), 'privacy', undefined, 'en')).toMatch(/^# Privacy Policy/);
+    const files = generateLegal(fixture({ legal: { privacyPolicy: { enabled: true } } }), {
+      locale: 'en',
+    });
+    expect(files['privacy-policy.md']).toMatch(/^# Privacy Policy/);
+    expect(
+      legalLocales(fixture({ locales: { 'fr-CA': { name: 'Fr' }, 'en-CA': { name: 'En' } } })),
+    ).toEqual(['fr', 'en']);
+  });
+
+  test('paths: the default language is bare, another is prefixed', async () => {
+    const { legalPath, legalPaths } = await import('./index.ts');
+    expect(legalPath('privacy', 'en', 'en')).toBe('/privacy');
+    expect(legalPath('privacy', 'fr', 'en')).toBe('/fr/confidentialite');
+    expect(legalPath('cookies', 'fr', 'fr')).toBe('/temoins');
+    expect(legalPaths('cookies', 'fr', 'fr')).toEqual(['/temoins', '/cookies']);
+  });
+});
