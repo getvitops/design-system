@@ -64,6 +64,14 @@ export interface DesignSystemEditorOptions {
   config: unknown;
   /** Which `designSystem.themes` entry this edits. Default: `'default'`. */
   theme?: string;
+  /**
+   * The environment this worker was built for (the template passes `VITOPS_SITE_ENV`). Production's
+   * database is the truth for content, and its `vitops.json` the truth for design, so only a worker
+   * built for `production` commits an edit back to git: an edit made on a stage worker or a Worker
+   * Preview is a rehearsal and is kept live there only. Default `'production'`, which is what a
+   * site that never passes it has always done.
+   */
+  siteEnv?: string;
 }
 
 const SETTINGS_KEY = 'designSystemPatch';
@@ -86,6 +94,11 @@ export function syncBranch(site: {
 }): string {
   if (site.deployment?.branch) return site.deployment.branch;
   return site.environments && 'dev' in site.environments ? 'dev' : 'main';
+}
+
+/** Only a production build commits a design edit to git; see `DesignSystemEditorOptions.siteEnv`. */
+export function commitsToSource(siteEnv: string | undefined): boolean {
+  return siteEnv === undefined || siteEnv === 'production';
 }
 
 function json(status: number, body: unknown) {
@@ -159,7 +172,11 @@ export function createDesignSystemRoute(opts: DesignSystemEditorOptions): Plugin
       const warnings: string[] = [];
       const repoSpec = config?.site.deployment?.repo;
       const token = process.env['VITOPS_GITHUB_TOKEN'];
-      if (!repoSpec || !token) {
+      if (!commitsToSource(opts.siteEnv)) {
+        warnings.push(
+          `design-system sync skipped: this is the ${opts.siteEnv} worker — the change is live here only; make it on production to commit it to source.`,
+        );
+      } else if (!repoSpec || !token) {
         warnings.push(
           !repoSpec
             ? 'design-system sync skipped: site.deployment.repo is not set — the change is live but not yet synced to source.'

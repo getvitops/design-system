@@ -96,7 +96,10 @@ export default defineConfig({
       // AGENTS.md's "Sender-domain onboarding"). Without it, magic link answers
       // "Email is not configured".
       plugins: [
-        vitopsEmdash({ designSystemEditor: { config }, legal: true }),
+        vitopsEmdash({
+          designSystemEditor: { config, siteEnv: process.env.VITOPS_SITE_ENV ?? 'production' },
+          legal: true,
+        }),
         cloudflareEmail({
           from: {
             email: senderEmail ?? 'cms@send.my-emdash-site.example.com',

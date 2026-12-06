@@ -13,6 +13,7 @@ import { validateColorContract } from '@getvitops/generator/tokens';
 import {
   createDesignSystemRoute,
   designSystemOverrideFragment,
+  commitsToSource,
   syncBranch,
 } from './design-system-route.ts';
 
@@ -91,6 +92,17 @@ describe('syncBranch', () => {
   });
 });
 
+describe('commitsToSource', () => {
+  it('commits from production, or when no environment is stated', () => {
+    expect(commitsToSource(undefined)).toBe(true);
+    expect(commitsToSource('production')).toBe(true);
+  });
+  it('does not commit from stage or any other environment', () => {
+    expect(commitsToSource('stage')).toBe(false);
+    expect(commitsToSource('dev')).toBe(false);
+  });
+});
+
 describe('GET (probe)', () => {
   it('reports writable with nothing stored', async () => {
     const route = createDesignSystemRoute({ config });
@@ -166,6 +178,18 @@ describe('POST (save)', () => {
     expect(commitFile).toHaveBeenCalledWith(
       expect.objectContaining({ owner: 'getvitops', repo: 'acme-site', branch: 'dev' }),
     );
+    vi.unstubAllEnvs();
+  });
+
+  it('saves live but does not commit from a stage worker', async () => {
+    vi.stubEnv('VITOPS_GITHUB_TOKEN', 'gh-test-token');
+    const route = createDesignSystemRoute({ config, siteEnv: 'stage' });
+    const { ctx, settingsSet } = fakeCtx({ method: 'POST', input: { patch: { colors: {} } } });
+    const res = parse(await route.handler(ctx));
+    expect(res.status).toBe(200);
+    expect((res.body as { warnings: string[] }).warnings[0]).toMatch(/stage worker/);
+    expect(settingsSet).toHaveBeenCalled();
+    expect(commitFile).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
 

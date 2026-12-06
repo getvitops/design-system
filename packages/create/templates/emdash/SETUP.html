@@ -222,11 +222,11 @@
                 <code>Contents: Read and write</code> only — no <code>admin</code> scope, no access
                 to any other repo — then <code>gh secret set VITOPS_GITHUB_TOKEN</code>. Also set
                 <code>site.deployment.repo</code> (<code>"owner/name"</code>) and
-                <code>site.deployment.branch</code> (default <code>"dev"</code>, which a prod-first
-                site does not have — name the branch the editor should commit to) in
-                <code>vitops.json</code>. Without these the live design-system editor still works —
-                only the auto-commit-to-source half is skipped, and the admin page's response says
-                so.
+                <code>site.deployment.branch</code> (defaults to <code>"main"</code> on a prod-first
+                site, or <code>"dev"</code> when the site has a <code>dev</code> environment; only
+                the production worker commits) in <code>vitops.json</code>. Without these the live
+                design-system editor still works — only the auto-commit-to-source half is skipped,
+                and the admin page's response says so.
               </span>
             </label>
             <label class="custom-check">
