@@ -11,14 +11,16 @@
 import { getEmDashEntry } from 'emdash';
 import { setPageCache, type CacheContext } from './cache.ts';
 
-type Loaded = Awaited<ReturnType<typeof getEmDashEntry>>;
+// Instantiated per collection: `ReturnType<typeof getEmDashEntry>` alone resolves the collection to
+// `string`, which types `entry.data` as `unknown` and breaks `entry.data.title` in a route.
+type Loaded<T extends string> = Awaited<ReturnType<typeof getEmDashEntry<T>>>;
 
 /** The entry (or `null`), after the cache hint is set. Throws the query's own error. */
-export async function loadEntry(
+export async function loadEntry<T extends string>(
   Astro: CacheContext,
-  collection: string,
+  collection: T,
   slug: string,
-): Promise<{ entry: NonNullable<Loaded['entry']> | null }> {
+): Promise<{ entry: NonNullable<Loaded<T>['entry']> | null }> {
   const { entry, error, cacheHint } = await getEmDashEntry(collection, slug);
   if (error) throw error;
   setPageCache(Astro, cacheHint);
@@ -34,13 +36,13 @@ export async function loadEntry(
  *
  * A missing slug (`undefined`, empty) is a 404 without a query: there is nothing to tag.
  */
-export async function loadEntryPage(
+export async function loadEntryPage<T extends string>(
   Astro: CacheContext & { rewrite(path: string): Promise<Response> },
-  collection: string,
+  collection: T,
   slug: string | undefined,
   options: { notFound?: string } = {},
 ): Promise<
-  | { entry: NonNullable<Loaded['entry']>; response?: undefined }
+  | { entry: NonNullable<Loaded<T>['entry']>; response?: undefined }
   | { entry?: undefined; response: Response }
 > {
   const notFound = options.notFound ?? '/404';

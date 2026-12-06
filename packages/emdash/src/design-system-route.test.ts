@@ -10,7 +10,12 @@ import { defaultSiteConfig } from '@getvitops/generator';
 import type { Config } from '@getvitops/generator';
 import { commitFile } from '@getvitops/utils/git';
 import { validateColorContract } from '@getvitops/generator/tokens';
-import { createDesignSystemRoute, designSystemOverrideFragment } from './design-system-route.ts';
+import {
+  createDesignSystemRoute,
+  designSystemOverrideFragment,
+  commitsToSource,
+  syncBranch,
+} from './design-system-route.ts';
 
 vi.mock('@getvitops/utils/git', () => ({ commitFile: vi.fn() }));
 vi.mock('@getvitops/generator/tokens', async () => {
@@ -70,6 +75,32 @@ const config: Config = {
 
 beforeEach(() => {
   vi.mocked(commitFile).mockReset();
+});
+
+describe('syncBranch', () => {
+  it('prefers an explicit branch', () => {
+    expect(syncBranch({ deployment: { branch: 'edits' }, environments: { dev: {} } })).toBe(
+      'edits',
+    );
+  });
+  it('uses dev for a site with a dev environment', () => {
+    expect(syncBranch({ environments: { production: {}, dev: {} } })).toBe('dev');
+  });
+  it('uses main for a prod-first site', () => {
+    expect(syncBranch({ environments: { production: {}, stage: {} } })).toBe('main');
+    expect(syncBranch({})).toBe('main');
+  });
+});
+
+describe('commitsToSource', () => {
+  it('commits from production, or when no environment is stated', () => {
+    expect(commitsToSource(undefined)).toBe(true);
+    expect(commitsToSource('production')).toBe(true);
+  });
+  it('does not commit from stage or any other environment', () => {
+    expect(commitsToSource('stage')).toBe(false);
+    expect(commitsToSource('dev')).toBe(false);
+  });
 });
 
 describe('GET (probe)', () => {
@@ -147,6 +178,18 @@ describe('POST (save)', () => {
     expect(commitFile).toHaveBeenCalledWith(
       expect.objectContaining({ owner: 'getvitops', repo: 'acme-site', branch: 'dev' }),
     );
+    vi.unstubAllEnvs();
+  });
+
+  it('saves live but does not commit from a stage worker', async () => {
+    vi.stubEnv('VITOPS_GITHUB_TOKEN', 'gh-test-token');
+    const route = createDesignSystemRoute({ config, siteEnv: 'stage' });
+    const { ctx, settingsSet } = fakeCtx({ method: 'POST', input: { patch: { colors: {} } } });
+    const res = parse(await route.handler(ctx));
+    expect(res.status).toBe(200);
+    expect((res.body as { warnings: string[] }).warnings[0]).toMatch(/stage worker/);
+    expect(settingsSet).toHaveBeenCalled();
+    expect(commitFile).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
 

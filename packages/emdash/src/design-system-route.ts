@@ -15,10 +15,9 @@
  *    `:root` override `<style>` on every public page. This is what makes an
  *    edit visible without a rebuild.
  * 2. **Canonical**: auto-commit the merged file to `site.deployment.branch`
- *    (default `dev`) via `@getvitops/utils/git`'s `commitFile()`, so the edit
- *    reaches the git-tracked `vitops.json` through this repo's own normal
- *    `dev → promote → main` review path — never a silent second source of
- *    truth. A commit failure (missing token, misconfigured repo, a transient
+ *    (see `syncBranch`) via `@getvitops/utils/git`'s `commitFile()`, so the
+ *    edit reaches the git-tracked `vitops.json` — never a silent second source
+ *    of truth. A commit failure (missing token, misconfigured repo, a transient
  *    GitHub error) is logged and surfaces as a warning, but never fails the
  *    save: the immediate override already works regardless.
  *
@@ -65,6 +64,14 @@ export interface DesignSystemEditorOptions {
   config: unknown;
   /** Which `designSystem.themes` entry this edits. Default: `'default'`. */
   theme?: string;
+  /**
+   * The environment this worker was built for (the template passes `VITOPS_SITE_ENV`). Production's
+   * database is the truth for content, and its `vitops.json` the truth for design, so only a worker
+   * built for `production` commits an edit back to git: an edit made on a stage worker or a Worker
+   * Preview is a rehearsal and is kept live there only. Default `'production'`, which is what a
+   * site that never passes it has always done.
+   */
+  siteEnv?: string;
 }
 
 const SETTINGS_KEY = 'designSystemPatch';
@@ -72,6 +79,26 @@ const SETTINGS_KEY = 'designSystemPatch';
 interface StoredPatch {
   patch: Record<string, unknown>;
   at: number;
+}
+
+/**
+ * The branch the design-system sync commits to. An explicit
+ * `site.deployment.branch` wins. Otherwise a site that declares a `dev`
+ * environment is on the legacy `dev → main` flow and syncs to `dev`; a
+ * prod-first site (only `production`, optionally `stage`) has no `dev` branch,
+ * so the commit goes to `main`, which is production's own branch.
+ */
+export function syncBranch(site: {
+  deployment?: { branch?: string | undefined } | undefined;
+  environments?: Record<string, unknown> | undefined;
+}): string {
+  if (site.deployment?.branch) return site.deployment.branch;
+  return site.environments && 'dev' in site.environments ? 'dev' : 'main';
+}
+
+/** Only a production build commits a design edit to git; see `DesignSystemEditorOptions.siteEnv`. */
+export function commitsToSource(siteEnv: string | undefined): boolean {
+  return siteEnv === undefined || siteEnv === 'production';
 }
 
 function json(status: number, body: unknown) {
@@ -145,7 +172,11 @@ export function createDesignSystemRoute(opts: DesignSystemEditorOptions): Plugin
       const warnings: string[] = [];
       const repoSpec = config?.site.deployment?.repo;
       const token = process.env['VITOPS_GITHUB_TOKEN'];
-      if (!repoSpec || !token) {
+      if (!commitsToSource(opts.siteEnv)) {
+        warnings.push(
+          `design-system sync skipped: this is the ${opts.siteEnv} worker — the change is live here only; make it on production to commit it to source.`,
+        );
+      } else if (!repoSpec || !token) {
         warnings.push(
           !repoSpec
             ? 'design-system sync skipped: site.deployment.repo is not set — the change is live but not yet synced to source.'
@@ -166,7 +197,7 @@ export function createDesignSystemRoute(opts: DesignSystemEditorOptions): Plugin
           const result = await commitFile({
             owner,
             repo,
-            branch: config.site.deployment?.branch ?? 'dev',
+            branch: syncBranch(config.site),
             path: CONFIG_FILENAME,
             content,
             message: 'Sync design-system edit from EmDash admin',
