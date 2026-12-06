@@ -12,7 +12,7 @@ import { resolveTheme } from './blocks/tone.ts';
 export { rootAttrs } from './blocks/attrs.ts';
 export { DESIGN_SAVE_PATH, DESIGN_TAG, designSavePurge, setPageCache } from './cache.ts';
 export type { CacheContext, CacheHintLike } from './cache.ts';
-export { loadEntry, loadEntryPage } from './entry-page.ts';
+export { entrySlug, entryTranslations, loadEntry, loadEntryPage } from './entry-page.ts';
 import WidgetArea from './blocks/WidgetArea.astro';
 import Accordion from './blocks/Accordion.astro';
 import ActionLink from './blocks/ActionLink.astro';

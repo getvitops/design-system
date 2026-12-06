@@ -79,6 +79,11 @@ export interface LegalDocState {
 
 export interface LegalDocument extends LegalDocState {
   nodes: ContentNode[];
+  /**
+   * The same document in every language the site publishes it in, default first, this one included:
+   * what a language switcher links to and what the page's `hreflang` alternates list.
+   */
+  translations: { locale: LegalLocale; href: string }[];
 }
 
 /** SHA-256 of a string, as lowercase hex. */
@@ -172,7 +177,17 @@ export async function legalDocument(
   return {
     ...(await legalState(cfg, doc, records, locale)),
     nodes: renderBodyNodes(cfg, doc, locale),
+    translations: legalTranslations(cfg, doc),
   };
+}
+
+/** Where `doc` is served in each language the site publishes it in, default first. */
+export function legalTranslations(
+  cfg: Config,
+  doc: LegalDoc,
+): { locale: LegalLocale; href: string }[] {
+  const fallback = defaultLegalLocale(cfg);
+  return legalLocales(cfg).map((locale) => ({ locale, href: legalPath(doc, locale, fallback) }));
 }
 
 /** Documents that still need a person: anything not `reviewed`. */

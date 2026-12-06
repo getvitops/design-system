@@ -1,0 +1,63 @@
+---
+/**
+ * `<LanguageSwitcher links={[{ lang: 'en', href: '/about', label: 'English' }, { lang: 'fr', href: '/fr/a-propos', label: 'Français' }]} />`
+ *
+ * Links to the other languages of the current page: `<nav aria-label="Language">` over a `cluster`
+ * list. The current language is plain text marked `aria-current="true"`, not a link to itself. Each
+ * link carries `hreflang` (where it goes) and `lang` (how a screen reader pronounces its label), so
+ * write each label in its own language ("Français", not "French"). Tier 1: no JS.
+ *
+ * Renders nothing with fewer than two links, so a layout can include it unconditionally. `current`
+ * defaults to the page's language (`Astro.currentLocale`, then `site.defaultLocale`), matched by
+ * primary language, so `fr-CA` marks the `fr` link.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+
+export interface LanguageLink {
+  /** BCP 47 code of the target page (`en`, `fr`, `fr-CA`). */
+  lang: string;
+  href: string;
+  /** The language's name in that language. Default: the code, upper-cased. */
+  label?: string;
+}
+
+export interface Props extends Omit<HTMLAttributes<'nav'>, 'slot'> {
+  links: LanguageLink[];
+  /** The page's language. Default: the page locale. */
+  current?: string;
+  /** The landmark's accessible name. Default `Language` / `Langue`. */
+  label?: string;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const { links, current = locale, label: labelProp, class: className, ...rest } = Astro.props;
+// Named in the page's language, which is the one `current` names.
+const label = labelProp ?? ui(current, 'language');
+const primary = (code: string) => code.toLowerCase().split('-')[0];
+const isCurrent = (code: string) =>
+  code.toLowerCase() === current.toLowerCase() ||
+  (primary(code) === primary(current) &&
+    !links.some((l) => l.lang.toLowerCase() === current.toLowerCase()));
+---
+
+{links.length > 1 && (
+  <nav {...rest} class:list={['language-switcher', className]} aria-label={label}>
+    <ul class="cluster" role="list">
+      {links.map((link) => (
+        <li>
+          {isCurrent(link.lang) ? (
+            <span lang={link.lang} aria-current="true">
+              {link.label ?? link.lang.toUpperCase()}
+            </span>
+          ) : (
+            <a href={link.href} hreflang={link.lang} lang={link.lang}>
+              {link.label ?? link.lang.toUpperCase()}
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  </nav>
+)}

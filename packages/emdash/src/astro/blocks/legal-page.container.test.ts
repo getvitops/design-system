@@ -21,6 +21,7 @@ const base: LegalDocument = {
   title: 'Privacy Policy',
   status: 'unreviewed',
   hash: 'h',
+  translations: [{ locale: 'en', href: '/privacy' }],
   nodes: [
     { tag: 'h1', children: ['Privacy Policy'] },
     { tag: 'p', children: ['We collect <b>nothing</b>.'] },

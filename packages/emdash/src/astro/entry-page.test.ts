@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const getEmDashEntry = vi.fn();
-vi.mock('emdash', () => ({ getEmDashEntry }));
+const getTranslations = vi.fn();
+vi.mock('emdash', () => ({ getEmDashEntry, getTranslations }));
 
-const { loadEntry, loadEntryPage } = await import('./entry-page.ts');
+const { entrySlug, entryTranslations, loadEntry, loadEntryPage } = await import('./entry-page.ts');
 
 function astro() {
   const set = vi.fn();
@@ -60,5 +61,79 @@ describe('loadEntryPage', () => {
     await loadEntryPage(ctx, 'pages', undefined, { notFound: '/nope' });
     expect(getEmDashEntry).not.toHaveBeenCalled();
     expect(rewrite).toHaveBeenCalledWith('/nope');
+  });
+});
+
+describe('loadEntry fallbackLocale', () => {
+  it('reports the language EmDash fell back to', async () => {
+    getEmDashEntry.mockResolvedValueOnce({ entry: { id: 'a' }, fallbackLocale: 'en' });
+    expect(await loadEntry({}, 'pages', 'contact')).toEqual({
+      entry: { id: 'a' },
+      fallbackLocale: 'en',
+    });
+    getEmDashEntry.mockResolvedValueOnce({ entry: { id: 'a' } });
+    expect(await loadEntry({}, 'pages', 'contact')).toEqual({ entry: { id: 'a' } });
+  });
+});
+
+describe('loadEntry locale', () => {
+  it('asks EmDash for the page language when i18n routing sets one', async () => {
+    getEmDashEntry.mockResolvedValue({ entry: null });
+    await loadEntry({ currentLocale: 'fr' }, 'pages', 'contact');
+    expect(getEmDashEntry).toHaveBeenLastCalledWith('pages', 'contact', { locale: 'fr' });
+    await loadEntry({}, 'pages', 'contact');
+    expect(getEmDashEntry).toHaveBeenLastCalledWith('pages', 'contact', undefined);
+  });
+});
+
+describe('entrySlug', () => {
+  it('returns the slug unchanged without i18n routing', () => {
+    expect(entrySlug({}, 'about')).toBe('about');
+    expect(entrySlug({}, undefined)).toBeUndefined();
+  });
+
+  it('strips the language prefix of a non-default locale', () => {
+    expect(entrySlug({ currentLocale: 'fr' }, 'fr/a-propos', 'en')).toBe('a-propos');
+    expect(entrySlug({ currentLocale: 'fr' }, 'fr/services/web', 'en')).toBe('services/web');
+  });
+
+  it('reads the bare prefix as that language home page', () => {
+    expect(entrySlug({ currentLocale: 'fr' }, 'fr', 'en')).toBe('');
+  });
+
+  it('leaves the default language alone', () => {
+    expect(entrySlug({ currentLocale: 'en' }, 'about', 'en')).toBe('about');
+    expect(entrySlug({ currentLocale: 'en' }, 'en/about', 'en')).toBe('en/about');
+  });
+});
+
+describe('entryTranslations', () => {
+  it('links published siblings, the default language unprefixed and home at the root', async () => {
+    getTranslations.mockResolvedValueOnce({
+      translations: [
+        { locale: 'en', slug: 'about', status: 'published' },
+        { locale: 'fr', slug: 'a-propos', status: 'published' },
+        { locale: 'es', slug: 'acerca', status: 'draft' },
+      ],
+    });
+    expect(await entryTranslations('pages', 'x', { defaultLocale: 'en' })).toEqual([
+      { locale: 'en', href: '/about' },
+      { locale: 'fr', href: '/fr/a-propos' },
+    ]);
+    getTranslations.mockResolvedValueOnce({
+      translations: [
+        { locale: 'en', slug: 'home', status: 'published' },
+        { locale: 'fr', slug: 'home', status: 'published' },
+      ],
+    });
+    expect(await entryTranslations('pages', 'x', { defaultLocale: 'en' })).toEqual([
+      { locale: 'en', href: '/' },
+      { locale: 'fr', href: '/fr' },
+    ]);
+  });
+
+  it('gives nothing when the lookup fails', async () => {
+    getTranslations.mockRejectedValueOnce(new Error('no db'));
+    expect(await entryTranslations('pages', 'x', { defaultLocale: 'en' })).toEqual([]);
   });
 });

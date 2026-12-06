@@ -776,6 +776,13 @@ export const TIERS: Record<string, TierEntry> = {
     astro: a('Breadcrumbs', 'css'),
     use: '`<Breadcrumbs items={[{ label, href }, …, { label }]} />`. The last item is the current page (`aria-current`, never a link). Emits the `BreadcrumbList` JSON-LD from the same items unless `schema={false}`. Hand-written: `<nav aria-label="Breadcrumb" class="breadcrumbs"><ol><li>…`. No JS.',
   },
+  'language-switcher': {
+    // No stylesheet: a `cluster` list of links, styled like any other inline nav.
+    css: c([]),
+    astro: a('LanguageSwitcher', 'css'),
+    emdashExempt: 'site chrome (header/footer), not page content; belongs in the nav/layout',
+    use: '`<LanguageSwitcher links={[{ lang, href, label }, …]} />`: links to the other languages of the current page, the current one plain text with `aria-current`. Each link carries `hreflang` and `lang`; write each label in its own language. Renders nothing with fewer than two links. No JS.',
+  },
   format: {
     // No stylesheet: it wraps one inline `<time>`/`<data>`, so the default `display: inline` is right.
     css: c([]),

@@ -6,6 +6,8 @@ import { createPublicPageContext } from 'emdash/page';
 import SiteFooter from '@getvitops/astro/components/SiteFooter.astro';
 import SiteNav from '@getvitops/astro/components/SiteNav.astro';
 import Masthead from '@getvitops/astro/components/Masthead.astro';
+import LanguageSwitcher from '@getvitops/astro/components/LanguageSwitcher.astro';
+import { ui } from '@getvitops/astro/ui-strings';
 import { resolveNavOptions } from '@getvitops/astro/components/masthead.ts';
 import { loadNavMenus } from '@getvitops/astro/components/sitenav.ts';
 import { EmDashHead } from 'emdash/ui';
@@ -23,9 +25,21 @@ interface Props {
   title?: string;
   description?: string;
   image?: string;
+  /**
+   * The EmDash entry this page renders. On a bilingual site `<EmDashHead>` then emits its
+   * `hreflang` alternates (one per published translation, plus `x-default`).
+   */
+  entry?: { collection: string; id: string; slug?: string | null };
+  /**
+   * Where this page lives in each language, for the language switcher: an entry's published
+   * translations, or a legal document's `translations`. A language missing here links to its home.
+   */
+  translations?: { locale: string; href: string }[];
+  /** The page's canonical URL when it is not this one (a page showing another language's text). */
+  canonical?: string;
 }
 
-const { title, description, image } = Astro.props;
+const { title, description, image, entry, translations = [], canonical } = Astro.props;
 const settings = await getSiteSettings();
 // getSiteSettings().title is the editable, client-facing display name (set in
 // the EmDash admin) — it wins whenever it's set. resolveOrganizationName(config)
@@ -35,14 +49,48 @@ const siteTitle = settings?.title || resolveOrganizationName(config) || 'My EmDa
 const fullTitle = title ? `${title} — ${siteTitle}` : siteTitle;
 const siteDescription = settings?.tagline || 'An EmDash website with the Vitops design system';
 
+// The page language: screen readers pick their pronunciation from it, and the toolkit's components
+// choose their default text by it. Astro's current locale when i18n routing is on (the vitops
+// integration turns it on when `site.locales` has more than one language), else the site's
+// `defaultLocale` (not merely the first `locales` key, which JSON order does not promise to mean
+// anything), else English.
+const locales: Record<string, { name?: string }> = config.site?.locales ?? {};
+const defaultLocale = config.site?.defaultLocale ?? Object.keys(locales)[0] ?? 'en';
+const lang = Astro.currentLocale ?? defaultLocale;
+const homeHref = (code: string) => (code === defaultLocale ? '/' : `/${code}`);
+
+// One link per language of the site: this page's translation where there is one, else that
+// language's home page. `en-CA` and `en` count as the same language.
+const primary = (code: string) => code.toLowerCase().split('-')[0];
+const translationFor = (code: string) =>
+  translations.find((t) => t.locale === code) ??
+  translations.find((t) => primary(t.locale) === primary(code));
+const languageLinks = Object.keys(locales).map((code) => ({
+  lang: code,
+  href: translationFor(code)?.href ?? homeHref(code),
+  label: locales[code]?.name,
+}));
+// A page that is not an entry (a legal document) lists its own alternates; EmDash does it for entries.
+const alternates =
+  !entry && languageLinks.length > 1 && translations.length > 1
+    ? [
+        ...translations.map((t) => ({ hreflang: t.locale, href: new URL(t.href, Astro.url).href })),
+        {
+          hreflang: 'x-default',
+          href: new URL(translationFor(defaultLocale)?.href ?? '/', Astro.url).href,
+        },
+      ]
+    : [];
+
 const pageCtx = createPublicPageContext({
   Astro,
-  kind: 'custom',
+  kind: entry ? 'content' : 'custom',
+  content: entry,
   pageType: 'website',
   title: fullTitle,
   pageTitle: title ?? siteTitle,
   description: description || siteDescription,
-  canonical: new URL(Astro.url.pathname, Astro.url).href,
+  canonical: new URL(canonical ?? Astro.url.pathname, Astro.url).href,
   image,
   seo: { ogImage: image },
   siteName: siteTitle,
@@ -56,19 +104,20 @@ const pageCtx = createPublicPageContext({
 //   `footer-sitemap`, `footer-legal`  footer columns.
 // Variants need no code change: create the menu and <SiteNav> picks it up. A missing menu
 // renders nothing rather than failing (a fresh DB before the seed has applied).
-const nav = await loadNavMenus(getMenu);
-const footerSitemap = await getMenu('footer-sitemap');
-const footerLegal = await getMenu('footer-legal');
+// Menus are per language (Menus in the admin, "Translate"). A language without its own copy of a
+// menu shows the default language's rather than nothing. The locale is passed only once i18n
+// routing is on (`Astro.currentLocale` set); a one-language site asks for the menu as before.
+const localMenu = async (name: string) =>
+  Astro.currentLocale
+    ? ((await getMenu(name, { locale: Astro.currentLocale })) ??
+      (Astro.currentLocale === defaultLocale
+        ? null
+        : await getMenu(name, { locale: defaultLocale })))
+    : getMenu(name);
+const nav = await loadNavMenus(localMenu);
+const footerSitemap = await localMenu('footer-sitemap');
+const footerLegal = await localMenu('footer-legal');
 const orgName = config.organization?.name || siteTitle;
-// The page language: screen readers pick their pronunciation from it, and the toolkit's components
-// choose their default text by it. Astro's current locale when i18n routing is on, else the site's
-// `defaultLocale` (not merely the first `locales` key, which JSON order does not promise to mean
-// anything), else English.
-const lang =
-  Astro.currentLocale ??
-  config.site?.defaultLocale ??
-  Object.keys(config.site?.locales ?? {})[0] ??
-  'en';
 ---
 
 <!doctype html>
@@ -78,6 +127,9 @@ const lang =
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{fullTitle}</title>
     <EmDashHead page={pageCtx} />
+    {alternates.map((a) => (
+      <link rel="alternate" hreflang={a.hreflang} href={a.href} />
+    ))}
     <!-- Favicon/PWA links + the vitops web-component runtime. The runtime
          progressively enhances the @getvitops/emdash editor blocks
          (wc-carousel, wc-image-compare, ...) wherever Portable Text renders. -->
@@ -85,7 +137,7 @@ const lang =
   </head>
   <body>
     <a class="skip-link" href="#main">
-      Skip to content
+      {ui(lang, 'skipToContent')}
     </a>
     <!-- Widget areas (Widgets in the admin): the same content wherever they appear. -->
     <VitopsWidgetArea name="announcement" class="centered" />
@@ -93,12 +145,19 @@ const lang =
          (position, scroll states, glass, inset, shadow, drawer vs dropdown). A prop here
          overrides one field for this layout. -->
     <Masthead config={config}>
-      <a slot="brand" class="brand flex items-center" href="/" aria-label={`${siteTitle} home`}>
+      <a
+        slot="brand"
+        class="brand flex items-center"
+        href={homeHref(lang)}
+        aria-label={ui(lang, 'homeNamed', { label: siteTitle })}
+      >
         <span class="brand-mark" set:html={logo} aria-hidden="true" />
         <span class="font-heading">{siteTitle}</span>
       </a>
       <div class="header-end flex items-center">
         <SiteNav {...nav} {...resolveNavOptions(config)} megaPanel={VitopsMegaPanel} />
+        <!-- Renders nothing until site.locales in vitops.json names a second language. -->
+        <LanguageSwitcher links={languageLinks} current={lang} />
         <wc-color-scheme-toggle variant="auto"></wc-color-scheme-toggle>
       </div>
     </Masthead>

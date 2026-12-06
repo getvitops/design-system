@@ -338,7 +338,9 @@ describe('emdash seed menus', () => {
 
   it('renders the generated pages from [...slug].astro and mounts the Legal admin page', () => {
     const read = (file: string) => readFileSync(join(TEMPLATES, 'emdash', file), 'utf8');
-    expect(read('src/pages/[...slug].astro')).toMatch(/resolveLegalDoc\(config, slug\)/);
+    expect(read('src/pages/[...slug].astro')).toMatch(
+      /resolveLegalDoc\(config, Astro\.params\.slug/,
+    );
     expect(read('astro.config.mjs')).toMatch(/legal: true/);
   });
 });

@@ -1,6 +1,6 @@
 import react from '@astrojs/react';
 import { cloudflareEmail } from '@emdash-cms/cloudflare/plugins';
-import vitops from '@getvitops/astro';
+import vitops, { i18nFromConfig } from '@getvitops/astro';
 import { resolveOrganizationName } from '@getvitops/astro/routes';
 import { vitopsEmdash, vitopsHosting } from '@getvitops/emdash';
 import { defineConfig } from 'astro/config';
@@ -51,6 +51,11 @@ export default defineConfig({
   // The seed's `pages` collection serves entries at `/{slug}` (urlPattern), and `home` lives at `/`.
   // Old `/home` links keep working here; the sitemap lists `/` (src/pages/sitemap-[collection].xml.ts).
   redirects: { '/home': '/' },
+  // Languages: nothing until site.locales in vitops.json names a second one. Then the default
+  // language stays at the bare URL and each other one is served under its prefix (`/fr/…`), EmDash
+  // offers per-language entries and menus, and the layout shows a language switcher. Set here rather
+  // than left to vitops(), because EmDash reads it before vitops() runs.
+  i18n: i18nFromConfig(config),
   image: {
     layout: 'constrained',
     responsiveStyles: true,

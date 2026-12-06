@@ -49,7 +49,7 @@ import {
 import { type GetvitopsAdsOptions, resolveAds } from './ads.ts';
 import { writePagesSitemap } from './pages-sitemap.ts';
 import { type HeadFont, resolveFonts } from './fonts.ts';
-import { localeConsistencyWarnings } from './i18n.ts';
+import { astroI18nFromSite, localeConsistencyWarnings } from './i18n.ts';
 import { DEFAULT_LOCALE_GLOBAL } from './ui-strings.ts';
 import {
   type GetvitopsPolyfillOptions,
@@ -174,6 +174,12 @@ export interface GetvitopsSiteOptions {
   input: string;
   /** Environment whose A/B variant applies (default 'production'). */
   siteEnv?: string;
+  /**
+   * Set Astro's `i18n` from `site.locales` when the site has more than one language (default true):
+   * the default language at the bare route, every other one under its prefix (`/fr/…`). Skipped when
+   * `astro.config.mjs` sets its own `i18n`, which then only gets checked against `site.locales`.
+   */
+  i18n?: boolean;
 }
 
 export interface GetvitopsLegalOptions {
@@ -1390,6 +1396,16 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             resolve(root, siteInput),
             opts.site?.siteEnv ?? 'production',
           );
+          // A bilingual site gets Astro i18n routing from `site.locales`, unless the project wrote
+          // its own block, which is then only checked against it.
+          const derived =
+            config.i18n || opts.site?.i18n === false ? undefined : astroI18nFromSite(siteLocales);
+          if (derived) {
+            updateConfig({ i18n: derived });
+            logger.info(
+              `i18n: ${derived.locales.join(', ')} from site.locales (default ${derived.defaultLocale})`,
+            );
+          }
           for (const warning of localeConsistencyWarnings(siteLocales, config.i18n))
             logger.warn(warning);
           // The default-text language for server-rendered components (`ui-strings.ts`): a page

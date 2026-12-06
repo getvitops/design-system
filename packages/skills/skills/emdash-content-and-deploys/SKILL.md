@@ -120,6 +120,27 @@ search engines to 404s while the site serves `/<slug>`. The check that used to w
 - Clear a stuck D1 migration lock with `vp exec emdash migrate --take-over-lock <id>` (needs
   `--expected-target-fingerprint` non-interactively).
 
+## A second language
+
+- **Turn it on.** Add the language to `site.locales` in `vitops.json`, for example
+  `"fr": { "name": "Français" }`. Use the bare code (`fr`, not `fr-CA`): it becomes the URL prefix.
+  Rebuild and deploy.
+- **What visitors get:**
+  - The default language stays at `/about`, and French is served at `/fr/a-propos`.
+  - The header shows a language switcher.
+  - Each page's `<html lang>`, the component text and the legal documents follow the URL.
+- **Translate an entry.** Open the entry in the admin and use "Translate" in the Translations panel.
+  Then edit the slug (`a-propos`), translate the text and publish.
+- **Translate a menu.** Use Menus, then "Translate". Until a translation is published:
+  - a French URL shows the English entry, marked `lang="en"`, with its canonical pointing at the
+    English page;
+  - a menu with no French copy shows the English one.
+- **Footer legal links.** The legal documents need no entry: `/fr/confidentialite`, `/fr/conditions-utilisation`,
+  `/fr/temoins` and `/fr/accessibilite` exist as soon as French is in `site.locales`. Point the French
+  copy of the `footer-legal` menu at those paths.
+- **Checks.** The French legal text and component strings were written by the toolkit. Have a fluent
+  reader check them before launch, and review each legal document per language under Legal pages.
+
 ## Legal pages and the audit
 
 - `/privacy`, `/terms`, `/cookies` and `/accessibility` are generated from `vitops.json`'s

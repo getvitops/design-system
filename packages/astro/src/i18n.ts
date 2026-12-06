@@ -71,3 +71,60 @@ export function localeConsistencyWarnings(
     );
   return warnings;
 }
+
+/** The `i18n` block `astroI18nFromSite` hands to Astro's `updateConfig`. */
+export interface DerivedAstroI18n {
+  defaultLocale: string;
+  locales: string[];
+  routing: { prefixDefaultLocale: false; redirectToDefaultLocale: false; fallbackType: 'redirect' };
+}
+
+/**
+ * Astro's `i18n` block, derived from `site.locales`, for a site with more than one language.
+ *
+ * `undefined` for a one-language site: Astro i18n routing would only add a middleware and change
+ * nothing a visitor sees, and `pageLocale()` already falls back to `site.defaultLocale`. With two or
+ * more, the default language stays at the bare route and every other one is prefixed (`/fr/…`), which
+ * is what `legalPath()` and the template's routes assume. `Astro.currentLocale` then follows the URL,
+ * so the components' default text (`ui-strings.ts`) and `<html lang>` change with the page, and EmDash
+ * reads the same list for its per-entry `locale`.
+ */
+export function astroI18nFromSite(
+  site: { locales: Record<string, unknown>; defaultLocale: string } | null | undefined,
+): DerivedAstroI18n | undefined {
+  if (!site) return undefined;
+  const locales = Object.keys(site.locales);
+  if (!locales.includes(site.defaultLocale)) locales.unshift(site.defaultLocale);
+  if (locales.length < 2) return undefined;
+  return {
+    defaultLocale: site.defaultLocale,
+    // The default first, so anything that reads the list in order starts with it.
+    locales: [site.defaultLocale, ...locales.filter((code) => code !== site.defaultLocale)],
+    // Astro's default strategy (`prefix-other-locales`), the one EmDash supports: prefixing the
+    // default language makes `/_emdash/admin` answer 404. Spelled out because a block passed to
+    // `updateConfig` does not get the schema's defaults, and Astro's validator reads `routing`.
+    routing: {
+      prefixDefaultLocale: false,
+      redirectToDefaultLocale: false,
+      fallbackType: 'redirect',
+    },
+  };
+}
+
+/**
+ * {@link astroI18nFromSite} from a raw site config (`vitops.json`), for `astro.config.mjs`:
+ *
+ *     export default defineConfig({ i18n: i18nFromConfig(config), … });
+ *
+ * The integration derives the same block itself, but only integrations listed after `vitops()` see a
+ * block set from its `astro:config:setup`. EmDash reads `i18n` in its own setup hook and comes first,
+ * so an EmDash site states it here. Reads `site.locales` and `site.defaultLocale` as written, without
+ * resolving an `extends` chain.
+ */
+export function i18nFromConfig(config: unknown): DerivedAstroI18n | undefined {
+  const site = (config as { site?: { locales?: Record<string, unknown>; defaultLocale?: string } })
+    ?.site;
+  if (!site?.locales) return undefined;
+  const defaultLocale = site.defaultLocale ?? Object.keys(site.locales)[0] ?? 'en';
+  return astroI18nFromSite({ locales: site.locales, defaultLocale });
+}

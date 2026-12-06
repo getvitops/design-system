@@ -101,6 +101,9 @@ export const uiEn = {
   links: 'Links',
   thisPage: '{label} (this page)',
   customerReviews: 'Customer reviews',
+  language: 'Language',
+  skipToContent: 'Skip to content',
+  homeNamed: '{label} home',
   legalChanged:
     'This document has changed since it was last reviewed. Treat it as a draft until it has been reviewed again.',
   legalUnreviewed:
@@ -207,6 +210,9 @@ export const uiFr: Record<UiKey, string> = {
   links: 'Liens',
   thisPage: '{label} (cette page)',
   customerReviews: 'Avis de clients',
+  language: 'Langue',
+  skipToContent: 'Passer au contenu',
+  homeNamed: '{label}, accueil',
   legalChanged:
     'Ce document a changé depuis sa dernière révision. Considérez-le comme une ébauche jusqu’à ce qu’il soit révisé de nouveau.',
   legalUnreviewed:

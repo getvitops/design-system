@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { astroLocaleCodes, localeConsistencyWarnings } from './i18n.ts';
+import {
+  astroI18nFromSite,
+  astroLocaleCodes,
+  i18nFromConfig,
+  localeConsistencyWarnings,
+} from './i18n.ts';
 
 describe('astroLocaleCodes', () => {
   it('flattens bare-string and { path, codes } entries alike', () => {
@@ -55,5 +60,42 @@ describe('localeConsistencyWarnings', () => {
       locales: ['en', 'de'],
     });
     expect(warnings).toHaveLength(2);
+  });
+});
+
+describe('astroI18nFromSite', () => {
+  it('derives nothing for a one-language site', () => {
+    expect(astroI18nFromSite({ locales: { en: {} }, defaultLocale: 'en' })).toBeUndefined();
+    expect(astroI18nFromSite(null)).toBeUndefined();
+  });
+
+  it('puts the default language first and leaves it unprefixed', () => {
+    expect(astroI18nFromSite({ locales: { en: {}, fr: {} }, defaultLocale: 'fr' })).toEqual({
+      defaultLocale: 'fr',
+      locales: ['fr', 'en'],
+      routing: {
+        prefixDefaultLocale: false,
+        redirectToDefaultLocale: false,
+        fallbackType: 'redirect',
+      },
+    });
+  });
+
+  it('adds a default language missing from site.locales', () => {
+    expect(astroI18nFromSite({ locales: { fr: {} }, defaultLocale: 'en' })?.locales).toEqual([
+      'en',
+      'fr',
+    ]);
+  });
+});
+
+describe('i18nFromConfig', () => {
+  it('reads site.locales from a raw config', () => {
+    expect(
+      i18nFromConfig({ site: { defaultLocale: 'en', locales: { en: {}, fr: {} } } })?.locales,
+    ).toEqual(['en', 'fr']);
+    expect(i18nFromConfig({ site: { locales: { en: {} } } })).toBeUndefined();
+    expect(i18nFromConfig({})).toBeUndefined();
+    expect(i18nFromConfig(null)).toBeUndefined();
   });
 });

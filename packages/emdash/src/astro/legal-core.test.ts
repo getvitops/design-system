@@ -12,6 +12,7 @@ import {
   legalDocument,
   legalForPath,
   legalStates,
+  legalTranslations,
   needsReview,
   reviewKey,
   sha256,
@@ -195,6 +196,17 @@ describe('bilingual legal pages', () => {
     expect(legalForPath(cfg, '/confidentialite')).toEqual({ doc: 'privacy', locale: 'fr' });
     expect(legalForPath(cfg, '/privacy')).toEqual({ doc: 'privacy', locale: 'fr' });
     expect(legalForPath(cfg, '/en/privacy')).toEqual({ doc: 'privacy', locale: 'en' });
+  });
+
+  it('lists where each language of a document lives, default first', () => {
+    expect(legalTranslations(bilingual(), 'privacy')).toEqual([
+      { locale: 'en', href: '/privacy' },
+      { locale: 'fr', href: '/fr/confidentialite' },
+    ]);
+    expect(legalTranslations(bilingual('fr'), 'terms')).toEqual([
+      { locale: 'fr', href: '/conditions-utilisation' },
+      { locale: 'en', href: '/en/terms' },
+    ]);
   });
 
   it('renders the French copy in French and keys its review apart', async () => {

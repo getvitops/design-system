@@ -273,3 +273,37 @@ them at connect only while they still hold the English default, so an author att
 overwritten. `i18n.test.ts` fails a key without a French twin or with a placeholder the French text
 drops; `i18n.dom.test.ts` mounts elements under `lang="fr-CA"`. Tooling elements (theme editor,
 config form) stay English.
+
+**Bilingual routing comes from `site.locales`.** With one language nothing changes: no Astro i18n,
+and `pageLocale()` falls back to `site.defaultLocale`. With two or more, `astroI18nFromSite()` gives
+Astro an `i18n` block: the default language at the bare URL, every other one under its prefix
+(`/fr/…`), which is Astro's `prefix-other-locales` strategy. It is the only one EmDash supports,
+because prefixing the default language makes `/_emdash/admin` answer 404. The routing block is spelled out,
+because a block passed to `updateConfig` does not get the schema's defaults.
+
+The integration sets that block itself, but only integrations listed after `vitops()` see it. EmDash
+reads `i18n` in its own setup hook and comes first, so the EmDash template states it with
+`i18n: i18nFromConfig(config)`. Once it is on:
+
+- `Astro.currentLocale` follows the URL, so `<html lang>`, the components' default text and the
+  skip link change with the page.
+- On EmDash, `entrySlug()` strips the prefix from the catch-all's slug. `/fr` alone is that
+  language's home page.
+- `loadEntry()` passes the locale explicitly. On a catch-all route, EmDash's request context does not
+  carry it, so without the explicit locale every language got the default language's entry.
+- When a page has no translation, EmDash serves the default language's entry and reports
+  `fallbackLocale`. The template then wraps that text in its real `lang` and points the canonical at
+  the original. It does not answer 404: a link into an untranslated page should still land somewhere.
+- `<LanguageSwitcher>` links each language's copy of the page:
+  - an entry's published translations (`entryTranslations()`)
+  - a legal document's `translations`
+  - otherwise that language's home page
+
+  Drafts never appear, so a switcher cannot link to a 404.
+
+- `<EmDashHead>` emits `hreflang` for entries. The layout emits it for legal pages.
+- Menus are per language, and a language without its own copy of a menu shows the default
+  language's.
+
+Locale keys should be bare language codes (`en`, `fr`). The prefix is the key, and the legal paths
+use `/fr`, so an `fr-CA` key would serve the pages at `/fr-CA/…` and the legal documents at `/fr/…`.

@@ -4,6 +4,8 @@ import {
   LEGAL_TAG,
   LegalPage,
   VitopsContent,
+  entrySlug,
+  entryTranslations,
   loadEntry,
   resolveLegalDoc,
   setPageCache,
@@ -16,18 +18,21 @@ import Layout from '../layouts/Layout.astro';
 // and a publish purges the tags the query returns, so an edit in the admin is live on the next
 // request (see .agents/skills/emdash-content-and-deploys). A slug with no entry rewrites to the
 // 404 page; the cache hint is set first, so publishing that entry purges the cached 404.
-const slug = Astro.params.slug;
-// `home` is served by index.astro at `/`.
-if (!slug || slug === 'home') return Astro.rewrite('/404');
+const defaultLocale = config.site?.defaultLocale ?? 'en';
+// On a bilingual site `/fr/a-propos` arrives here as `fr/a-propos`; the entry's slug is `a-propos`,
+// and EmDash reads the language from the request. `/fr` alone is the French home page (''). `home`
+// is served by index.astro at `/`.
+const slug = entrySlug(Astro, Astro.params.slug, defaultLocale);
+if (slug === undefined || slug === 'home') return Astro.rewrite('/404');
 
 // `loadEntry` tags the response with the cache hint before returning, even for a missing entry, so
 // publishing that entry purges the cached 404.
-const { entry: page } = await loadEntry(Astro, 'pages', slug);
+const { entry: page, fallbackLocale } = await loadEntry(Astro, 'pages', slug || 'home');
 
 // No entry at this slug: /privacy, /terms, /cookies and /accessibility are generated from
 // `site.legal` in vitops.json. An entry at the same slug wins, so a client's own text overrides
 // the generated one. Marking a document reviewed in the admin purges the `legal` tag.
-const legal = page ? null : await resolveLegalDoc(config, slug);
+const legal = page ? null : await resolveLegalDoc(config, Astro.params.slug ?? '');
 if (legal) setPageCache(Astro, { tags: [LEGAL_TAG] });
 if (!page && !legal) return Astro.rewrite('/404');
 
@@ -39,16 +44,28 @@ const title = (page?.data.title as string | undefined) ?? legal?.title;
 // Same reason for the body: truthiness narrows `unknown` to `{}`, which `<PortableText>`
 // rejects. The cast names the prop's own type, so it stays correct once types exist.
 const content = page?.data.content as ComponentProps<typeof PortableText>['value'];
+// The language switcher's links and, for an entry, EmDash's `hreflang` alternates.
+// (`data.id` is the database ID, which `getTranslations()` takes; cast for the same reason as above.)
+const id = page?.data.id as string | undefined;
+const entry = page && id ? { collection: 'pages', id, slug: page.data.slug as string } : undefined;
+const translations = id
+  ? await entryTranslations('pages', id, { defaultLocale })
+  : (legal?.translations ?? []);
+// No translation in this language yet: EmDash served the default language's entry. Say which
+// language the text is in, and point the canonical at the original rather than claim a duplicate.
+const canonical = fallbackLocale
+  ? translations.find((t) => t.locale === fallbackLocale)?.href
+  : undefined;
 ---
 
-<Layout title={title}>
+<Layout title={title} entry={entry} translations={translations} canonical={canonical}>
   {legal ? (
     // The generated document opens with its own <h1>.
     <LegalPage document={legal} />
   ) : (
-    <>
+    <div lang={fallbackLocale}>
       <h1 class="centered">{title}</h1>
       {content && <VitopsContent value={content} />}
-    </>
+    </div>
   )}
 </Layout>

@@ -1,7 +1,8 @@
 ---
 import { PortableText } from 'emdash/ui';
-import { VitopsContent, loadEntry } from '@getvitops/emdash/astro';
+import { VitopsContent, entryTranslations, loadEntry } from '@getvitops/emdash/astro';
 import type { ComponentProps } from 'astro/types';
+import config from '../../vitops.json';
 import Layout from '../layouts/Layout.astro';
 
 // Rendered on demand and cached at the edge (route rules in astro.config.mjs, from vitopsHosting()).
@@ -25,9 +26,18 @@ const title = page?.data.title as string | undefined;
 // Same reason for the body: truthiness narrows `unknown` to `{}`, which `<PortableText>`
 // rejects. The cast names the prop's own type, so it stays correct once types exist.
 const content = page?.data.content as ComponentProps<typeof PortableText>['value'];
+// On a bilingual site: the switcher's links and EmDash's `hreflang` alternates for the home page.
+// (`data.id` is the database ID, which `getTranslations()` takes; cast for the same reason as above.)
+const id = page?.data.id as string | undefined;
+const entry = page && id ? { collection: 'pages', id, slug: page.data.slug as string } : undefined;
+const translations = id
+  ? await entryTranslations('pages', id, {
+      defaultLocale: config.site?.defaultLocale ?? 'en',
+    })
+  : [];
 ---
 
-<Layout description={title}>
+<Layout description={title} entry={entry} translations={translations}>
   <h1 class="centered">{title ?? 'Welcome'}</h1>
   {content ? (
     <VitopsContent value={content} />
