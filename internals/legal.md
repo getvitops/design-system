@@ -104,3 +104,17 @@ attribute. They only warn: an unreviewed policy is a person's decision, not a bu
 privacy policy's; a document with no date prints none. `longDate()` and `updatedLine()` in
 `templates/shared.ts` are the one formatter. Contact emails and provider privacy URLs render as links in every
 document (`link()` / `urlLink()`).
+
+**Lead-log retention is derived, never typed twice.** When `site.notifications.persist` is set, the
+privacy policy adds "Details you send us through a form on this website are kept in our records for
+N and then deleted", with N formatted from `retentionDays` (`formatRetentionDays` in `derive.ts`):
+whole years only for an exact multiple of 365, otherwise exact days, because the store does not round
+and a published retention period is a promise ("6 months" for 180 days would be one it does not
+keep). The default (730) lives in one place, `DEFAULT_LEAD_RETENTION_DAYS` in `@getvitops/config`'s
+bare-literals `./providers` entry, read by the lead store (a Worker module, so it may not take a value
+from the zod root) and by this template; a test pins that they are the same number. The sentence sits
+beside the consumer's free-text `privacyPolicy.retention`, not instead of it, so `leadLogWarnings`
+(shown by `vitops validate`) flags the two coexisting, and flags a lead log with no generated policy at
+all. Because the sentence is part of the body the review hash binds to, changing `retentionDays`
+un-reviews the policy, which is the intent: the text a person approved no longer says what the store
+does.

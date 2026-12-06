@@ -94,6 +94,7 @@ export {
   resolvePrivacyContact,
   resolveAccessibilityContact,
   accessibilityStatementWarnings,
+  leadLogWarnings,
   ACCESSIBILITY_LAWS,
   ACCESSIBILITY_TESTING,
   ACCESSIBILITY_REVIEW_CADENCES,

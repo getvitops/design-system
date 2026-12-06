@@ -83,6 +83,10 @@ export default defineConfig({
       // from site.legal in vitops.json. Each shows a review notice until an admin marks it
       // reviewed there; an EmDash page at the same slug overrides the generated one.
       //
+      // leads adds the "Leads" admin page (search by email, CSV export, erase) for the submissions
+      // /api/track keeps when site.notifications.persist is set in vitops.json. It follows that
+      // setting, so a site that keeps no leads has no empty page in its menu.
+      //
       // cloudflareEmail sends magic-link sign-in, invites and account recovery
       // through Cloudflare Email Sending (the EMAIL binding in wrangler.jsonc).
       // Magic link is how an editor gets into a site whose database was copied
@@ -99,6 +103,7 @@ export default defineConfig({
         vitopsEmdash({
           designSystemEditor: { config, siteEnv: process.env.VITOPS_SITE_ENV ?? 'production' },
           legal: true,
+          leads: Boolean(config.site?.notifications?.persist),
         }),
         cloudflareEmail({
           from: {

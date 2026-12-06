@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   CONSENT_EVENT,
   TAG_EVENT,
+  COOKIE_NAME,
   COOKIE_VERSION,
   cookieAttributes,
   decide,
@@ -50,6 +51,16 @@ describe('CONSENT_EVENT', () => {
       'utf8',
     );
     expect(src).toContain(`const CONSENT_EVENT = '${CONSENT_EVENT}'`);
+  });
+});
+
+describe('server-side mirror', () => {
+  // `@getvitops/utils/tracking`'s `readMarketingConsent` reads this cookie in a Worker without
+  // importing the DOM runtime, so it repeats these two values. Changing either here has to be a
+  // deliberate edit there too (`utils/src/tracking/consent.ts`).
+  it('keeps the cookie name and schema version the server reader expects', () => {
+    expect(COOKIE_NAME).toBe('vitops_consent');
+    expect(COOKIE_VERSION).toBe(2);
   });
 });
 

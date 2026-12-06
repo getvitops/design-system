@@ -15,6 +15,7 @@
  * Pure: no I/O, no clock. `lastUpdated` comes from the config rather than
  * `Date.now()` so a rebuild produces a byte-identical document.
  */
+import { DEFAULT_LEAD_RETENTION_DAYS } from '@getvitops/config/providers';
 import { t } from '@getvitops/utils/content';
 import {
   JURISDICTION_COUNTRIES,
@@ -45,6 +46,12 @@ export interface PolicyVars {
   cookiesLastUpdated: string | undefined;
   /** Extra retention sentence, when the consumer stated one. */
   retention: string | undefined;
+  /**
+   * How long form submissions kept in the site's lead log are held, as prose ("2 years"). Present
+   * only when `site.notifications.persist` is set, and derived from its `retentionDays` rather than
+   * typed again, so the policy cannot state a period the store does not enforce.
+   */
+  leadRetention: string | undefined;
   /** A consumer-supplied governing-law phrase, which wins over the two below. */
   governingLaw: string | undefined;
   /** Province/territory, spelled out — "Ontario", never "ON". */
@@ -255,6 +262,19 @@ function formFields(site: Config['site']): { name: string; type: string }[] {
 }
 
 // ── Derivation ──────────────────────────────────────────────────────────────────
+
+/**
+ * A retention period in days as it reads in a policy. Whole years only for an exact multiple of 365,
+ * otherwise exact days: "6 months" for 180 days would be a rounding the store does not make, and a
+ * published retention period is a promise.
+ */
+export function formatRetentionDays(days: number): string {
+  if (days % 365 === 0) {
+    const years = days / 365;
+    return `${years} year${years === 1 ? '' : 's'}`;
+  }
+  return `${days} day${days === 1 ? '' : 's'}`;
+}
 
 export function derivePolicyVars(cfg: Config): PolicyVars {
   // The two sections this reads from. Everything the policy asserts about the
@@ -486,6 +506,9 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
     termsLastUpdated: legal?.termsOfService?.lastUpdated ?? undefined,
     cookiesLastUpdated: legal?.cookieConsent?.lastUpdated,
     retention: privacy?.retention,
+    leadRetention: site.notifications?.persist
+      ? formatRetentionDays(site.notifications.persist.retentionDays ?? DEFAULT_LEAD_RETENTION_DAYS)
+      : undefined,
     governingLaw: legal?.termsOfService?.governingLaw,
     governingProvince: expandProvince(address?.addressRegion),
     governingCountry: address?.addressCountry ?? 'Canada',

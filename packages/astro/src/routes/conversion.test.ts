@@ -842,12 +842,207 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
     );
   });
 
+  describe('visitor consent (the `vitops_consent` cookie)', () => {
+    const consentCookie = (marketing: boolean) =>
+      `vitops_consent=${encodeURIComponent(JSON.stringify({ v: 2, ts: 1, c: { marketing } }))}`;
+    const withAds = () =>
+      createConversionRoute({
+        context: ctx(),
+        googleAdsOffline: {
+          config: { accountId: '123', conversionActionId: { form: '999' }, reporting: 'server' },
+          credentials: () => adsCredentials,
+        },
+      });
+
+    it('uploads nothing when the visitor declined marketing, even with a click id on _ac', async () => {
+      const res = await withAds()({
+        request: jsonRequest(
+          { name: 'Ada' },
+          { cookie: `${acCookie({ gclid: 'abc123' })}; ${consentCookie(false)}` },
+        ),
+      });
+      expect(res.status).toBe(200);
+      expect(uploadClickConversion).not.toHaveBeenCalled();
+    });
+
+    it('says in the notification email that a decline is why the lead was not reported', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        await withAds()({
+          request: jsonRequest(
+            { name: 'Ada' },
+            { cookie: `${acCookie({ gclid: 'abc123' })}; ${consentCookie(false)}` },
+          ),
+        });
+        expect(log.mock.calls.flat().join('\n')).toContain(
+          'Not reported to Google Ads: the visitor declined marketing cookies.',
+        );
+      } finally {
+        log.mockRestore();
+      }
+    });
+
+    it('stays quiet about an ordinary skip (organic visit), as before', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        await withAds()({ request: jsonRequest({ name: 'Ada' }) });
+        expect(log.mock.calls.flat().join('\n')).not.toContain('Google Ads');
+      } finally {
+        log.mockRestore();
+      }
+    });
+
+    it('uploads when the visitor granted marketing and a click id is present', async () => {
+      vi.mocked(uploadClickConversion).mockResolvedValue({ ok: true });
+      await withAds()({
+        request: jsonRequest(
+          { name: 'Ada' },
+          { cookie: `${acCookie({ gclid: 'abc123' })}; ${consentCookie(true)}` },
+        ),
+      });
+      expect(uploadClickConversion).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('does not call uploadClickConversion at all when no googleAdsOffline option is passed', async () => {
     const handler = createConversionRoute({ context: ctx() });
     await handler({
       request: jsonRequest({ name: 'Ada' }, { cookie: acCookie({ gclid: 'abc123' }) }),
     });
     expect(uploadClickConversion).not.toHaveBeenCalled();
+  });
+});
+
+describe('createConversionRoute: durable lead log (notifications.persist)', () => {
+  const makeStore = () => {
+    const put = vi.fn().mockResolvedValue(undefined);
+    return { put, store: { put } };
+  };
+  const consentCookie = (marketing: boolean) =>
+    `vitops_consent=${encodeURIComponent(JSON.stringify({ v: 2, ts: 1, c: { marketing } }))}`;
+
+  it('saves a form submission with its fields and the visitor’s consent state', async () => {
+    const { put, store } = makeStore();
+    const handler = createConversionRoute({
+      context: ctx(),
+      leads: { config: {}, store: () => store },
+    });
+    const res = await handler({
+      request: jsonRequest(
+        { name: 'Ada', email: 'Ada@Example.com', message: 'Hi' },
+        {
+          cookie: `${acCookie({ gclid: 'SECRET', utm_source: 'google' })}; ${consentCookie(true)}`,
+          referer: 'https://acme.ca/contact',
+        },
+      ),
+    });
+    expect(res.status).toBe(200);
+    expect(put).toHaveBeenCalledTimes(1);
+    const [id, record] = put.mock.calls[0]!;
+    expect(record).toMatchObject({
+      id,
+      type: 'form',
+      email: 'ada@example.com',
+      pageUri: 'https://acme.ca/contact',
+      consent: { marketing: 'granted' },
+      attribution: { utm: { utm_source: 'google' }, clickIds: ['gclid'] },
+    });
+    expect(JSON.stringify(record)).not.toContain('SECRET');
+  });
+
+  it('records a decline as a decline, not as missing', async () => {
+    const { put, store } = makeStore();
+    await createConversionRoute({ context: ctx(), leads: { config: {}, store: () => store } })({
+      request: jsonRequest({ name: 'Ada' }, { cookie: consentCookie(false) }),
+    });
+    expect(put.mock.calls[0]![1].consent.marketing).toBe('declined');
+  });
+
+  it('records the CASL opt-in evidence when the visitor subscribed', async () => {
+    const { put, store } = makeStore();
+    vi.mocked(deliverToCampaigns).mockResolvedValue({
+      ok: true,
+      provider: 'sendfox',
+      lists: [],
+    });
+    await createConversionRoute({
+      context: ctx(),
+      campaigns: {
+        config: {
+          provider: 'sendfox',
+          lists: [{ id: 'news', label: 'Newsletter', sendfox: { listId: 1 } }],
+        } as never,
+        credentials: () => ({ provider: 'sendfox', sendfox: { accessToken: 't' } }) as never,
+      },
+      leads: { config: {}, store: () => store },
+    })({
+      request: jsonRequest({ name: 'Ada', email: 'a@b.ca', subscribe: 'on' }),
+    });
+    expect(put.mock.calls[0]![1].consent.optIn?.lists).toEqual(['Newsletter']);
+  });
+
+  it('carries delivery outcomes, so a failed CRM write is visible on the record', async () => {
+    const { put, store } = makeStore();
+    vi.mocked(deliverToCrm).mockResolvedValue({ ok: false, provider: 'hubspot', reason: 'boom' });
+    await createConversionRoute({
+      context: ctx(),
+      crm: {
+        config: { provider: 'hubspot', hubspot: {} } as never,
+        credentials: () => ({}) as never,
+      },
+      leads: { config: {}, store: () => store },
+    })({ request: jsonRequest({ name: 'Ada', email: 'a@b.ca' }) });
+    expect(put.mock.calls[0]![1].delivery).toEqual([{ channel: 'crm', ok: false, reason: 'boom' }]);
+  });
+
+  it('does not save a beacon', async () => {
+    const { put, store } = makeStore();
+    await createConversionRoute({ context: ctx(), leads: { config: {}, store: () => store } })({
+      request: jsonRequest({ event: 'call', phone: '+15550100' }),
+    });
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('a store outage never fails the request, and the email says so', async () => {
+    const put = vi.fn().mockRejectedValue(new Error('D1 down'));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const res = await createConversionRoute({
+        context: ctx(),
+        leads: { config: {}, store: () => ({ put }) },
+      })({ request: jsonRequest({ name: 'Ada' }) });
+      expect(res.status).toBe(200);
+      expect(log.mock.calls.flat().join('\n')).toContain('Not saved to the lead log');
+    } finally {
+      log.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it('says so when persist is configured but the environment has no store', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await createConversionRoute({
+        context: ctx(),
+        leads: { config: {}, store: () => undefined },
+      })({
+        request: jsonRequest({ name: 'Ada' }),
+      });
+      expect(log.mock.calls.flat().join('\n')).toContain('has no lead store');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('is silent when persist is not configured at all', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await createConversionRoute({ context: ctx() })({ request: jsonRequest({ name: 'Ada' }) });
+      expect(log.mock.calls.flat().join('\n')).not.toContain('lead');
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

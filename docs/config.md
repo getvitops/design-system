@@ -544,7 +544,7 @@ Analytics provider IDs (gated per environment via `environments.<env>.analytics`
 
 ### `notifications` *(optional)*
 
-Where site notifications (form submissions, tracked calls) are sent. TODO: `sms` and `persist` channels — only `email` is implemented.
+Where site notifications (form submissions, tracked calls) are sent, and whether submissions are also kept in the site database (`persist`). TODO: an `sms` channel — only `email` and `persist` are implemented.
 
 - `email` (one of) — Where conversion notifications are e-mailed. A bare address is shorthand for `{ provider: "cloudflare", to }`.
   - *one of*
@@ -556,6 +556,8 @@ Where site notifications (form submissions, tracked calls) are sent. TODO: `sms`
     - `replyTo` (string) — Reply-To header.
     - `binding` (string) — Workers `send_email` binding name (default `EMAIL`). Set it when using a restricted binding.
     - `verifySender` (boolean) — Set false to skip `vitops email check`'s deploy-time onboarding warning for this site — for a `from` domain the scan cannot see is correct (e.g. built dynamically), which would otherwise be a false positive.
+- `persist` (object) — Keep a durable, reviewable record of each form submission (its fields, the consent evidence and what was delivered where) in the site database, instead of relying on the notification email alone. Present means on; an empty object takes the defaults. On an EmDash site the rows live in a plugin storage collection of the site database, with a Leads admin page (`vitopsEmdash({ leads })`) to search, export and erase them. Holds personal data (name, email, phone, IP), and expires after `retentionDays`.
+  - `retentionDays` (integer) — How long a stored submission is kept. Default 730 (two years). Expired records are deleted when a later submission arrives or the Leads admin page opens, so a site that stops receiving submissions and whose admin nobody opens keeps its last expired rows. Choose a period you will actually honour: the generated privacy policy states exactly this number ("kept in our records for 2 years"), so it cannot say something else.
 - `actionUrl` (string) — Optional action-link template added to the conversion email (e.g. a link into your ad platform or your own CRM/portal). `{clickId}` is replaced with the ad click ID captured on `_ac` (gclid, fbclid, …). Omitted from the email when the event carries no click ID to interpolate, rather than rendering a broken link.
 
 ### `tracking` *(optional)*
@@ -644,7 +646,7 @@ Push form submissions into a client CRM (HubSpot, Zoho Bigin, or Jobber) alongsi
 
 Email-list signups (waitlist, blog updates, reports) subscribed through a campaign tool (Zoho Campaigns or SendFox). Independent of `site.crm`: a signup carries its own opt-in. Read by `createConversionRoute()`'s `campaigns` option. Credentials never live here.
 
-- `provider` (zoho-campaigns | sendfox, required) — Which email-campaign tool holds the subscriber lists.
+- `provider` (zoho-campaigns | sendfox | google-contacts | microsoft-365 | zoho-contacts, required) — Which email-campaign tool holds the subscriber lists.
 - `enabled` (boolean) — Set false to keep the block on record without subscribing anyone.
 - `lists` (map, required) — Subscribable lists, keyed by the name a form submits (`waitlist`, `blog`, `reports`).
   - `<name>` (object)
@@ -653,8 +655,18 @@ Email-list signups (waitlist, blog updates, reports) subscribed through a campai
       - `listKey` (string, required)
     - `sendfox` (object) — SendFox list id. Required when `provider` is `sendfox`.
       - `listId` (number, required)
+    - `googleContacts` (object) — Google contact group resource name (`contactGroups/abc123`). Required when `provider` is `google-contacts`. `vitops campaigns setup` creates the group and records this.
+      - `group` (string, required)
+    - `microsoft365` (object) — Microsoft 365 contact folder id. Required when `provider` is `microsoft-365`. `vitops campaigns setup` creates the folder and records this.
+      - `folderId` (string, required)
 - `zohoCampaigns` (object) — Required when `provider` is `zoho-campaigns`.
   - `dataCenter` (com | ca | eu | in | com.au | jp, required) — The account's data centre — decides both the OAuth accounts host and the Campaigns API host (`campaigns.zoho.<dc>`, except `ca`, which is `campaigns.zohocloud.ca`).
+- `microsoft365` (object) — Required when `provider` is `microsoft-365`.
+  - `tenantId` (string, required) — Entra (Azure AD) tenant id or verified domain that owns the mailbox.
+  - `mailbox` (string, required) — User principal name of the one mailbox whose contacts are written (`news@acme.example`). Scope the app registration to this mailbox with an application access policy or RBAC for Applications: `Contacts.ReadWrite` as an application permission otherwise reaches every mailbox in the tenant.
+- `zohoContacts` (object) — Required when `provider` is `zoho-contacts`.
+  - `dataCenter` (com | ca, required) — The account's data centre: `com` or `ca` (`contacts.zohocloud.ca`). Decides the OAuth accounts host and the Contacts API host.
+  - `book` (org | personal, required) — Which address book a signup is written to. `org` is shared with EVERY user in the Zoho organization (Org Contacts); `personal` is the connected user's own My Contacts. Required, with no default, because the wrong choice exposes subscribers' details org-wide.
 - `consentField` (string) — Form field that carries the visitor's explicit opt-in (default `subscribe`). A signup is only attempted when it is ticked or submitted truthy; the tick is the consent record.
 - `listField` (string) — Form field naming the list key(s) to join (default `list`). May hold several keys; omit it when exactly one list is configured.
 - `mirrorToCrm` (boolean) — When `site.crm` is also configured, record the signup on the CRM contact as a fact ("Signed up: waitlist"), never as subscription state (default true). Turn off when the client already syncs the CRM to the campaign tool.

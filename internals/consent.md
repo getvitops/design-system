@@ -67,3 +67,9 @@ documents section. `site.analytics.clarityId` in a config is what makes the noti
 same provider in `vitops({ analytics })` is what makes the tag load. The Astro integration warns
 when the two disagree, because a site running a tag its own notice omits is a compliance defect
 rather than a documentation gap.
+
+**The banner's own choice is not logged server-side, deliberately.** It lives in the `vitops_consent`
+cookie, and the server only reads it (`readMarketingConsent`) to honour a decline. A lead record stores
+the visitor's `marketing` choice _at the moment of a submission_, because that is evidence tied to a
+real act (an upload or a list opt-in); a log of every banner click would be collecting personal data to
+prove consent to collecting personal data, and CASL does not ask for it.

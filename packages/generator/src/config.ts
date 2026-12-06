@@ -995,7 +995,7 @@ const SiteSectionSchema = z.strictObject({
   ),
   notifications: desc(
     NotificationsSchema,
-    'Where site notifications (form submissions, tracked calls) are sent. TODO: `sms` and `persist` channels — only `email` is implemented.',
+    'Where site notifications (form submissions, tracked calls) are sent, and whether submissions are also kept in the site database (`persist`). TODO: an `sms` channel — only `email` and `persist` are implemented.',
   ),
   tracking: desc(TrackingSchema, 'Ad-click attribution for conversion tracking.'),
   ads: desc(
@@ -1982,6 +1982,30 @@ export function accessibilityStatementWarnings(cfg: Config): string[] {
   if (level === 'none' || level === 'A')
     out.push(
       `accessibilityStatement: site.accessibility.level is "${level}", so the statement will name that as the target. Most accessibility law asks for AA.`,
+    );
+  return out;
+}
+
+/**
+ * Warnings for a site that keeps its form submissions (`site.notifications.persist`): the lead log
+ * holds names, addresses, phone numbers and IPs, and a visitor is owed a statement of how long. Not
+ * errors, so they never block a build; the same shape as `accessibilityStatementWarnings`.
+ *
+ * The privacy policy states the period itself, derived from `retentionDays` (`leadRetention` in
+ * `legal/derive.ts`), so the one way it goes wrong is that the policy is not being generated.
+ */
+export function leadLogWarnings(cfg: Config): string[] {
+  const persist = cfg.site.notifications?.persist;
+  if (!persist) return [];
+  const out: string[] = [];
+  const policy = cfg.site.legal?.privacyPolicy;
+  if (!policy?.enabled)
+    out.push(
+      'notifications.persist keeps form submissions (names, emails, phone numbers, IPs), but `site.legal.privacyPolicy` is not enabled, so no generated policy tells visitors how long they are kept. Enable it, or state the period in your own policy.',
+    );
+  else if (policy.retention)
+    out.push(
+      '`site.legal.privacyPolicy.retention` and `site.notifications.persist` both state a retention period, and the privacy policy publishes both. Check they agree: the first is your own wording, the second is what the lead log actually enforces.',
     );
   return out;
 }

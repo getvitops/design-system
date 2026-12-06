@@ -26,6 +26,10 @@
     "./astro": "./src/astro/index.ts",
     "./admin": "./src/admin/index.tsx",
     "./sitemap": "./src/astro/sitemap.ts",
+    "./leads": {
+      "types": "./dist/leads.d.mts",
+      "import": "./dist/leads.mjs"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {

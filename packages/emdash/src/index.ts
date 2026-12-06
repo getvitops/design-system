@@ -46,6 +46,8 @@ import {
   type DesignSystemEditorOptions,
 } from './design-system-route.ts';
 import { createLegalRoute, type LegalOptions } from './legal-route.ts';
+import { leadsStorage } from './leads-constants.ts';
+import { createLeadsRoute } from './leads-route.ts';
 
 export { BLOCKS } from './blocks.ts';
 export { selectBlocks } from './blocks.ts';
@@ -135,6 +137,15 @@ export interface VitopsEmdashOptions {
    */
   legal?: LegalOptions | boolean;
   /**
+   * Mounts a **Leads** admin page at `/leads`: the form submissions kept under
+   * `site.notifications.persist`, searchable by email, exportable as CSV, with per-record delete and
+   * erase-by-address. Admin-only, because the log holds personal information. Set it from the same
+   * config that turns persistence on (`leads: Boolean(config.site?.notifications?.persist)`), so a
+   * site that does not keep leads has no empty page in its menu. The storage collection itself is
+   * always declared, so the page can be switched on later without a data migration. Off by default.
+   */
+  leads?: boolean;
+  /**
    * Which blocks the editor offers. All of the `vitops_*` blocks by default. Use `exclude` to
    * drop one a client should not see, `include` for an allowlist, and `extra` to add the
    * site's own — whose renderers the site supplies, see {@link BlockSelection}.
@@ -160,7 +171,7 @@ export function vitopsEmdash(options: VitopsEmdashOptions = {}): PluginDescripto
     format: 'native',
     entrypoint: '@getvitops/emdash',
     componentsEntry: '@getvitops/emdash/astro',
-    ...(options.designSystemEditor || options.legal
+    ...(options.designSystemEditor || options.legal || options.leads
       ? { adminEntry: '@getvitops/emdash/admin' }
       : {}),
     options,
@@ -184,6 +195,7 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
     );
   const legal: LegalOptions | undefined =
     options.legal === true ? editor && { config: editor.config } : options.legal || undefined;
+  const leads = options.leads === true;
   const fragmentsEnabled = scripts === 'fragments' || !!editor;
   // The site's colour roles, for every block's `tone` select: stated, or read from the config
   // the design-system editor already carries — see tones-route.ts.
@@ -233,11 +245,15 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
       ...(editor ? [NETWORK_CAPABILITY] : []),
     ],
     ...(editor ? { allowedHosts: ['api.github.com'] } : {}),
+    // The lead log (`site.notifications.persist`). Declared unconditionally: it costs one index set
+    // on a table EmDash already owns, and a site turns persistence on in config without a rebuild
+    // of the plugin's own options.
+    storage: leadsStorage,
     ...(fragmentsEnabled ? { hooks: { 'page:fragments': pageFragments } } : {}),
 
     admin: {
       portableTextBlocks: selectBlocks(options.blocks),
-      ...(editor || legal
+      ...(editor || legal || leads
         ? {
             entry: '@getvitops/emdash/admin',
             pages: [
@@ -245,6 +261,7 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
                 ? [{ path: '/design-system', label: 'Design System', icon: 'palette' }]
                 : []),
               ...(legal ? [{ path: '/legal', label: 'Legal pages', icon: 'scales' }] : []),
+              ...(leads ? [{ path: '/leads', label: 'Leads', icon: 'users' }] : []),
             ],
             // A dashboard notice, so a document that needs review is seen without opening the page.
             ...(legal
@@ -262,6 +279,7 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
       [WIDGET_AREAS_ROUTE]: createMenusRoute(() => getWidgetAreas()),
       ...(editor ? { 'design-system': createDesignSystemRoute(editor) } : {}),
       ...(legal ? { legal: createLegalRoute(legal) } : {}),
+      ...(leads ? { leads: createLeadsRoute() } : {}),
     },
   });
 }

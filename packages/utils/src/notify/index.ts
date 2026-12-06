@@ -89,6 +89,25 @@ export {
   resolveRecipient,
   resolveSender,
 } from './plan.ts';
+export {
+  buildLeadRecord,
+  DEFAULT_RETENTION_DAYS,
+  deliverToLeadStore,
+  describeLeadResult,
+  planPersist,
+} from './leads.ts';
+export type {
+  BuildLeadInput,
+  LeadDelivery,
+  LeadDeps,
+  LeadPersistConfig,
+  LeadPersistPlan,
+  LeadPersistResult,
+  LeadRecord,
+  LeadStore,
+} from './leads.ts';
+export { planAdUpload } from './ad-upload-plan.ts';
+export type { AdUploadPlan, AdUploadPlanInput, AdUploadSkipKind } from './ad-upload-plan.ts';
 export { describeEvent, renderEmail } from './render.ts';
 export { logEmail, sendEmail } from './email.ts';
 export {

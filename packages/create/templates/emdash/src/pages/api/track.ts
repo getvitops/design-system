@@ -15,8 +15,10 @@
  *                                      VITOPS_ZOHO_CONTACTS_* / VITOPS_M365_*, when `site.campaigns` is set
  *
  * Where a submission goes: `site.notifications.email` (or the primary location's email) and,
- * when `site.crm` is set, the CRM. The email is the durability floor: a failed CRM write never
- * fails the request and is stated in the email. With neither configured the post is refused,
+ * when `site.crm` is set, the CRM. When `site.notifications.persist` is set it is also saved to the
+ * site database as a lead record (consent evidence, delivery outcomes, expiry). The email is the
+ * alert and the first durability floor: a failed CRM or lead write never fails the request and is
+ * stated in the email. With neither configured the post is refused,
  * because accepting a message nobody receives is worse than an error page.
  */
 import { env } from 'cloudflare:workers';
@@ -25,6 +27,7 @@ import {
   toNotifyContext,
   type RateLimitStore,
 } from '@getvitops/astro/routes';
+import { createLeadStore } from '@getvitops/emdash/leads';
 import type { APIRoute } from 'astro';
 import config from '../../../vitops.json' with { type: 'json' };
 
@@ -193,6 +196,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
       : {}),
     ...(site.site.campaigns
       ? { campaigns: { config: site.site.campaigns, credentials: () => campaignsCredentials() } }
+      : {}),
+    // `site.notifications.persist`: keep each submission, with its consent evidence, in the site
+    // database (Leads, in the admin). The email stays the alert; this is the record.
+    ...(site.site.notifications?.persist
+      ? { leads: { config: site.site.notifications.persist, store: () => createLeadStore() } }
       : {}),
     ...(siteKey && turnstileSecret
       ? {

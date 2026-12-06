@@ -40,6 +40,26 @@ export const NotificationsSchema = z.optional(
       ),
       'Where conversion notifications are e-mailed. A bare address is shorthand for `{ provider: "cloudflare", to }`.',
     ),
+    persist: desc(
+      z.optional(
+        z.strictObject({
+          retentionDays: desc(
+            z.optional(z.int().check(z.gte(1), z.lte(3650))),
+            'How long a stored submission is kept. Default 730 (two years). Expired records are ' +
+              'deleted when a later submission arrives or the Leads admin page opens, so a site that ' +
+              'stops receiving submissions and whose admin nobody opens keeps its last expired rows. ' +
+              'Choose a period you will actually honour: the generated privacy policy states exactly ' +
+              'this number ("kept in our records for 2 years"), so it cannot say something else.',
+          ),
+        }),
+      ),
+      'Keep a durable, reviewable record of each form submission (its fields, the consent evidence ' +
+        'and what was delivered where) in the site database, instead of relying on the notification ' +
+        'email alone. Present means on; an empty object takes the defaults. On an EmDash site the ' +
+        'rows live in a plugin storage collection of the site database, with a Leads admin page ' +
+        '(`vitopsEmdash({ leads })`) to search, export and erase them. Holds personal data (name, ' +
+        'email, phone, IP), and expires after `retentionDays`.',
+    ),
     actionUrl: desc(
       z.optional(z.string()),
       'Optional action-link template added to the conversion email (e.g. a link into your ' +

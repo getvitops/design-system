@@ -6,11 +6,13 @@
  */
 import type { PluginAdminExports } from 'emdash';
 import { DesignSystemEditorPage } from './DesignSystemEditorPage.tsx';
+import { LeadsPage } from './LeadsPage.tsx';
 import { LegalPagesPage, LegalWidget } from './LegalPages.tsx';
 
 export const pages: PluginAdminExports['pages'] = {
   '/design-system': DesignSystemEditorPage,
   '/legal': LegalPagesPage,
+  '/leads': LeadsPage,
 };
 
 /** Keyed by the widget `id` declared in `createPlugin` (`admin.widgets`). */

@@ -24,6 +24,8 @@ pixel pasted into a template is invisible to all four, so don't.
   takes one label or `{ call, email, form }`, and each is its own action in Google Ads (the category —
   "Phone call lead", "Contact", "Submit lead form" — is set there, not in code).
   `reporting: "server"` + `conversionActionId` uploads from the conversion route instead of the browser.
+  The upload honours the visitor's choice: a declined `marketing` cookie is never reported (the
+  notification email says so), a granted or never-asked visitor is, provided a click id is on `_ac`.
 - **Domain verification:** only Meta, TikTok, Pinterest and Snapchat verify, by an apex DNS TXT record.
   Google Ads, LinkedIn, Reddit and Microsoft have none — linking is the tag and the account ID.
 

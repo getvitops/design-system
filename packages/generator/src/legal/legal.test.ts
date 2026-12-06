@@ -13,8 +13,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vite-plus/test';
 import { defaultConfig } from '../index.ts';
 import { DOC_ORDER, DOC_SLUGS, LEGAL_PATHS } from './templates/index.ts';
-import { resolveConfig, validateConfig, type Config, type OrganizationConfig } from '../config.ts';
-import { derivePolicyVars } from './derive.ts';
+import {
+  leadLogWarnings,
+  resolveConfig,
+  validateConfig,
+  type Config,
+  type OrganizationConfig,
+} from '../config.ts';
+import { derivePolicyVars, formatRetentionDays } from './derive.ts';
 import { enabledDocs, generateLegal, renderBody, renderMarkdown } from './index.ts';
 import { detectProcessorKeys, processorsMissingLocation } from './providers.ts';
 import { parseMarkdown, toHtmlFragment, toPortableText } from './render.ts';
@@ -1064,5 +1070,120 @@ describe('renderBody (what a review binds to)', () => {
     expect(renderBody(fixture(), 'privacy')).toBe(a);
     const changed = fixture({}, { email: 'someone-else@acme.example' });
     expect(renderBody(changed, 'privacy')).not.toBe(a);
+  });
+});
+
+describe('lead log retention (site.notifications.persist)', () => {
+  const withPersist = (persist: object | undefined, jurisdiction: 'ca' | 'qc' = 'ca') => {
+    const cfg = fixture({ notifications: { persist } as never });
+    return {
+      ...cfg,
+      site: { ...cfg.site, legal: { ...cfg.site.legal!, jurisdiction } },
+    } as Config;
+  };
+  const SENTENCE = 'Details you send us through a form on this website are kept in our records for';
+
+  test('formatRetentionDays: whole years only for exact multiples of 365, otherwise exact days', () => {
+    expect(formatRetentionDays(730)).toBe('2 years');
+    expect(formatRetentionDays(365)).toBe('1 year');
+    // 180 days is not "6 months": the store does not round, so the policy must not.
+    expect(formatRetentionDays(180)).toBe('180 days');
+    expect(formatRetentionDays(90)).toBe('90 days');
+    expect(formatRetentionDays(1)).toBe('1 day');
+    expect(formatRetentionDays(400)).toBe('400 days');
+  });
+
+  test('says nothing about form retention when the lead log is off', () => {
+    expect(derivePolicyVars(fixture()).leadRetention).toBeUndefined();
+    expect(renderMarkdown(fixture(), 'privacy')).not.toContain(SENTENCE);
+  });
+
+  test('states the configured period, in both jurisdictions', () => {
+    for (const jurisdiction of ['ca', 'qc'] as const) {
+      const md = renderMarkdown(withPersist({ retentionDays: 90 }, jurisdiction), 'privacy');
+      expect(md).toContain(`${SENTENCE} 90 days and then deleted.`);
+    }
+  });
+
+  test('states the default period for an empty persist block, from the one shared default', async () => {
+    const { DEFAULT_LEAD_RETENTION_DAYS } = await import('@getvitops/config/providers');
+    const md = renderMarkdown(withPersist({}), 'privacy');
+    expect(md).toContain(`${SENTENCE} ${formatRetentionDays(DEFAULT_LEAD_RETENTION_DAYS)} and`);
+    expect(md).toContain('2 years');
+  });
+
+  test('the store and the policy read the same default, so they cannot drift', async () => {
+    const { DEFAULT_RETENTION_DAYS } = await import('@getvitops/utils/notify');
+    const { DEFAULT_LEAD_RETENTION_DAYS } = await import('@getvitops/config/providers');
+    expect(DEFAULT_RETENTION_DAYS).toBe(DEFAULT_LEAD_RETENTION_DAYS);
+  });
+
+  test('keeps the sentence beside, not instead of, the consumer’s own retention wording', () => {
+    const cfg = withPersist({ retentionDays: 365 });
+    const withText = {
+      ...cfg,
+      site: {
+        ...cfg.site,
+        legal: {
+          ...cfg.site.legal!,
+          privacyPolicy: {
+            ...cfg.site.legal!.privacyPolicy!,
+            retention: '24 months after last contact',
+          },
+        },
+      },
+    } as Config;
+    const md = renderMarkdown(withText, 'privacy');
+    expect(md).toContain('we keep personal information for 24 months after last contact.');
+    expect(md).toContain(`${SENTENCE} 1 year and then deleted.`);
+  });
+
+  test('changing the period changes the text, which un-reviews the document', () => {
+    const a = renderBody(withPersist({ retentionDays: 90 }), 'privacy');
+    expect(renderBody(withPersist({ retentionDays: 90 }), 'privacy')).toBe(a);
+    expect(renderBody(withPersist({ retentionDays: 180 }), 'privacy')).not.toBe(a);
+    expect(renderBody(withPersist(undefined), 'privacy')).not.toBe(a);
+  });
+
+  describe('leadLogWarnings', () => {
+    test('is silent when the lead log is off', () => {
+      expect(leadLogWarnings(fixture())).toEqual([]);
+    });
+
+    test('is silent when the policy is generated and states no competing period', () => {
+      expect(leadLogWarnings(withPersist({}))).toEqual([]);
+    });
+
+    test('warns when the log is on and no privacy policy is generated to state the period', () => {
+      const cfg = withPersist({});
+      const off = {
+        ...cfg,
+        site: {
+          ...cfg.site,
+          legal: {
+            ...cfg.site.legal!,
+            privacyPolicy: { ...cfg.site.legal!.privacyPolicy!, enabled: false },
+          },
+        },
+      } as Config;
+      expect(leadLogWarnings(off)).toEqual([
+        expect.stringMatching(/privacyPolicy.*not enabled.*how long/),
+      ]);
+    });
+
+    test('warns when two retention statements would both be published', () => {
+      const cfg = withPersist({});
+      const both = {
+        ...cfg,
+        site: {
+          ...cfg.site,
+          legal: {
+            ...cfg.site.legal!,
+            privacyPolicy: { ...cfg.site.legal!.privacyPolicy!, retention: '24 months' },
+          },
+        },
+      } as Config;
+      expect(leadLogWarnings(both)).toEqual([expect.stringMatching(/both state a retention/)]);
+    });
   });
 });

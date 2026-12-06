@@ -77,7 +77,7 @@
  * });
  * ```
  */
-import { AD_PLATFORMS, normalizeConversionActionIds } from '@getvitops/utils/ads';
+import { AD_PLATFORMS } from '@getvitops/utils/ads';
 import type { AdPropertySetup } from '@getvitops/utils/ads';
 import { deliverToCrm, describeCrmResult } from '@getvitops/utils/crm';
 import type { CrmConfig, CrmCredentials, CrmResult } from '@getvitops/utils/crm';
@@ -92,17 +92,25 @@ import type {
   CampaignsResult,
 } from '@getvitops/utils/campaigns';
 import {
+  deliverToLeadStore,
   describeGoogleAdsOfflineResult,
+  describeLeadResult,
   type EmailBinding,
+  type LeadDelivery,
+  type LeadPersistConfig,
+  type LeadPersistResult,
+  type LeadStore,
   notify,
   type NotifyContext,
+  planAdUpload,
+  planPersist,
   uploadClickConversion,
   type GoogleAdsCredentials,
   type GoogleAdsUploadResult,
 } from '@getvitops/utils/notify';
 import { verifyTurnstileToken } from '@getvitops/utils/security';
-import { parseTrackingCookie, readCookie } from '@getvitops/utils/tracking';
-import type { ConversionEvent, TrackingData } from '@getvitops/utils/tracking';
+import { parseTrackingCookie, readCookie, readMarketingConsent } from '@getvitops/utils/tracking';
+import type { ConversionEvent } from '@getvitops/utils/tracking';
 export {
   resolveOrganizationName,
   toCrmConfig,
@@ -185,6 +193,20 @@ export interface ConversionRouteOptions {
     credentials?: (locals: unknown) => CampaignCredentials | undefined;
     fetch?: typeof fetch;
     timeoutMs?: number;
+  };
+  /**
+   * Keep a durable record of each form submission (`site.notifications.persist`): its fields, the
+   * consent evidence and what was delivered where. The email stays the alert; this is the record an
+   * erasure or access request, or a CASL complaint, can be answered from.
+   *
+   * `store` is a function of `locals`, like the credentials above, so a Worker binding is read per
+   * request. Written after CRM, campaigns and ad upload so the record carries their outcomes, and
+   * before the email so the email can say whether it was saved. A failed write never fails the
+   * request. Not attempted for a `tel:`/`mailto:` beacon, which has no submitter to keep.
+   */
+  leads?: {
+    config: LeadPersistConfig;
+    store?: (locals: unknown) => LeadStore | undefined;
   };
   /**
    * Upload the conversion to Google Ads server-side instead of relying on the
@@ -305,20 +327,7 @@ export interface ConversionResult extends Awaited<ReturnType<typeof notify>> {
   crm?: CrmResult | undefined;
   campaigns?: CampaignsResult | undefined;
   googleAds?: GoogleAdsUploadResult | undefined;
-}
-
-/** The click id to report to Google Ads, checked in the same order as
- * `AD_PLATFORMS.google.clickIdParams` rather than `getPrimaryClickId()` —
- * that helper returns whichever platform's click id happens to appear first
- * in the *cross-platform* precedence table, which may not be Google's even
- * when a `gclid` is present. */
-function googleClickId(tracking: TrackingData | null): { param: string; value: string } | null {
-  if (!tracking) return null;
-  for (const param of AD_PLATFORMS.google.clickIdParams) {
-    const value = tracking[param];
-    if (value) return { param, value: String(value) };
-  }
-  return null;
+  leads?: LeadPersistResult | undefined;
 }
 
 /** Fields that are never part of a submission's meaning. `cf-turnstile-response`
@@ -659,21 +668,71 @@ export function createConversionRoute(options: ConversionRouteOptions) {
     // for. Skipped, not failed, when there's no click id to attribute, no
     // `conversionActionId` configured for this action, or no credentials for
     // this environment (e.g. local dev) — none of those is a real failure.
+    //
+    // The visitor's `marketing` choice is read off the same cookie the banner wrote, so a decline
+    // is honoured here and not only in the browser (see `planAdUpload`).
+    const marketing = readMarketingConsent(request.headers.get('cookie'));
     let googleAdsResult: GoogleAdsUploadResult | null = null;
+    let googleAdsSkipNote: string | null = null;
     const adsCfg = options.googleAdsOffline?.config;
-    if (adsCfg?.reporting === 'server' && adsCfg.accountId) {
-      const actionId = normalizeConversionActionIds(adsCfg.conversionActionId)[event.type];
-      const clickId = googleClickId(event.tracking);
+    if (adsCfg) {
       const credentials = options.googleAdsOffline?.credentials?.(locals);
-      if (actionId && clickId && credentials) {
+      const adPlan = planAdUpload({
+        event,
+        config: adsCfg,
+        hasCredentials: credentials != null,
+        consent: marketing,
+        // Google's own click ids in their own order, not `getPrimaryClickId()`: that helper
+        // returns whichever platform's id comes first in the cross-platform table, which may not
+        // be Google's even when a `gclid` is present.
+        clickIdParams: AD_PLATFORMS.google.clickIdParams,
+      });
+      if (adPlan.enabled && adsCfg.accountId && credentials) {
         googleAdsResult = await uploadClickConversion(
-          { customerId: adsCfg.accountId, conversionActionId: actionId, clickId, at: event.at },
+          {
+            customerId: adsCfg.accountId,
+            conversionActionId: adPlan.conversionActionId!,
+            clickId: adPlan.clickId!,
+            at: event.at,
+          },
           credentials,
           options.googleAdsOffline?.fetch,
         );
+      } else if (adPlan.skipKind === 'consent-declined') {
+        // The one skip worth saying out loud: it is a visitor's decision being honoured, and the
+        // client should be able to tell why a paid lead is missing from the ad account. The rest
+        // (organic visit, local dev with no credentials) stay quiet, as they always were.
+        googleAdsSkipNote = 'Not reported to Google Ads: the visitor declined marketing cookies.';
       }
     }
-    const googleAdsNote = describeGoogleAdsOfflineResult(googleAdsResult);
+    const googleAdsNote = googleAdsSkipNote ?? describeGoogleAdsOfflineResult(googleAdsResult);
+
+    // The durable record, last of the deliveries so it can say what the others did. Only a form
+    // has a submitter to keep; `deliverToLeadStore` returns null for a beacon.
+    let leadsResult: LeadPersistResult | null = null;
+    let leadsNote: string | null = null;
+    if (options.leads) {
+      const store = options.leads.store?.(locals);
+      const outcome = (
+        channel: string,
+        r: { ok: boolean; reason?: string | undefined } | null,
+      ): LeadDelivery[] => (r ? [{ channel, ok: r.ok, reason: r.reason }] : []);
+      const delivery: LeadDelivery[] = [
+        ...outcome('crm', crmResult),
+        ...outcome('campaigns', campaignsResult),
+        ...outcome('google-ads', googleAdsResult),
+      ];
+      leadsResult = await deliverToLeadStore(event, options.leads.config, {
+        store,
+        pageUri,
+        marketing,
+        optInLists: optIn?.lists.map((l) => l.label),
+        delivery,
+      });
+      leadsNote = isBeacon
+        ? null
+        : describeLeadResult(leadsResult, planPersist(options.leads.config, store));
+    }
 
     const result: ConversionResult = {
       ...(await notify(
@@ -681,12 +740,15 @@ export function createConversionRoute(options: ConversionRouteOptions) {
         context,
         { email: binding?.(locals) },
         {
-          notes: [campaignsNote, crmNote, googleAdsNote].filter((n): n is string => n != null),
+          notes: [campaignsNote, crmNote, googleAdsNote, leadsNote].filter(
+            (n): n is string => n != null,
+          ),
         },
       )),
       ...(crmResult ? { crm: crmResult } : {}),
       ...(campaignsResult ? { campaigns: campaignsResult } : {}),
       ...(googleAdsResult ? { googleAds: googleAdsResult } : {}),
+      ...(leadsResult ? { leads: leadsResult } : {}),
     };
 
     if (onResult) onResult(result);
@@ -708,6 +770,9 @@ export function createConversionRoute(options: ConversionRouteOptions) {
       }
       if (googleAdsResult && !googleAdsResult.ok) {
         console.warn(`[vitops] Google Ads offline upload not delivered: ${googleAdsResult.reason}`);
+      }
+      if (leadsResult && !leadsResult.ok) {
+        console.warn(`[vitops] Submission not saved to the lead log: ${leadsResult.reason}`);
       }
     }
 

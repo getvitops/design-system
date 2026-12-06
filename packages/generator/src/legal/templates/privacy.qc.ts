@@ -85,7 +85,7 @@ We may also communicate personal information where the Act permits or requires i
 ${transferSection(v)}
 ## How Long We Keep Personal Information
 
-We keep personal information only for as long as it is needed for the purposes for which it was collected, or as the law requires. When it is no longer needed, we destroy it or anonymize it for serious and legitimate purposes, as the Act provides.${v.retention ? ` In general, we keep personal information for ${v.retention}.` : ''}
+We keep personal information only for as long as it is needed for the purposes for which it was collected, or as the law requires. When it is no longer needed, we destroy it or anonymize it for serious and legitimate purposes, as the Act provides.${v.retention ? ` In general, we keep personal information for ${v.retention}.` : ''}${v.leadRetention ? ` Details you send us through a form on this website are kept in our records for ${v.leadRetention} and then deleted.` : ''}
 
 ## How We Protect Personal Information
 

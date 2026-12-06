@@ -96,3 +96,57 @@ enough to know what the abstraction should be.
 `_ac` is disclosed by the generated cookie notice via `firstPartyCookies` in `legal/derive.ts`.
 It is first-party, so no provider table would ever name it, and a site running attribution
 alongside a cookieless analytics provider would otherwise be described as setting no cookies.
+
+**Server-side ad uploads honour consent, decided by `planAdUpload`.** Reporting a conversion to
+Google Ads sends personal data to an ad platform, so the visitor's `marketing` choice is checked on
+the server and not only in the browser. `createConversionRoute` reads the `vitops_consent` cookie with
+`readMarketingConsent()` (`utils/src/tracking/consent.ts`), which mirrors `core`'s consent store
+without importing its DOM runtime; `core`'s `store.test.ts` pins the cookie name and version so the
+two cannot drift. The rule, in `utils/src/notify/ad-upload-plan.ts`: a **decline always skips**, even
+over a stale `_ac`; **granted** and **unasked** both go on to need a click id, because `_ac` is only
+written after the site's own consent gate, so a click id is the evidence that keeps a no-banner site
+working. An unreadable or future-version cookie is `unasked`, never a grant. Only the decline skip is
+said aloud in the notification email; organic visits and missing credentials stay quiet. An
+identifier-only upload (Enhanced Conversions) has no click id to lean on, so it must require
+`granted` explicitly, not `unasked`.
+
+**The lead log (`site.notifications.persist`) is the durable record; the email stays the alert.**
+`deliverToLeadStore()` (`utils/src/notify/leads.ts`) is the `persist` channel the notify seam had listed
+as planned. Same shape as `crm/`: a pure plan with a stated skip, a pure `buildLeadRecord`, an executor
+that never throws. `createConversionRoute({ leads })` writes it last of the deliveries, so the record
+carries the CRM, campaign and ad outcomes, and before the email, so the email can say whether it was
+saved. A form only: a beacon has no submitter. Configured with no store is a misconfiguration and is
+said aloud in the email; not configured is silent.
+
+What it keeps is a decision, not an accident. The consent evidence is the point (the visitor's
+`marketing` choice, and for a list opt-in the time, IP, page and lists), plus enough identity to look a
+person up. Click ids are kept **by name, never by value**: a value identifies a visit to an ad
+platform and nothing here needs it. Everything expires.
+
+`LeadStore` is one method wide so EmDash's `StorageCollection.put` satisfies it as-is
+(`emdash/src/leads.ts`). Rows live in a plugin storage collection, not a vitops table: EmDash already
+migrates `_plugin_storage` and builds the declared indexes, so there is no migration framework to
+invent. The plugin declares the collection unconditionally; the write comes from the site's
+`/api/track` route through `createLeadStore()` (`@getvitops/emdash/leads`, kept free of `.astro`
+imports and of `emdash/runtime` in the plugin's own module, which is evaluated at config time).
+`LEADS_INDEXES` is the access-pattern contract: only indexed fields can be queried, so a new lookup
+means a new index there.
+
+**Retention is pruned on write and when the Leads page opens, and the limit is stated rather than
+hidden.** After a save, up to 50 rows past `retainUntil` are deleted; opening the admin page prunes up
+to 1,000 more (`pruneAllExpiredLeads`). That needs no scheduler. It does not clear a site that has
+stopped receiving submissions _and_ whose admin nobody opens. A scheduled prune needs EmDash's `cron`
+hook, whose lifecycle for an integration-registered plugin is unverified, so it is not claimed.
+
+**The Leads admin page** (`vitopsEmdash({ leads: true })`; `emdash/src/leads-route.ts`,
+`admin/LeadsPage.tsx`) is admin-only (`plugins:manage`), because the log is personal information and
+erasure is irreversible. It exists for what an inbox cannot do: find one person, export what is held
+about them (an access request), erase everything for an address (an erasure request), and show a lead
+a CRM never received. Three rules worth keeping: a CSV cell that starts with `=`, `+`, `-` or `@` is
+quote-prefixed (`csvCell`), because a submitted field is untrusted text opened in a spreadsheet; erase
+refuses anything that is not a full address, so a typo cannot delete; and the page says what erasure
+does not reach (CRM, email-list tool, emails already sent) instead of implying completeness. An export
+is capped and reports truncation, as does an erase that hits its pass limit. The pure logic is in
+`leads-core.ts`, with no `emdash/runtime` import, because the route is evaluated at config time.
+`@getvitops/emdash/leads` is a built `dist/` entry, not shipped source: `files` publishes only `dist`,
+`src/astro` and `src/admin`, and `shipped-imports.test.ts` only guards the latter two.

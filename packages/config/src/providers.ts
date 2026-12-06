@@ -76,3 +76,14 @@ export const ZOHO_CAMPAIGNS_DATA_CENTERS = ['com', 'ca', 'eu', 'in', 'com.au', '
  * name no other region). The rest are not listed until someone has seen their host answer.
  */
 export const ZOHO_CONTACTS_DATA_CENTERS = ['com', 'ca'] as const;
+
+/**
+ * How long `site.notifications.persist` keeps a stored submission when `retentionDays` is not set.
+ *
+ * A bare number in this entry for one reason: three places must agree on it, because one of them is
+ * a public statement. The lead store computes `retainUntil` from it (`@getvitops/utils/notify`, a
+ * Worker module, which may take values only from this entry, never the zod root), the privacy policy
+ * states it, and the config reference documents it. Two years: long enough to answer a complaint
+ * about an old opt-in, short enough to defend as "only as long as necessary".
+ */
+export const DEFAULT_LEAD_RETENTION_DAYS = 730;

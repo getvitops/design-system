@@ -44,6 +44,7 @@ import {
   enabledDocs,
   processorsMissingLocation,
   accessibilityStatementWarnings,
+  leadLogWarnings,
   DOC_ORDER,
   JURISDICTION_COUNTRIES,
   isConfig,
@@ -292,6 +293,8 @@ function cmdValidate(argv: string[]) {
         console.error(`  • ${e.path.join('.') || '(root)'}: ${e.message}`);
     }
     if (bad) process.exit(1);
+    // Legal but probably not intended: a lead log with no policy stating how long it keeps things.
+    for (const w of leadLogWarnings(site)) console.warn(`  ! ${w}`);
     const n = Object.keys(themes).length;
     console.log(`✓ ${path} is a valid site config (${n} theme${n === 1 ? '' : 's'})`);
     return;
