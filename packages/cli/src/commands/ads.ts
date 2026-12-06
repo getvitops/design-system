@@ -15,6 +15,7 @@ import {
   normalizeConversionLabels,
   plan as planAds,
   renderTag,
+  serverReportingSteps,
   tagId,
   type AdDomainState,
   type AdPropertyResult,
@@ -310,6 +311,16 @@ async function cmdAdsLint(argv: string[]) {
       findings.push(
         `${p.provider}: site.tracking.enabled is not true, so ${platform.clickIdParams.join('/')} is never captured — conversions will be unattributed`,
       );
+
+    if (p.reporting === 'server') {
+      if (!platform.server)
+        findings.push(
+          `${p.provider}: reporting is "server" but ${platform.name} has no server-side reporting in this toolchain — its conversions still fire from the browser tag`,
+        );
+      // Worker secrets live in Cloudflare, out of this command's sight, so they are named rather
+      // than checked.
+      for (const step of serverReportingSteps(p)) notes.push(`${p.provider}: ${step}`);
+    }
 
     // `reporting: 'server'` with no matching `conversionActionId` isn't a bug —
     // `gtagBootstrap` keeps that action firing client-side rather than

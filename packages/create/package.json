@@ -19,7 +19,8 @@
     "access": "public"
   },
   "devDependencies": {
-    "@getvitops/generator": "workspace:*"
+    "@getvitops/generator": "workspace:*",
+    "@getvitops/utils": "workspace:*"
   },
   "engines": {
     "node": ">=24"

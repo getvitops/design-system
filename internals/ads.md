@@ -65,3 +65,10 @@ answer for tags it doesn't govern; and the environment switch is its own — `en
 cascading to `analytics` then true, because a preview deployment sending pageviews is survivable and
 one firing conversion pixels is not. The integration resolves ads **before** choosing offered consent
 categories, since a pixel is a `marketing` demand and the banner must already have a row for it.
+
+**Server-side reporting is the one place the toolchain calls a platform API**, and it is not
+onboarding: `createConversionRoute` reports conversions (Google Data Manager API, Meta Conversions
+API) from the site's own Worker, with credentials the site holds. `AdPlatform.server` names the
+Worker secrets the scaffolded `/api/track` reads; `vitops ads setup|lint` repeat those names (they
+cannot see Cloudflare secrets), and `templates.test.ts` fails if the template stops reading one.
+The consent and transport rules are in [conversion-tracking.md](conversion-tracking.md).

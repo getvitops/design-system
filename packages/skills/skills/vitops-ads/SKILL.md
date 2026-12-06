@@ -23,9 +23,9 @@ pixel pasted into a template is invisible to all four, so don't.
 - **Conversions** are `tel:` taps, `mailto:` taps and form posts. For Google, `conversionLabel`
   takes one label or `{ call, email, form }`, and each is its own action in Google Ads (the category —
   "Phone call lead", "Contact", "Submit lead form" — is set there, not in code).
-  `reporting: "server"` + `conversionActionId` uploads from the conversion route instead of the browser.
-  The upload honours the visitor's choice: a declined `marketing` cookie is never reported (the
-  notification email says so), a granted or never-asked visitor is, provided a click id is on `_ac`.
+- **Server-side reporting** (`reporting: "server"`, Google and Meta only) reports from `/api/track`
+  instead of the browser. Read [server-reporting.md](server-reporting.md) before turning it on: it
+  needs Worker secrets, a particular Google conversion-action type, and it has consent rules.
 - **Domain verification:** only Meta, TikTok, Pinterest and Snapchat verify, by an apex DNS TXT record.
   Google Ads, LinkedIn, Reddit and Microsoft have none — linking is the tag and the account ID.
 
@@ -36,10 +36,13 @@ pixel pasted into a template is invisible to all four, so don't.
   platform API; the final "Verify" click stays manual (it prints a reminder).
 - `vitops ads tags` — prints the inert, gated `<script>` markup for stacks that aren't Astro.
 - `vitops ads lint` — reports gaps nothing shows at runtime: a click ID that isn't captured, tracking
-  turned off, an undeclared call-tracking processor. Run it before launch and when adding a platform.
+  turned off, an undeclared call-tracking processor, `reporting: "server"` on a platform that cannot
+  do it. For server reporting it names the Worker secrets to set (it cannot see them). Run it before launch and when adding a platform.
 
 ## Topics
 
+- [server-reporting.md](server-reporting.md) — Google Ads (Data Manager API) and Meta Conversions API
+  from the server: secrets, setup on each platform, consent rules, how to test the first one.
 - [call-tracking.md](call-tracking.md) — showing ad visitors a forwarding number: Google's website
   call conversions, per-platform numbers from a call-tracking provider, what each platform can and
   can't do, consent timing, double counting, privacy policy, and how to test. Read when the task

@@ -8,6 +8,7 @@ import { LEGAL_PATHS, enabledDocs } from '@getvitops/generator/legal';
 import { CONSENT_STUB, THEME_SCRIPT } from '../astro/src/inline-scripts.ts';
 // @ts-ignore — a cross-package source import; `allowImportingTsExtensions` is off here.
 import { SECTION_SLUG, vitopsBlockTypes } from '../emdash/src/block-types.ts';
+import { AD_PLATFORMS } from '@getvitops/utils/ads';
 
 /**
  * Scaffolded projects live OUTSIDE this monorepo, so every dependency
@@ -685,4 +686,21 @@ it('skills-lock.json is identical across templates', () => {
   const lock = (dir: string) => readFileSync(join(dir, 'skills-lock.json'), 'utf8');
   const [first, ...rest] = templateNames.map((t) => lock(join(TEMPLATES, t)));
   for (const other of rest) expect(other).toBe(first);
+});
+
+describe('emdash template: server-side ad reporting secrets', () => {
+  const track = readFileSync(
+    join(import.meta.dirname, 'templates/emdash/src/pages/api/track.ts'),
+    'utf8',
+  );
+  // `vitops ads setup|lint` tell an operator which Worker secrets to set from `AD_PLATFORMS`; the
+  // route must read exactly those names or the advice sends them to set a secret nothing reads.
+  for (const [provider, platform] of Object.entries(AD_PLATFORMS)) {
+    if (!platform.server) continue;
+    for (const name of [...platform.server.secrets, ...platform.server.optionalSecrets]) {
+      it(`${provider}: track.ts reads ${name}`, () => {
+        expect(track).toContain(`'${name}'`);
+      });
+    }
+  }
 });

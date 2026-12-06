@@ -556,6 +556,9 @@ importers:
       '@getvitops/generator':
         specifier: workspace:*
         version: link:../generator
+      '@getvitops/utils':
+        specifier: workspace:*
+        version: link:../utils
 
   packages/emdash:
     dependencies:
