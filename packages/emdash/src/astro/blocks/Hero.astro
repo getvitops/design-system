@@ -7,6 +7,7 @@
  * An optional row of option cards sits under the buttons, as the framework's `.card` list.
  * Flat fields, because a block cannot contain other blocks.
  */
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import ScrollCue from '@getvitops/astro/components/ScrollCue.astro';
 import BlockImage from './BlockImage.astro';
 import RichText from './RichText.astro';
@@ -37,6 +38,7 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
+const locale = pageLocale(Astro);
 const eyebrow = text(value.eyebrow);
 const heading = text(value.heading);
 const headingRuns = accentRuns(heading);
@@ -64,7 +66,7 @@ const cards = rows<Record<string, unknown>>(value.cards)
     title: text(row.title),
     body: text(row.body),
     href: safeHref(row.href),
-    linkLabel: text(row.linkLabel) || 'Learn more',
+    linkLabel: text(row.linkLabel) || ui(locale, 'learnMore'),
     eyebrow: text(row.eyebrow),
     ctaLabel: text(row.ctaLabel),
     ctaHref: safeHref(row.ctaHref),

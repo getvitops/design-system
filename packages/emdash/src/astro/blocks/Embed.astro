@@ -14,6 +14,7 @@
  * provider rules in `embed.ts` refuse, the block renders nothing rather than an unnamed or
  * unsafe frame. Only categories the consent store defines are accepted.
  */
+import { pageLocale, ui, type UiKey } from '@getvitops/astro/ui-strings';
 import { resolveEmbed } from './embed.ts';
 import { resolveBlockValue, text } from './value.ts';
 
@@ -26,10 +27,18 @@ interface Value {
 }
 
 const CATEGORIES = new Set(['marketing', 'preferences', 'analytics']);
+/** The category's word in the consent sentence; in English each is the category's own name. */
+const CATEGORY_KEYS: Record<string, UiKey> = {
+  analytics: 'consentCategoryAnalytics',
+  marketing: 'consentCategoryMarketing',
+  preferences: 'consentCategoryPreferences',
+  necessary: 'consentCategoryNecessary',
+};
 
 const value = resolveBlockValue<Value>(Astro.props);
 const title = text(value.title);
-const embed = resolveEmbed(value.provider, value.url);
+const locale = pageLocale(Astro);
+const embed = resolveEmbed(value.provider, value.url, locale);
 const category = CATEGORIES.has(text(value.category)) ? text(value.category) : 'marketing';
 // A ratio lands in a style attribute: digits, slash and spaces only.
 const ratio = /^\d+(\.\d+)?\s*\/\s*\d+(\.\d+)?$/.test(text(value.ratio)) ? text(value.ratio) : null;
@@ -50,14 +59,17 @@ import { rootAttrs } from './attrs.ts';
     <div class="embed__placeholder">
       <p class="font-heading">{title}</p>
       <p>
-        This content is provided by {embed.provider}. It loads once you allow {category} cookies.
+        {ui(locale, 'embedConsent', {
+          provider: embed.provider,
+          category: ui(locale, CATEGORY_KEYS[category] ?? 'consentCategoryMarketing'),
+        })}
       </p>
       <p class="cluster">
         <button type="button" class="btn" data-consent-open>
-          Cookie settings
+          {ui(locale, 'embedSettings')}
         </button>
         <a class="link" href={embed.openUrl} rel="noopener noreferrer">
-          Open on {embed.provider}
+          {ui(locale, 'embedOpenOn', { provider: embed.provider })}
           <span class="sr-only">: {title}</span>
         </a>
       </p>

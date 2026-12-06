@@ -14,6 +14,7 @@
     "dist",
     "src/components/Head.astro",
     "src/inline-scripts.ts",
+    "src/ui-strings.ts",
     "src/components/Seo.astro",
     "src/seo.ts",
     "src/components/Analytics.astro",
@@ -101,6 +102,7 @@
       "types": "./dist/middleware.d.mts",
       "import": "./dist/middleware.mjs"
     },
+    "./ui-strings": "./src/ui-strings.ts",
     "./Head.astro": "./src/components/Head.astro",
     "./Seo.astro": "./src/components/Seo.astro",
     "./Analytics.astro": "./src/components/Analytics.astro",

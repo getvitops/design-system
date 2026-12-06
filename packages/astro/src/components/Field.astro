@@ -21,6 +21,7 @@
  *
  * A checkbox or radio needs no flag: `forms.css` lays a label that wraps one out on a single line.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import type { HTMLAttributes } from 'astro/types';
 
 export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
@@ -41,12 +42,13 @@ export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
   group?: boolean;
 }
 
+const locale = pageLocale(Astro);
 const {
   label,
   help,
   error,
   optional,
-  optionalText = '(optional)',
+  optionalText = ui(locale, 'formOptional'),
   group = false,
   class: className,
   ...rest

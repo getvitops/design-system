@@ -10,6 +10,7 @@
  * (Chromium); elsewhere `polyfills.js` loads a small IntersectionObserver that sets
  * `.is-current` and `aria-current="location"`. `headings` is Astro's `MarkdownHeading[]`.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import type { MarkdownHeading } from 'astro';
 
 interface Props {
@@ -24,11 +25,12 @@ interface Props {
   class?: string;
 }
 
+const locale = pageLocale(Astro);
 const {
   headings,
   minDepth = 2,
   maxDepth = 3,
-  label = 'On this page',
+  label = ui(locale, 'onThisPage'),
   variant = 'bar',
   class: className,
 } = Astro.props;

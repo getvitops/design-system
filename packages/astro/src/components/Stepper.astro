@@ -19,6 +19,7 @@
  * step. `hash` writes the step into the URL. It loads `@getvitops/core/stepper`, its own tiny
  * Lit-free bundle, so it needs no other script.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 export interface Props {
   steps: readonly { id: string; title: string }[];
   /** Write the shown step into the URL fragment as the visitor moves. */
@@ -29,7 +30,8 @@ export interface Props {
   label?: string;
 }
 
-const { steps, hash, backLabel, nextLabel, label = 'Progress' } = Astro.props;
+const locale = pageLocale(Astro);
+const { steps, hash, backLabel, nextLabel, label = ui(locale, 'progress') } = Astro.props;
 ---
 
 <wc-stepper hash={hash} back-label={backLabel} next-label={nextLabel}>

@@ -12,6 +12,7 @@
  *
  * Name the landmark if a page has more than one trail: `label` is the `aria-label`.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import type { HTMLAttributes } from 'astro/types';
 import BreadcrumbSchema from '../schemas/Breadcrumb.astro';
 import { resolveCrumbs, schemaCrumbs, type Crumb } from './breadcrumbs.ts';
@@ -25,7 +26,14 @@ export interface Props extends Omit<HTMLAttributes<'nav'>, 'slot'> {
   class?: string;
 }
 
-const { items, label = 'Breadcrumb', schema = true, class: className, ...rest } = Astro.props;
+const locale = pageLocale(Astro);
+const {
+  items,
+  label = ui(locale, 'breadcrumb'),
+  schema = true,
+  class: className,
+  ...rest
+} = Astro.props;
 const crumbs = resolveCrumbs(items);
 const ld = schema ? schemaCrumbs(items, Astro.url) : [];
 ---

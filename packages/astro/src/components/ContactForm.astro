@@ -54,9 +54,12 @@
  */
 import type { HTMLAttributes } from 'astro/types';
 import head from 'virtual:getvitops/head';
+import { pageLocale, ui, type UiKey } from '../ui-strings.ts';
 import {
   CONSENT_VALUE,
+  DEFAULT_CHECKBOX_LABEL,
   DEFAULT_CONTACT_ROWS,
+  DEFAULT_ONLY_STATEMENT,
   HONEYPOT_NAME,
   resolveFields,
   resolveSubscribe,
@@ -102,14 +105,15 @@ export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
   subscribeListField?: string;
 }
 
+const locale = pageLocale(Astro);
 const {
   fields: rows = DEFAULT_CONTACT_ROWS,
   action: actionProp,
   next: nextProp,
-  submitLabel = 'Send',
-  successMessage = 'Thanks. Your message has been sent.',
-  errorMessage = 'Sorry, your message could not be sent. Please try again, or contact us another way.',
-  noJsMessage = 'The spam check on this form needs JavaScript. If it is turned off, please contact us by email or phone instead.',
+  submitLabel = ui(locale, 'formSend'),
+  successMessage = ui(locale, 'formSuccess'),
+  errorMessage = ui(locale, 'formError'),
+  noJsMessage = ui(locale, 'formNoJs'),
   turnstileSiteKey,
   turnstileRequired,
   successClass = 'bg-success-muted',
@@ -125,14 +129,39 @@ const {
   ...rest
 } = Astro.props;
 
-const subscribe = resolveSubscribe({
+const resolvedSubscribe = resolveSubscribe({
   list: subscribeList,
   label: subscribeLabel,
   only: subscribeOnly,
   consentField: subscribeConsentField,
   listField: subscribeListField,
 });
-const fields = resolveFields(rows, subscribeReserved(subscribe));
+
+// The default labels come from `@getvitops/utils`, which knows no page language. A label that is
+// still the untouched English default is shown in the page's language instead. Only the visible
+// label changes: the submitted name was derived from the English label, so the route and the CRM
+// still receive `name`, `email` and the rest.
+const DEFAULT_FIELD_KEYS: Record<string, UiKey> = {
+  Name: 'fieldName',
+  Email: 'fieldEmail',
+  Phone: 'fieldPhone',
+  Message: 'fieldMessage',
+};
+const SUBSCRIBE_KEYS: Record<string, UiKey> = {
+  [DEFAULT_CHECKBOX_LABEL]: 'subscribeLabel',
+  [DEFAULT_ONLY_STATEMENT]: 'subscribeConsent',
+};
+const isDefaultRow = (label: string, type: string) =>
+  DEFAULT_CONTACT_ROWS.some((row) => row.label === label && row.type === type);
+const subscribeKey = resolvedSubscribe && SUBSCRIBE_KEYS[resolvedSubscribe.label];
+const subscribe =
+  resolvedSubscribe && subscribeKey
+    ? { ...resolvedSubscribe, label: ui(locale, subscribeKey) }
+    : resolvedSubscribe;
+const fields = resolveFields(rows, subscribeReserved(resolvedSubscribe)).map((f) => {
+  const key = DEFAULT_FIELD_KEYS[f.label];
+  return key && isDefaultRow(f.label, f.type) ? { ...f, label: ui(locale, key) } : f;
+});
 const action = safeAction(actionProp);
 const next = safeNext(nextProp ?? Astro.url.pathname) ?? '/';
 const siteKey =
@@ -179,7 +208,7 @@ const contact = head?.turnstileContact;
         <fieldset class="form-group" aria-describedby={describedby}>
           <legend class="form-group__label">
             {f.label}
-            {!f.required && <span class="form-group__optional">(optional)</span>}
+            {!f.required && <span class="form-group__optional">{ui(locale, 'formOptional')}</span>}
           </legend>
           {f.options.map((o) => (
             <label class="custom-check">
@@ -218,7 +247,7 @@ const contact = head?.turnstileContact;
         <div class="form-group">
           <label class="form-group__label" for={f.id}>
             {f.label}
-            {!f.required && <span class="form-group__optional">(optional)</span>}
+            {!f.required && <span class="form-group__optional">{ui(locale, 'formOptional')}</span>}
           </label>
           {f.type === 'textarea' ? (
             <textarea
@@ -232,7 +261,7 @@ const contact = head?.turnstileContact;
           ) : f.type === 'select' ? (
             <div class="custom-select">
               <select id={f.id} name={f.name} aria-describedby={describedby} {...requiredMark}>
-                <option value="">Choose one</option>
+                <option value="">{ui(locale, 'formChooseOne')}</option>
                 {f.options.map((o) => (
                   <option value={o}>{o}</option>
                 ))}
@@ -284,7 +313,7 @@ const contact = head?.turnstileContact;
           display:none (which simple bots skip), and hidden from assistive tech and the tab order. */}
     <div class="sr-only" aria-hidden="true">
       <label>
-        Leave this field empty
+        {ui(locale, 'formHoneypot')}
         <input type="text" name={HONEYPOT_NAME} tabindex="-1" autocomplete="off" />
       </label>
     </div>

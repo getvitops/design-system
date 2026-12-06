@@ -31,6 +31,7 @@
 import { safeHref } from '@getvitops/utils/url';
 import head from 'virtual:getvitops/head';
 import type { OptionalConsentCategory } from '../analytics.ts';
+import { pageLocale, ui } from '../ui-strings.ts';
 
 interface Props {
   /** Categories to offer. Defaults to those the configured providers need. */
@@ -51,20 +52,21 @@ interface Props {
   noReloadOnRevoke?: boolean;
 }
 
+const locale = pageLocale(Astro);
 const DEFAULT_LABELS: Record<OptionalConsentCategory, string> = {
-  analytics: 'Analytics — how the site is used, so we can improve it',
-  marketing: 'Marketing — measuring which campaigns bring people here',
-  preferences: 'Preferences — remembering choices you make on the site',
+  analytics: ui(locale, 'consentAnalytics'),
+  marketing: ui(locale, 'consentMarketing'),
+  preferences: ui(locale, 'consentPreferences'),
 };
 
 const {
   categories = head.consentCategories ?? ['analytics', 'preferences'],
   policyUrl = head.consentPolicyUrl ?? undefined,
-  policyLabel = 'Cookie notice',
-  heading = 'Cookies on this site',
-  acceptLabel = 'Accept',
-  rejectLabel = 'Reject',
-  saveLabel = 'Save choices',
+  policyLabel = ui(locale, 'consentPolicy'),
+  heading = ui(locale, 'consentHeading'),
+  acceptLabel = ui(locale, 'consentAccept'),
+  rejectLabel = ui(locale, 'consentReject'),
+  saveLabel = ui(locale, 'consentSave'),
   labels = {},
   noReloadOnRevoke = false,
 } = Astro.props;
@@ -83,10 +85,7 @@ const wording = { ...DEFAULT_LABELS, ...labels };
   <form class="consent" popover="manual" aria-label={heading}>
     <div class="consent__body">
       <slot>
-        <p>
-          We use cookies to understand how this site is used. You can decline without losing any
-          functionality.
-        </p>
+        <p>{ui(locale, 'consentBody')}</p>
       </slot>
       {safeHref(policyUrl) && (
         <a class="link" href={safeHref(policyUrl)}>

@@ -9,6 +9,7 @@
  * and the markup is only ever built from what the page shows: a rating that is not visible
  * would be markup for content a visitor cannot see, which the same policy forbids.
  */
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import SchemaReview from '@getvitops/astro/schemas/Review.astro';
 import { rootAttrs } from './attrs.ts';
 import { joinStyle, resolveTone } from './tone.ts';
@@ -27,6 +28,7 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
+const locale = pageLocale(Astro);
 const quote = text(value.quote);
 const author = text(value.author);
 const role = text(value.role);
@@ -58,7 +60,11 @@ const ld = Boolean(value.schema && quote && author && rating && itemName);
     >
       <blockquote class="pull-quote">
         {rating > 0 && (
-          <span class="testimonial__stars" role="img" aria-label={`${rating} out of 5 stars`}>
+          <span
+            class="testimonial__stars"
+            role="img"
+            aria-label={ui(locale, 'starsOutOf5', { rating })}
+          >
             {'★'.repeat(rating)}
             <span aria-hidden="true">{'☆'.repeat(5 - rating)}</span>
           </span>

@@ -21,6 +21,7 @@
  * plain header with no `role="banner"`: a body-level header already is the banner landmark,
  * and an explicit role is what auditors flag.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import {
   mastheadClass,
   mastheadRootCss,
@@ -41,6 +42,7 @@ interface Props extends MastheadOptions {
   class?: string;
 }
 
+const locale = pageLocale(Astro);
 const {
   config,
   brandHref = '/',
@@ -63,7 +65,7 @@ const rootCss = mastheadRootCss(masthead);
             <img
               class="masthead__logo"
               src={brandLogo.src}
-              alt={brandLogo.alt || 'Home'}
+              alt={brandLogo.alt || ui(locale, 'home')}
               width={brandLogo.width}
               height={brandLogo.height}
               decoding="async"

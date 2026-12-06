@@ -14,7 +14,10 @@
  * rather than covering all ~20 components in one pass.
  */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { DEFAULT_LOCALE_GLOBAL } from '../ui-strings.ts';
+import BackToTop from './BackToTop.astro';
+import Breadcrumbs from './Breadcrumbs.astro';
 import Cards from './Cards.astro';
 import Details from './Details.astro';
 import NodeRenderer from './NodeRenderer.astro';
@@ -144,5 +147,39 @@ describe('<Popover />', () => {
       props: { id: 'demo-dialog', as: 'dialog', trigger: { label: 'Open' } },
     });
     expect(html).toMatch(/<dialog[^>]*id="demo-dialog"/);
+  });
+});
+
+describe('default text follows the page language', () => {
+  const globals = globalThis as Record<string, unknown>;
+  afterEach(() => {
+    delete globals[DEFAULT_LOCALE_GLOBAL];
+  });
+  const crumbs = [{ label: 'Accueil', href: '/' }, { label: 'Services' }];
+
+  it('writes English defaults when no site locale is set', async () => {
+    const container = await AstroContainer.create();
+    const top = await container.renderToString(BackToTop);
+    const nav = await container.renderToString(Breadcrumbs, { props: { items: crumbs } });
+    expect(top).toContain('Back to top');
+    expect(nav).toContain('aria-label="Breadcrumb"');
+  });
+
+  it("writes French defaults when the site's default locale is French", async () => {
+    globals[DEFAULT_LOCALE_GLOBAL] = 'fr-CA';
+    const container = await AstroContainer.create();
+    const top = await container.renderToString(BackToTop);
+    const nav = await container.renderToString(Breadcrumbs, { props: { items: crumbs } });
+    expect(top).toContain('Retour en haut');
+    expect(top).not.toContain('Back to top');
+    expect(nav).toContain('aria-label="Fil d’Ariane"');
+  });
+
+  it('keeps an explicit label over the French default', async () => {
+    globals[DEFAULT_LOCALE_GLOBAL] = 'fr-CA';
+    const container = await AstroContainer.create();
+    const top = await container.renderToString(BackToTop, { props: { label: 'Haut' } });
+    expect(top).toContain('Haut');
+    expect(top).not.toContain('Retour en haut');
   });
 });

@@ -41,6 +41,7 @@
  * buttons are named, `:focus-visible` rings and forced-colors / reduced-motion handling
  * are in the pattern.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import {
   drawerId,
   navClass,
@@ -91,12 +92,13 @@ interface Props {
   class?: string;
 }
 
+const locale = pageLocale(Astro);
 const {
   primary,
   mobile,
   mega,
-  label = 'Primary',
-  toggleLabel = 'Menu',
+  label = ui(locale, 'primaryNav'),
+  toggleLabel = ui(locale, 'menu'),
   breakpoint,
   mobileBreakpoint,
   megaBreakpoint,
@@ -156,7 +158,7 @@ const tiers = selectTiers({
             class="sitenav__close"
             popovertarget={panel}
             popovertargetaction="hide"
-            aria-label="Close menu"
+            aria-label={ui(locale, 'closeMenu')}
           >
             <svg
               class="sitenav__close-icon"

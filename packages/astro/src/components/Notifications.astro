@@ -22,6 +22,7 @@
  * Not for anything a visitor must act on (use a banner or a dialog), and nothing is shown while a
  * modal dialog is open: it waits until the dialog closes.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 export interface Props {
   /** The region's accessible name. Default "Notifications". */
   label?: string;
@@ -29,7 +30,8 @@ export interface Props {
   position?: string;
 }
 
-const { label = 'Notifications', position } = Astro.props;
+const locale = pageLocale(Astro);
+const { label = ui(locale, 'notifications'), position } = Astro.props;
 ---
 
 <wc-notifications label={label} position={position}>

@@ -14,23 +14,32 @@
 import { nodesToHtml, t } from '@getvitops/utils/content';
 import type { LegalDocument } from './legal-core.ts';
 import { resolveTone } from './blocks/tone.ts';
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 
 interface Props {
   document: LegalDocument;
-  /** Heading level of the title is fixed by the template (`#`): the page needs no other `h1`. */
+  /**
+   * Heading level of the title is fixed by the template (`#`): the page needs no other `h1`.
+   * `locale` picks the document's language and the notices'. Default: `en` for the document, the
+   * page's locale for the notices.
+   */
   locale?: string;
 }
 
-const { document, locale = 'en' } = Astro.props;
-const html = nodesToHtml(document.nodes, (v) => t(v, locale, locale));
+const { document, locale: localeProp } = Astro.props;
+// The document's text keeps its `en` default (its nodes are keyed by the locale they were rendered
+// in); the notices around it follow the page's language when no `locale` is passed.
+const html = nodesToHtml(document.nodes, (v) => t(v, localeProp ?? 'en', localeProp ?? 'en'));
+const locale = localeProp ?? pageLocale(Astro);
 const tone = resolveTone('warning');
 const reviewedOn =
   document.reviewedAt &&
-  new Date(document.reviewedAt).toLocaleDateString('en-CA', { dateStyle: 'long' });
-const notice =
-  document.status === 'changed'
-    ? 'This document has changed since it was last reviewed. Treat it as a draft until it has been reviewed again.'
-    : 'This document was generated from this site’s configuration and has not been reviewed by a person. It is a starting point, not legal advice.';
+  new Date(document.reviewedAt).toLocaleDateString(
+    // English keeps the Canadian date it always had; a French page writes the date in French.
+    locale.toLowerCase().startsWith('fr') ? locale : 'en-CA',
+    { dateStyle: 'long' },
+  );
+const notice = ui(locale, document.status === 'changed' ? 'legalChanged' : 'legalUnreviewed');
 ---
 
 <article
@@ -53,6 +62,6 @@ const notice =
   )}
   <Fragment set:html={html} />
   {reviewedOn && document.status === 'reviewed' && (
-    <p class="legal__reviewed">Last reviewed {reviewedOn}.</p>
+    <p class="legal__reviewed">{ui(locale, 'legalLastReviewed', { reviewedOn })}</p>
   )}
 </article>

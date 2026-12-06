@@ -19,11 +19,12 @@ export interface ResolvedEmbed {
   openUrl: string;
 }
 
-const NAMES: Record<EmbedProvider, string> = {
+import { ui } from '@getvitops/astro/ui-strings';
+
+const NAMES: Record<Exclude<EmbedProvider, 'custom'>, string> = {
   youtube: 'YouTube',
   vimeo: 'Vimeo',
   map: 'Google Maps',
-  custom: 'a third party',
 };
 
 function parse(input: unknown): URL | null {
@@ -48,13 +49,21 @@ function youtubeId(url: URL): string | null {
   return m ? m[1]! : null;
 }
 
-export function resolveEmbed(provider: unknown, input: unknown): ResolvedEmbed | null {
+/**
+ * `locale` is the page's language: a `custom` embed has no provider name, so the placeholder calls it
+ * "a third party" in that language (English when omitted).
+ */
+export function resolveEmbed(
+  provider: unknown,
+  input: unknown,
+  locale = 'en',
+): ResolvedEmbed | null {
   const url = parse(input);
   if (!url) return null;
   const kind = (['youtube', 'vimeo', 'map', 'custom'] as const).includes(provider as EmbedProvider)
     ? (provider as EmbedProvider)
     : 'custom';
-  const provider_ = NAMES[kind];
+  const provider_ = kind === 'custom' ? ui(locale, 'thirdParty') : NAMES[kind];
   const done = (src: string): ResolvedEmbed => ({ src, provider: provider_, openUrl: url.href });
 
   switch (kind) {

@@ -50,6 +50,7 @@ import { type GetvitopsAdsOptions, resolveAds } from './ads.ts';
 import { writePagesSitemap } from './pages-sitemap.ts';
 import { type HeadFont, resolveFonts } from './fonts.ts';
 import { localeConsistencyWarnings } from './i18n.ts';
+import { DEFAULT_LOCALE_GLOBAL } from './ui-strings.ts';
 import {
   type GetvitopsPolyfillOptions,
   type HeadPolyfillData,
@@ -1382,6 +1383,13 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
           );
           for (const warning of localeConsistencyWarnings(siteLocales, config.i18n))
             logger.warn(warning);
+          // The default-text language for server-rendered components (`ui-strings.ts`): a page
+          // with no Astro i18n locale falls back to `site.defaultLocale`, not English.
+          if (siteLocales?.defaultLocale)
+            injectScript(
+              'page-ssr',
+              `globalThis[${JSON.stringify(DEFAULT_LOCALE_GLOBAL)}] = ${JSON.stringify(siteLocales.defaultLocale)};`,
+            );
         }
         // `site.seo` is the source; `vitops({ seo })` overrides it field by field (ADR-0002).
         const seoDefaults = mergeSeoDefaults(

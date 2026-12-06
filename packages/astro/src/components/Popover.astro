@@ -1,4 +1,5 @@
 ---
+import { pageLocale, ui } from '../ui-strings.ts';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
   iconResolver?: (name: string) => string;
 }
 
+const locale = pageLocale(Astro);
 const {
   id,
   trigger,
@@ -51,10 +53,12 @@ const { class: triggerAttrClass, ...triggerRestAttrs } = trigger?.attrs ?? {};
     popovertarget={id}
     class:list={['popover-trigger', trigger?.class, triggerAttrClass]}
     style={anchorStyles}
-    aria-label={trigger?.label || 'Open'}
+    aria-label={trigger?.label || ui(locale, 'open')}
     {...triggerRestAttrs}
   >
-    <span class:list={[trigger?.icon && 'visually-hidden']}>{trigger?.label || 'Open'}</span>
+    <span class:list={[trigger?.icon && 'visually-hidden']}>
+      {trigger?.label || ui(locale, 'open')}
+    </span>
     {trigger?.icon && <Icon name={iconResolver(trigger.icon)} />}
   </button>
 </slot>

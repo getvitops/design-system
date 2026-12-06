@@ -14,6 +14,7 @@
  * named anchor instead (and no sentinel is emitted). The section must be `position: relative`.
  * Pure `<a href>`, no JS; hiding is a `scroll-state()` query (always shown without it).
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -24,7 +25,8 @@ interface Props {
   class?: string;
 }
 
-const { label = 'Scroll to content', target, class: className } = Astro.props;
+const locale = pageLocale(Astro);
+const { label = ui(locale, 'scrollToContent'), target, class: className } = Astro.props;
 if (target !== undefined && !/^#[A-Za-z][\w-]*$/.test(target))
   throw new Error(`ScrollCue: target "${target}" must be an in-page "#anchor".`);
 const endId = `scroll-cue-end-${Math.random().toString(36).slice(2, 8)}`;

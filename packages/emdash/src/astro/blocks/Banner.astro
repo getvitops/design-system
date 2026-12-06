@@ -1,4 +1,5 @@
 ---
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import { resolveBlockValue } from './value.ts';
 
 interface Value {
@@ -8,6 +9,7 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
+const locale = pageLocale(Astro);
 const { message, tone = 'info', dismissible = true } = value;
 const bannerClass = `banner bg-${tone}${dismissible ? ' banner--dismissible' : ''}`;
 import { rootAttrs } from './attrs.ts';
@@ -17,7 +19,7 @@ import { rootAttrs } from './attrs.ts';
   <wc-dismissable {...rootAttrs(value)}>
     <div class={bannerClass}>
       <div class="banner__content">{message}</div>
-      <button class="banner__close" data-dismiss aria-label="Dismiss">
+      <button class="banner__close" data-dismiss aria-label={ui(locale, 'dismiss')}>
         ✕
       </button>
     </div>

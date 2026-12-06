@@ -6,6 +6,7 @@
  * tooltip per the entry's `nameDisplay` — a logo with no name is a link or a fact the page silently
  * drops. An entry with a name and no image shows the name as text, for partners with no wordmark.
  */
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import Logo from '@getvitops/astro/components/Logo.astro';
 import { resolveBlockValue, rows, safeHref, text } from './value.ts';
 
@@ -27,7 +28,8 @@ const NAME_DISPLAY = ['visible', 'hidden', 'tooltip'] as const;
 const BREAKPOINTS = ['sm', 'md', 'lg'] as const;
 
 const value = resolveBlockValue<Value>(Astro.props);
-const label = text(value.label) || 'Partners';
+const locale = pageLocale(Astro);
+const label = text(value.label) || ui(locale, 'partners');
 const layout = value.layout === 'row' ? 'row' : 'stack';
 const rowFrom = BREAKPOINTS.find((bp) => bp === value.rowFrom);
 const logos = rows<Record<string, unknown>>(value.logos)

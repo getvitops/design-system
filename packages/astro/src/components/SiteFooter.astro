@@ -37,6 +37,7 @@ import BackToTop from './BackToTop.astro';
 import { resolveBackToTop, type ChromeSource } from './masthead.ts';
 import { resolveContact, resolveLogo } from './footer.ts';
 import { isCurrent, linkRel, menuItems, type NavMenuInput } from './sitenav.ts';
+import { pageLocale, ui } from '../ui-strings.ts';
 
 interface Props {
   /** `footer-sitemap` menu. */
@@ -80,31 +81,38 @@ interface Props {
   class?: string;
 }
 
+const locale = pageLocale(Astro);
 const {
   sitemap,
   legal,
   name,
   year = new Date().getFullYear(),
   credit = true,
-  sitemapLabel = 'Site map',
-  legalLabel = 'Legal',
+  sitemapLabel = ui(locale, 'siteMap'),
+  legalLabel = ui(locale, 'legal'),
   current = Astro.url.pathname,
   config,
   contact: showContact = true,
   location,
   logo: showLogo = true,
-  contactLabel = 'Contact',
-  hoursLabel = 'Hours',
-  socialLabel = 'Social',
+  contactLabel = ui(locale, 'contact'),
+  hoursLabel = ui(locale, 'openingTimes'),
+  socialLabel = ui(locale, 'social'),
   width = 'content',
   class: className,
 } = Astro.props;
 const backToTop = resolveBackToTop(config);
+// `resolveBackToTop` fills in the English label when the config names none; on a page in another
+// language that default is translated, while a label the config states is kept as written.
+const backToTopLabel =
+  backToTop && backToTop.label === ui('en', 'backToTop')
+    ? ui(locale, 'backToTop')
+    : backToTop?.label;
 
 const hasBrandSlot = Astro.slots.has('brand');
 const logo = showLogo && !hasBrandSlot ? resolveLogo(config?.organization) : null;
 const hasBrand = hasBrandSlot || logo !== null;
-const contactInfo = showContact ? resolveContact(config?.organization, location) : null;
+const contactInfo = showContact ? resolveContact(config?.organization, location, locale) : null;
 const sitemapItems = menuItems(sitemap);
 const columns = sitemapItems
   .filter((item) => (item.children?.length ?? 0) > 0)
@@ -128,7 +136,7 @@ const legalItems = menuItems(legal);
                 <a class="sitefooter__logo" href="/">
                   <img
                     src={logo.src}
-                    alt={logo.alt || 'Home'}
+                    alt={logo.alt || ui(locale, 'home')}
                     width={logo.width}
                     height={logo.height}
                     loading="lazy"
@@ -274,11 +282,11 @@ const legalItems = menuItems(legal);
       {credit && (
         <p class="sitefooter__credit">
           <a class="sitefooter__link" href="https://vitops.ca">
-            Powered by Vitops
+            {ui(locale, 'poweredBy')}
           </a>
         </p>
       )}
     </div>
   </div>
 </footer>
-{backToTop && <BackToTop label={backToTop.label} target={backToTop.target} />}
+{backToTop && <BackToTop label={backToTopLabel} target={backToTop.target} />}

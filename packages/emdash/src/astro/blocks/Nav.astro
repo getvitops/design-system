@@ -23,6 +23,7 @@ import SiteNav from '@getvitops/astro/components/SiteNav.astro';
 import { menuItems, trimDepth } from '@getvitops/astro/components/sitenav.ts';
 import NavTree from './NavTree.astro';
 import { menuName, navDepth, navId, navLabel, navVariant } from './nav.ts';
+import { pageLocale } from '@getvitops/astro/ui-strings';
 import { joinStyle, resolveTone } from './tone.ts';
 import { headingTag, resolveBlockValue, text } from './value.ts';
 
@@ -53,7 +54,7 @@ if (name) {
 const variant = navVariant(value.variant);
 const depth = navDepth(value.depth);
 const items = menuItems(menu);
-const label = navLabel(value.label, value.heading, menu?.label, name ?? '');
+const label = navLabel(value.label, value.heading, menu?.label, name ?? '', pageLocale(Astro));
 const heading = text(value.heading);
 const Heading = headingTag(value.level, 2);
 const tone = resolveTone(value.tone, value.color);
