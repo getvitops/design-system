@@ -12,6 +12,13 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
 ## Blocks
 
 - The editor's insert menu offers the `vitops_*` blocks.
+- **Editing through the API or MCP replaces whole fields.** An update that sends a `portableText`
+  field (a page's `layout` or `content`, a section's body) or a repeater writes exactly the array
+  you send: there is no patch or merge. Sending only the section you changed deletes every other
+  section on the page. Always read the entry first, change the one block in the full array (match
+  it by `_key`, keep every other block's `_key`), and send the whole array back. Before writing,
+  check that the block count and the `_key` list match what you read, apart from the change you
+  meant. If the write went wrong, restore from the entry's revision history (collections with revisions on) rather than rebuilding by hand.
 - **Nesting.** A block type with a `portableText` field, such as `vitops_section`, holds other
   blocks. A `vitops_*` block holds only scalar fields and repeaters (cards, gallery images,
   accordion items, slides), so it can't. EmDash's built-in `columns` doesn't render `vitops_*`
