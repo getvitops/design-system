@@ -7,10 +7,17 @@ import type {
   CampaignsConfig,
   Microsoft365Config,
   ZohoCampaignsConfig,
+  ZohoContactsConfig,
 } from '@getvitops/config';
 import type { CampaignProviderConfig } from '@getvitops/config/providers';
 
-export type { CampaignListConfig, CampaignsConfig, Microsoft365Config, ZohoCampaignsConfig };
+export type {
+  CampaignListConfig,
+  CampaignsConfig,
+  Microsoft365Config,
+  ZohoCampaignsConfig,
+  ZohoContactsConfig,
+};
 
 export type CampaignProvider = CampaignProviderConfig;
 
@@ -20,6 +27,7 @@ export const CAMPAIGN_PROVIDER_LABELS: Record<CampaignProvider, string> = {
   sendfox: 'SendFox',
   'google-contacts': 'Google Contacts',
   'microsoft-365': 'Microsoft 365 contacts',
+  'zoho-contacts': 'Zoho Contacts',
 };
 
 /**
@@ -30,6 +38,7 @@ export const CAMPAIGN_PROVIDER_LABELS: Record<CampaignProvider, string> = {
 export const CONTACT_LIST_PROVIDERS: ReadonlySet<CampaignProvider> = new Set([
   'google-contacts',
   'microsoft-365',
+  'zoho-contacts',
 ]);
 
 /** Credentials, never config — injected by the caller from env vars. */
@@ -55,11 +64,19 @@ export interface Microsoft365Credentials {
   clientSecret: string;
 }
 
+/** Its own refresh token (scopes `zohocontacts.contactapi.CREATE` + `.READ`), not Bigin's or Campaigns'. */
+export interface ZohoContactsCredentials {
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+}
+
 export type CampaignCredentials =
   | { provider: 'zoho-campaigns'; zohoCampaigns: ZohoCampaignsCredentials }
   | { provider: 'sendfox'; sendfox: SendFoxCredentials }
   | { provider: 'google-contacts'; googleContacts: GoogleContactsCredentials }
-  | { provider: 'microsoft-365'; microsoft365: Microsoft365Credentials };
+  | { provider: 'microsoft-365'; microsoft365: Microsoft365Credentials }
+  | { provider: 'zoho-contacts'; zohoContacts: ZohoContactsCredentials };
 
 /** One list a submission opted into, resolved against config. */
 export interface CampaignTarget {

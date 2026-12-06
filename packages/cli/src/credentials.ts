@@ -241,6 +241,29 @@ export function loadGoogleContactsOAuth():
 }
 
 /**
+ * The Zoho Contacts OAuth credential. Its own refresh token (scopes `zohocontacts.contactapi.CREATE`
+ * and `.READ`), not Bigin's or Campaigns'. All-or-nothing, like `loadZohoOAuth`.
+ */
+export function loadZohoContactsOAuth():
+  | { clientId: string; clientSecret: string; refreshToken: string }
+  | undefined {
+  const clientId = process.env.VITOPS_ZOHO_CONTACTS_CLIENT_ID;
+  const clientSecret = process.env.VITOPS_ZOHO_CONTACTS_CLIENT_SECRET;
+  const refreshToken = process.env.VITOPS_ZOHO_CONTACTS_REFRESH_TOKEN;
+  if (!clientId && !clientSecret && !refreshToken) return undefined;
+  const missing = [
+    ['VITOPS_ZOHO_CONTACTS_CLIENT_ID', clientId],
+    ['VITOPS_ZOHO_CONTACTS_CLIENT_SECRET', clientSecret],
+    ['VITOPS_ZOHO_CONTACTS_REFRESH_TOKEN', refreshToken],
+  ]
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  if (missing.length)
+    fail(`incomplete Zoho Contacts OAuth credential — missing ${missing.join(', ')}`);
+  return { clientId: clientId!, clientSecret: clientSecret!, refreshToken: refreshToken! };
+}
+
+/**
  * The Microsoft 365 app registration (client-credentials, `Contacts.ReadWrite` application
  * permission). All-or-nothing.
  */

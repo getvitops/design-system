@@ -29,6 +29,7 @@ describe('CAMPAIGN_PROVIDERS', () => {
       'microsoft-365',
       'sendfox',
       'zoho-campaigns',
+      'zoho-contacts',
     ]);
   });
 });
@@ -100,6 +101,47 @@ describe('validateConfig on site.campaigns', () => {
         }),
       ).join('\n'),
     ).toContain('list "news" has no googleContacts id');
+  });
+
+  test('accepts a zoho-contacts block that names its book', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'zoho-contacts',
+          zohoContacts: { dataCenter: 'ca', book: 'org' },
+          lists: { news: { label: 'News' } },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('rejects zoho-contacts without its block, or without a book', () => {
+    expect(
+      errorsFor(fixture({ provider: 'zoho-contacts', lists: { news: { label: 'News' } } })).join(
+        '\n',
+      ),
+    ).toContain('site.campaigns.zohoContacts is missing');
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'zoho-contacts',
+          zohoContacts: { dataCenter: 'ca' },
+          lists: { news: { label: 'News' } },
+        }),
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  test('rejects a Zoho Contacts data centre whose host is unverified', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'zoho-contacts',
+          zohoContacts: { dataCenter: 'eu', book: 'org' },
+          lists: { news: { label: 'News' } },
+        }),
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   test('is optional', () => {

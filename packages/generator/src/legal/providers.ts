@@ -248,6 +248,14 @@ export const KNOWN_PROCESSORS = {
     privacyUrl: 'https://policies.google.com/privacy',
     cookies: [],
   },
+  zohoContacts: {
+    name: 'Zoho Contacts',
+    purpose: 'storing the email addresses of people who sign up to mailing lists',
+    // `operatorCountry` is unset for the same verified reason as `zohoBigin` above: Zoho's policy
+    // names the whole group as joint controllers and hosted data centers are per entity.
+    privacyUrl: 'https://www.zoho.com/privacy.html',
+    cookies: [],
+  },
   microsoft365: {
     name: 'Microsoft 365',
     purpose: 'storing the email addresses of people who sign up to mailing lists',
@@ -314,6 +322,7 @@ export function detectProcessorKeys(cfg: Config): KnownProcessorKey[] {
       sendfox: 'sendfox',
       'google-contacts': 'googleContacts',
       'microsoft-365': 'microsoft365',
+      'zoho-contacts': 'zohoContacts',
     } as const satisfies Record<typeof site.campaigns.provider, KnownProcessorKey>;
     keys.push(campaignKeys[site.campaigns.provider]);
   }

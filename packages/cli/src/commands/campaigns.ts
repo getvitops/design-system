@@ -25,6 +25,7 @@ import {
   fetchSendFoxLists,
   fetchZohoCampaignsLists,
   missingLists,
+  verifyZohoContacts,
   type CampaignProvider,
   type CampaignsConfig,
   type LiveList,
@@ -43,6 +44,7 @@ import {
   loadMicrosoft365App,
   loadSendFoxToken,
   loadZohoCampaignsOAuth,
+  loadZohoContactsOAuth,
 } from '../credentials.ts';
 import { CAMPAIGNS_HELP } from '../help.ts';
 import { needEnv, promptSecret, signIn } from './crm.ts';
@@ -62,12 +64,18 @@ export const CAMPAIGN_SECRETS: Record<CampaignProvider, string[]> = {
     'VITOPS_GOOGLE_CONTACTS_REFRESH_TOKEN',
   ],
   'microsoft-365': ['VITOPS_M365_CLIENT_ID', 'VITOPS_M365_CLIENT_SECRET'],
+  'zoho-contacts': [
+    'VITOPS_ZOHO_CONTACTS_CLIENT_ID',
+    'VITOPS_ZOHO_CONTACTS_CLIENT_SECRET',
+    'VITOPS_ZOHO_CONTACTS_REFRESH_TOKEN',
+  ],
 };
 
 /** Scopes requested at sign-in. Verify against the provider's current docs when an app is recreated. */
 export const CAMPAIGN_SCOPES = {
   'zoho-campaigns': ['ZohoCampaigns.contact.CREATE', 'ZohoCampaigns.contact.READ'],
   'google-contacts': ['https://www.googleapis.com/auth/contacts'],
+  'zoho-contacts': ['zohocontacts.contactapi.CREATE', 'zohocontacts.contactapi.READ'],
 } as const;
 
 const GOOGLE_AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -134,6 +142,20 @@ async function fetchLive(campaigns: CampaignsConfig): Promise<LiveList[]> {
         );
       return fetchMicrosoft365ContactFolders(campaigns.microsoft365, app);
     }
+    case 'zoho-contacts': {
+      const oauth = loadZohoContactsOAuth();
+      if (!oauth)
+        fail(
+          'set VITOPS_ZOHO_CONTACTS_CLIENT_ID / VITOPS_ZOHO_CONTACTS_CLIENT_SECRET / VITOPS_ZOHO_CONTACTS_REFRESH_TOKEN to check Zoho Contacts',
+        );
+      if (!campaigns.zohoContacts)
+        fail(
+          'site.campaigns.provider is "zoho-contacts" but site.campaigns.zohoContacts is missing',
+        );
+      // No lists to enumerate: Zoho's API cannot put a contact in a category, so a list is a label.
+      await verifyZohoContacts(campaigns.zohoContacts, oauth);
+      return [];
+    }
   }
 }
 
@@ -161,6 +183,12 @@ async function cmdCampaignsCheck(argv: string[]) {
     fail(err instanceof Error ? err.message : String(err));
   }
 
+  if (campaigns.provider === 'zoho-contacts') {
+    console.log(
+      `✓ Zoho Contacts reachable (${campaigns.zohoContacts!.book} book on ${campaigns.zohoContacts!.dataCenter}); lists are labels recorded in the contact's notes, so there are no ids to check`,
+    );
+    return;
+  }
   const problems = missingLists(campaigns, live);
   const total = Object.keys(campaigns.lists).length;
   if (problems.length === 0) {
@@ -189,7 +217,9 @@ async function cmdCampaignsSetup(argv: string[]) {
   const provider = campaigns['provider'] as CampaignProvider | undefined;
   if (provider !== 'google-contacts' && provider !== 'microsoft-365') {
     console.log(
-      `· ${provider ?? 'this provider'} lists are created in the tool itself — nothing to create here`,
+      provider === 'zoho-contacts'
+        ? '· Zoho Contacts lists are labels recorded in the contact notes (its API cannot add a contact to a category) — nothing to create'
+        : `· ${provider ?? 'this provider'} lists are created in the tool itself — nothing to create here`,
     );
     return;
   }
@@ -406,6 +436,48 @@ async function cmdCampaignsConnect(argv: string[]) {
         VITOPS_GOOGLE_CONTACTS_CLIENT_ID: clientId!,
         VITOPS_GOOGLE_CONTACTS_CLIENT_SECRET: clientSecret!,
         VITOPS_GOOGLE_CONTACTS_REFRESH_TOKEN: tokens.refreshToken,
+      };
+      break;
+    }
+    case 'zoho-contacts': {
+      const block = existing?.['zohoContacts'];
+      if (!block?.dataCenter || !block?.book)
+        fail(
+          'set site.campaigns.zohoContacts = { dataCenter: "ca", book: "org" | "personal" } first — the book is a choice, not a default',
+        );
+      const [clientId, clientSecret] = needEnv(
+        'VITOPS_ZOHO_CONTACTS_CLIENT_ID',
+        'VITOPS_ZOHO_CONTACTS_CLIENT_SECRET',
+      );
+      const host = zohoAccountsHost(block.dataCenter);
+      const tokens = await signIn({
+        authorizeUrl: `https://${host}/oauth/v2/auth`,
+        tokenUrl: `https://${host}/oauth/v2/token`,
+        clientId: clientId!,
+        clientSecret: clientSecret!,
+        scopes: [...CAMPAIGN_SCOPES['zoho-contacts']],
+        scopeSeparator: ',',
+        extraParams: { access_type: 'offline', prompt: 'consent' },
+        port: a.opt('port'),
+      });
+      if (!tokens.refreshToken)
+        fail(
+          'Zoho returned no refresh token — the app must be server-based, with access_type=offline',
+        );
+      await verifyZohoContacts(block, {
+        clientId: clientId!,
+        clientSecret: clientSecret!,
+        refreshToken: tokens.refreshToken,
+      }).catch((err: Error) => fail(err.message));
+      console.log(`✓ signed in to Zoho Contacts (${block.book} book)`);
+      if (block.book === 'org')
+        console.log(
+          '! Org contacts are visible to EVERY user in your Zoho organization. Use book "personal" if subscribers\' details should stay with one person.',
+        );
+      values = {
+        VITOPS_ZOHO_CONTACTS_CLIENT_ID: clientId!,
+        VITOPS_ZOHO_CONTACTS_CLIENT_SECRET: clientSecret!,
+        VITOPS_ZOHO_CONTACTS_REFRESH_TOKEN: tokens.refreshToken,
       };
       break;
     }

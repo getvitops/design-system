@@ -19,9 +19,10 @@ import type {
 export const PROVIDER_REQUIREMENTS: Record<
   CampaignProvider,
   {
-    listKey: 'zohoCampaigns' | 'sendfox' | 'googleContacts' | 'microsoft365';
+    /** The per-list id slot, when the provider has one (`zoho-contacts` has no list ids). */
+    listKey?: 'zohoCampaigns' | 'sendfox' | 'googleContacts' | 'microsoft365';
     /** The provider-level block that must exist beside `lists`, when there is one. */
-    block?: 'zohoCampaigns' | 'microsoft365';
+    block?: 'zohoCampaigns' | 'microsoft365' | 'zohoContacts';
     credentialHint: string;
   }
 > = {
@@ -39,6 +40,10 @@ export const PROVIDER_REQUIREMENTS: Record<
     listKey: 'microsoft365',
     block: 'microsoft365',
     credentialHint: 'No Microsoft 365 app credentials configured.',
+  },
+  'zoho-contacts': {
+    block: 'zohoContacts',
+    credentialHint: 'No Zoho Contacts OAuth credentials configured.',
   },
 };
 

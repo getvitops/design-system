@@ -9,7 +9,7 @@
 '@getvitops/create': minor
 ---
 
-**`site.campaigns` can file a signup as a contact in the client's own address book, for clients with no campaign tool.** Two new providers: `google-contacts` (one contact group per list) and `microsoft-365` (one contact folder per list, in one mailbox). Same opt-in gate and `lists` map as Zoho Campaigns and SendFox. One provider per site.
+**`site.campaigns` can file a signup as a contact in the client's own address book, for clients with no campaign tool.** Three new providers: `google-contacts` (one contact group per list), `microsoft-365` (one contact folder per list, in one mailbox) and `zoho-contacts` (the standalone Zoho Contacts app; contact only, see below). Same opt-in gate and `lists` map as Zoho Campaigns and SendFox. One provider per site.
 
 **Added**
 
@@ -21,6 +21,8 @@
 
 **Microsoft 365 needs a scoped app.** It uses app-only credentials, and `Contacts.ReadWrite` as an application permission reaches every mailbox in the tenant. Restrict the app registration to the one mailbox; `vitops campaigns connect` prints how.
 
-**Not included:** Zoho Mail. Zoho documents no contact-group API (its Mail group API manages organization distribution lists).
+**Zoho Contacts does not group.** Zoho's public API accepts no category membership (probed live on a Canadian account), so each list's label is recorded in the contact's `notes` and the client groups by hand. `site.campaigns.zohoContacts = { dataCenter: "com" | "ca", book: "org" | "personal" }`; `book` has no default because `org` contacts are visible to every user in the Zoho organization. Only the `com` and `ca` data centres are accepted (other hosts unverified). Credentials: `VITOPS_ZOHO_CONTACTS_CLIENT_ID` / `_CLIENT_SECRET` / `_REFRESH_TOKEN`.
+
+**Not included:** Zoho Mail (its group API manages organization distribution lists, not contacts).
 
 No CSS changes. No consumer-facing change to `@getvitops/core`, `@getvitops/vite` (lockstep bump only).

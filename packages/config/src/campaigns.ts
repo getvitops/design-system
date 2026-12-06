@@ -1,6 +1,10 @@
 import * as z from '@zod/mini';
 import { desc } from './desc.ts';
-import { CAMPAIGN_PROVIDERS, ZOHO_CAMPAIGNS_DATA_CENTERS } from './providers.ts';
+import {
+  CAMPAIGN_PROVIDERS,
+  ZOHO_CAMPAIGNS_DATA_CENTERS,
+  ZOHO_CONTACTS_DATA_CENTERS,
+} from './providers.ts';
 
 export const CampaignProviderSchema = z.enum(CAMPAIGN_PROVIDERS);
 
@@ -31,6 +35,17 @@ export const CampaignListSchema = z.strictObject({
   microsoft365: desc(
     z.optional(z.strictObject({ folderId: z.string() })),
     'Microsoft 365 contact folder id. Required when `provider` is `microsoft-365`. `vitops campaigns setup` creates the folder and records this.',
+  ),
+});
+
+export const ZohoContactsConfigSchema = z.strictObject({
+  dataCenter: desc(
+    z.enum(ZOHO_CONTACTS_DATA_CENTERS),
+    "The account's data centre: `com` or `ca` (`contacts.zohocloud.ca`). Decides the OAuth accounts host and the Contacts API host.",
+  ),
+  book: desc(
+    z.enum(['org', 'personal']),
+    "Which address book a signup is written to. `org` is shared with EVERY user in the Zoho organization (Org Contacts); `personal` is the connected user's own My Contacts. Required, with no default, because the wrong choice exposes subscribers' details org-wide.",
   ),
 });
 
@@ -68,6 +83,10 @@ export const CampaignsSchema = z.strictObject({
     z.optional(Microsoft365ConfigSchema),
     'Required when `provider` is `microsoft-365`.',
   ),
+  zohoContacts: desc(
+    z.optional(ZohoContactsConfigSchema),
+    'Required when `provider` is `zoho-contacts`.',
+  ),
   consentField: desc(
     z.optional(z.string()),
     "Form field that carries the visitor's explicit opt-in (default `subscribe`). A signup is only attempted when it is ticked or submitted truthy; the tick is the consent record.",
@@ -86,3 +105,4 @@ export type CampaignsConfig = z.infer<typeof CampaignsSchema>;
 export type CampaignListConfig = z.infer<typeof CampaignListSchema>;
 export type ZohoCampaignsConfig = z.infer<typeof ZohoCampaignsConfigSchema>;
 export type Microsoft365Config = z.infer<typeof Microsoft365ConfigSchema>;
+export type ZohoContactsConfig = z.infer<typeof ZohoContactsConfigSchema>;

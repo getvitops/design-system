@@ -18,6 +18,7 @@ import { subscribeToMicrosoft365 } from './microsoft-365.ts';
 import { planCampaigns } from './plan.ts';
 import { subscribeToSendFox } from './sendfox.ts';
 import { subscribeToZohoCampaigns } from './zoho-campaigns.ts';
+import { subscribeToZohoContacts } from './zoho-contacts.ts';
 import type {
   CampaignCredentials,
   CampaignListOutcome,
@@ -120,6 +121,19 @@ export async function deliverToCampaigns(
       );
       break;
     }
+    case 'zoho-contacts': {
+      if (credentials.provider !== 'zoho-contacts') break;
+      lists = await subscribeToZohoContacts(
+        subscriber,
+        plan.lists.map((l) => l.label),
+        plan.lists.map((l) => l.key),
+        config.zohoContacts!,
+        credentials.zohoContacts,
+        fetchImpl,
+        timeoutMs,
+      );
+      break;
+    }
     default: {
       // A provider added to `CampaignProvider` with no case above fails the build here.
       const _exhaustive: never = config.provider;
@@ -194,6 +208,7 @@ export {
   subscribeToMicrosoft365,
 } from './microsoft-365.ts';
 export { subscribeToZohoCampaigns, zohoCampaignsHost } from './zoho-campaigns.ts';
+export { subscribeToZohoContacts, verifyZohoContacts, zohoContactsHost } from './zoho-contacts.ts';
 export { CAMPAIGN_PROVIDER_LABELS, CONTACT_LIST_PROVIDERS } from './types.ts';
 export type {
   CampaignCredentials,
@@ -212,4 +227,6 @@ export type {
   SendFoxCredentials,
   ZohoCampaignsConfig,
   ZohoCampaignsCredentials,
+  ZohoContactsConfig,
+  ZohoContactsCredentials,
 } from './types.ts';

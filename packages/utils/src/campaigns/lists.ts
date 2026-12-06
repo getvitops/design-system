@@ -214,6 +214,8 @@ function configuredId(config: CampaignsConfig, key: string): string | undefined 
     sendfox: list.sendfox?.listId,
     'google-contacts': list.googleContacts?.group,
     'microsoft-365': list.microsoft365?.folderId,
+    // Labels only: Zoho's API cannot add a contact to a category, so a list has no id.
+    'zoho-contacts': undefined,
   }[config.provider];
   return id === undefined ? undefined : String(id);
 }
@@ -224,6 +226,7 @@ const LIST_NOUNS: Record<CampaignsConfig['provider'], string> = {
   sendfox: 'SendFox account',
   'google-contacts': 'Google account (no such contact group)',
   'microsoft-365': 'mailbox (no such contact folder)',
+  'zoho-contacts': 'address book',
 };
 
 /**

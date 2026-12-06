@@ -49,14 +49,17 @@ export const BIGIN_DATA_CENTERS = ['com', 'ca', 'eu', 'in', 'com.au', 'jp'] as c
  *
  * `google-contacts` and `microsoft-365` are *contact-list* providers: a signup becomes a contact in
  * a Google contact group or a Microsoft 365 contact folder, for clients with no campaign tool.
- * They hold no subscription state, so unsubscribing is handled by hand. Zoho Mail is not here:
- * Zoho documents no contact-group API (only organization mail groups), so it waits.
+ * They hold no subscription state, so unsubscribing is handled by hand. `zoho-contacts` is the
+ * standalone Zoho Contacts app (not Zoho Mail's organization mail groups, which are distribution
+ * lists). Its public API cannot add a contact to a category, so it files the contact with the list
+ * recorded in the notes and nothing more.
  */
 export const CAMPAIGN_PROVIDERS = [
   'zoho-campaigns',
   'sendfox',
   'google-contacts',
   'microsoft-365',
+  'zoho-contacts',
 ] as const;
 
 export type CampaignProviderConfig = (typeof CAMPAIGN_PROVIDERS)[number];
@@ -66,3 +69,10 @@ export type CampaignProviderConfig = (typeof CAMPAIGN_PROVIDERS)[number];
  * against a live Canadian account rather than Zoho's docs (which name no Canadian host).
  */
 export const ZOHO_CAMPAIGNS_DATA_CENTERS = ['com', 'ca', 'eu', 'in', 'com.au', 'jp'] as const;
+
+/**
+ * Zoho Contacts data centres whose API host is verified. `com` is the host in Zoho's own sample
+ * request; `ca` is `contacts.zohocloud.ca`, confirmed against a live Canadian account (Zoho's docs
+ * name no other region). The rest are not listed until someone has seen their host answer.
+ */
+export const ZOHO_CONTACTS_DATA_CENTERS = ['com', 'ca'] as const;

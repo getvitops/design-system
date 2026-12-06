@@ -1807,14 +1807,16 @@ export function validateConfig(input: unknown): ConfigValidationResult {
     const needs: Record<
       typeof provider,
       {
-        idKey: 'zohoCampaigns' | 'sendfox' | 'googleContacts' | 'microsoft365';
-        block?: 'zohoCampaigns' | 'microsoft365';
+        idKey?: 'zohoCampaigns' | 'sendfox' | 'googleContacts' | 'microsoft365';
+        block?: 'zohoCampaigns' | 'microsoft365' | 'zohoContacts';
       }
     > = {
       'zoho-campaigns': { idKey: 'zohoCampaigns', block: 'zohoCampaigns' },
       sendfox: { idKey: 'sendfox' },
       'google-contacts': { idKey: 'googleContacts' },
       'microsoft-365': { idKey: 'microsoft365', block: 'microsoft365' },
+      // Labels only: Zoho's API cannot add a contact to a category, so a list has no id slot.
+      'zoho-contacts': { block: 'zohoContacts' },
     };
     const { idKey, block } = needs[provider];
     if (block && site.campaigns[block] == null)
@@ -1825,7 +1827,7 @@ export function validateConfig(input: unknown): ConfigValidationResult {
         ),
       );
     for (const [key, list] of Object.entries(site.campaigns.lists)) {
-      if (list[idKey] == null)
+      if (idKey && list[idKey] == null)
         errors.push(
           issue(
             [...at, 'lists', key, idKey],

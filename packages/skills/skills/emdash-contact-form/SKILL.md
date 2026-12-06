@@ -45,11 +45,13 @@ also answers the conversion beacons.
 - The per-IP rate limit is per Worker isolate; add a KV-backed `RateLimitStore` if you need a
   fleet-wide one.
 - **Email-list signups (`site.campaigns`).** `api/track.ts` passes `site.campaigns` to
-  `createConversionRoute()` and reads the provider's Worker secrets (`campaignsCredentials()`). Four
-  providers: `zoho-campaigns` and `sendfox` (campaign tools), `google-contacts` and `microsoft-365`
-  (a signup becomes a contact in a Google group / Microsoft 365 folder, for a client with no campaign
-  tool). The visitor's tick of the form's `subscribe` box is the gate. Run `vitops campaigns connect`
-  (secrets), then for the contact-list providers `vitops campaigns setup` (creates each list's group
+  `createConversionRoute()` and reads the provider's Worker secrets (`campaignsCredentials()`). Five
+  providers: `zoho-campaigns` and `sendfox` (campaign tools), `google-contacts`, `microsoft-365` and
+  `zoho-contacts` (a signup becomes a contact in a Google group / Microsoft 365 folder / Zoho Contacts
+  book, for a client with no campaign tool). `zoho-contacts` cannot group (Zoho's API has no category
+  membership): the list label goes in the contact's notes, and `zohoContacts.book` (`org` is visible
+  to the whole Zoho org, `personal` is one user's) must be chosen on purpose. The visitor's tick of the form's `subscribe` box is the gate. Run `vitops campaigns connect`
+  (secrets), then for Google/Microsoft 365 `vitops campaigns setup` (creates each list's group
   or folder and records the id), then `vitops campaigns check`. **A contact list has no unsubscribe
   state**: the client must honour unsubscribe requests by hand, and the notification email says so.
   Microsoft 365 is app-only: restrict the app to the one mailbox or it can read every mailbox in the

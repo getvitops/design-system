@@ -71,7 +71,7 @@ Tell the user the risk, record the client's decision, and carry on.
 
 ## Contact-list providers have no unsubscribe
 
-`site.campaigns` with `provider: "google-contacts"` or `"microsoft-365"` files a signup as a contact in
+`site.campaigns` with `provider: "google-contacts"`, `"microsoft-365"` or `"zoho-contacts"` files a signup as a contact in
 the client's address book. Unlike Zoho Campaigns or SendFox, an address book has no unsubscribe link,
 no confirmation and no bounce handling, so the client owes an unsubscribe by hand (CASL asks for it
 to be honoured promptly) and the notification email says so on every signup. If the client sends bulk

@@ -12,7 +12,7 @@
  *   EMAIL                              the `send_email` binding in wrangler.jsonc
  *   VITOPS_HUBSPOT_ACCESS_TOKEN        or VITOPS_ZOHO_* / VITOPS_JOBBER_*, when `site.crm` is set
  *   VITOPS_SENDFOX_TOKEN               or VITOPS_ZOHO_CAMPAIGNS_* / VITOPS_GOOGLE_CONTACTS_* /
- *                                      VITOPS_M365_*, when `site.campaigns` is set
+ *                                      VITOPS_ZOHO_CONTACTS_* / VITOPS_M365_*, when `site.campaigns` is set
  *
  * Where a submission goes: `site.notifications.email` (or the primary location's email) and,
  * when `site.crm` is set, the CRM. The email is the durability floor: a failed CRM write never
@@ -117,6 +117,17 @@ function campaignsCredentials() {
         ? {
             provider: 'google-contacts' as const,
             googleContacts: { clientId, clientSecret, refreshToken },
+          }
+        : undefined;
+    }
+    case 'zoho-contacts': {
+      const clientId = secret('VITOPS_ZOHO_CONTACTS_CLIENT_ID');
+      const clientSecret = secret('VITOPS_ZOHO_CONTACTS_CLIENT_SECRET');
+      const refreshToken = secret('VITOPS_ZOHO_CONTACTS_REFRESH_TOKEN');
+      return clientId && clientSecret && refreshToken
+        ? {
+            provider: 'zoho-contacts' as const,
+            zohoContacts: { clientId, clientSecret, refreshToken },
           }
         : undefined;
     }
