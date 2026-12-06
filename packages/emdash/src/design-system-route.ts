@@ -15,10 +15,9 @@
  *    `:root` override `<style>` on every public page. This is what makes an
  *    edit visible without a rebuild.
  * 2. **Canonical**: auto-commit the merged file to `site.deployment.branch`
- *    (default `dev`) via `@getvitops/utils/git`'s `commitFile()`, so the edit
- *    reaches the git-tracked `vitops.json` through this repo's own normal
- *    `dev → promote → main` review path — never a silent second source of
- *    truth. A commit failure (missing token, misconfigured repo, a transient
+ *    (see `syncBranch`) via `@getvitops/utils/git`'s `commitFile()`, so the
+ *    edit reaches the git-tracked `vitops.json` — never a silent second source
+ *    of truth. A commit failure (missing token, misconfigured repo, a transient
  *    GitHub error) is logged and surfaces as a warning, but never fails the
  *    save: the immediate override already works regardless.
  *
@@ -72,6 +71,21 @@ const SETTINGS_KEY = 'designSystemPatch';
 interface StoredPatch {
   patch: Record<string, unknown>;
   at: number;
+}
+
+/**
+ * The branch the design-system sync commits to. An explicit
+ * `site.deployment.branch` wins. Otherwise a site that declares a `dev`
+ * environment is on the legacy `dev → main` flow and syncs to `dev`; a
+ * prod-first site (only `production`, optionally `stage`) has no `dev` branch,
+ * so the commit goes to `main`, which is production's own branch.
+ */
+export function syncBranch(site: {
+  deployment?: { branch?: string | undefined } | undefined;
+  environments?: Record<string, unknown> | undefined;
+}): string {
+  if (site.deployment?.branch) return site.deployment.branch;
+  return site.environments && 'dev' in site.environments ? 'dev' : 'main';
 }
 
 function json(status: number, body: unknown) {
@@ -166,7 +180,7 @@ export function createDesignSystemRoute(opts: DesignSystemEditorOptions): Plugin
           const result = await commitFile({
             owner,
             repo,
-            branch: config.site.deployment?.branch ?? 'dev',
+            branch: syncBranch(config.site),
             path: CONFIG_FILENAME,
             content,
             message: 'Sync design-system edit from EmDash admin',

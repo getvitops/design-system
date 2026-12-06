@@ -10,7 +10,11 @@ import { defaultSiteConfig } from '@getvitops/generator';
 import type { Config } from '@getvitops/generator';
 import { commitFile } from '@getvitops/utils/git';
 import { validateColorContract } from '@getvitops/generator/tokens';
-import { createDesignSystemRoute, designSystemOverrideFragment } from './design-system-route.ts';
+import {
+  createDesignSystemRoute,
+  designSystemOverrideFragment,
+  syncBranch,
+} from './design-system-route.ts';
 
 vi.mock('@getvitops/utils/git', () => ({ commitFile: vi.fn() }));
 vi.mock('@getvitops/generator/tokens', async () => {
@@ -70,6 +74,21 @@ const config: Config = {
 
 beforeEach(() => {
   vi.mocked(commitFile).mockReset();
+});
+
+describe('syncBranch', () => {
+  it('prefers an explicit branch', () => {
+    expect(syncBranch({ deployment: { branch: 'edits' }, environments: { dev: {} } })).toBe(
+      'edits',
+    );
+  });
+  it('uses dev for a site with a dev environment', () => {
+    expect(syncBranch({ environments: { production: {}, dev: {} } })).toBe('dev');
+  });
+  it('uses main for a prod-first site', () => {
+    expect(syncBranch({ environments: { production: {}, stage: {} } })).toBe('main');
+    expect(syncBranch({})).toBe('main');
+  });
 });
 
 describe('GET (probe)', () => {
