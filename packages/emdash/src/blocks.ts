@@ -43,6 +43,8 @@ export type PortableTextBlockDef = Omit<PortableTextBlockConfig, 'fields'> & {
 
 /** Route that fills every tone select with the site's own roles — see `index.ts`. */
 export const TONES_ROUTE = 'tones/list';
+/** Route that lists the site's palette hues and steps for the `color` select — see `tones-route.ts`. */
+export const PALETTE_ROUTE = 'palette/list';
 /** Lists each colour role twice: tinted (`role`) and filled (`role:solid`), for every block's `theme`. */
 export const THEMES_ROUTE = 'themes/list';
 
@@ -60,6 +62,22 @@ export const STATIC_TONE_OPTIONS = [
 ];
 
 /**
+ * The palette escape hatch as a select of the site's own hues (WS3: no free-text colour names).
+ * The static option is only `None`: EmDash falls back to it when the route fails, and a value saved
+ * from the old text field still renders, because the renderer reads the stored string.
+ */
+function paletteField(label: string): BlockKitFieldDef {
+  return {
+    type: 'select',
+    action_id: 'color',
+    label,
+    initial_value: '',
+    options: [{ label: 'None', value: '' }],
+    optionsRoute: PALETTE_ROUTE,
+  } as BlockKitFieldDef;
+}
+
+/**
  * The shared tone pair (UPSTREAM 21; resolution lives in `astro/blocks/tone.ts`): a `tone`
  * select that offers the site's roles, and a `color` escape hatch naming a palette hue.
  * Spread into any block that colours something.
@@ -74,11 +92,7 @@ function toneFields(): BlockKitFieldDef[] {
       options: STATIC_TONE_OPTIONS,
       optionsRoute: TONES_ROUTE,
     } as BlockKitFieldDef,
-    {
-      type: 'text_input',
-      action_id: 'color',
-      label: 'Palette colour instead of a tone (e.g. amber or amber-300)',
-    },
+    paletteField('Palette colour instead of a tone'),
   ];
 }
 
@@ -1610,7 +1624,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
             options: STATIC_TONE_OPTIONS,
             optionsRoute: TONES_ROUTE,
           } as BlockKitFieldDef,
-          { type: 'text_input', action_id: 'color', label: 'Palette colour instead (e.g. amber)' },
+          paletteField('Palette colour instead'),
           {
             type: 'combobox',
             action_id: 'icon',
@@ -1637,8 +1651,9 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
   {
     /**
      * A widget area: content defined once under Widgets in the admin and shown wherever this
-     * block is placed. Edits reach every page it sits on (after the next build, on a
-     * prerendered site) — unlike a Section, which is copied.
+     * block is placed. Edits reach every page it sits on when they are saved (pages render on
+     * demand and saving purges the edge cache; only a prerendered page waits for a rebuild) —
+     * unlike a Section, which is copied.
      */
     type: 'vitops_widgetArea',
     label: 'Widget area',
@@ -1710,7 +1725,7 @@ const rowToneFields = (): BlockKitFieldDef[] => [
     options: STATIC_TONE_OPTIONS,
     optionsRoute: TONES_ROUTE,
   } as BlockKitFieldDef,
-  { type: 'text_input', action_id: 'color', label: 'Palette colour instead (e.g. amber)' },
+  paletteField('Palette colour instead'),
 ];
 
 function withRowFields(block: PortableTextBlockDef): BlockKitFieldDef[] {

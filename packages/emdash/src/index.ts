@@ -33,13 +33,20 @@ import {
   BLOCKS,
   MENUS_ROUTE,
   THEMES_ROUTE,
+  PALETTE_ROUTE,
   TONES_ROUTE,
   WIDGET_AREAS_ROUTE,
   selectBlocks,
   type BlockSelection,
 } from './blocks.ts';
 import { createMenusRoute } from './menus-route.ts';
-import { createThemesRoute, createTonesRoute, rolesOf } from './tones-route.ts';
+import {
+  createPaletteRoute,
+  createThemesRoute,
+  createTonesRoute,
+  paletteOf,
+  rolesOf,
+} from './tones-route.ts';
 import {
   createDesignSystemRoute,
   designSystemOverrideFragment,
@@ -155,9 +162,15 @@ export interface VitopsEmdashOptions {
    * The site's colour role names (`Object.keys(site.designSystem.colors.roles)`), offered in
    * every block's `tone` select next to the semantic names. When omitted and
    * `designSystemEditor.config` is set, they are read from that config. With neither, the
-   * select offers only the semantic names — an editor can still type a palette colour.
+   * select offers only the semantic names.
    */
   tones?: string[];
+  /**
+   * The site's palette hues and their steps, for every block's palette-colour select. When omitted
+   * and `designSystemEditor.config` is set, read from that config. With neither, the select offers
+   * only `None`.
+   */
+  palette?: Record<string, string[]>;
 }
 
 /**
@@ -200,6 +213,7 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
   // The site's colour roles, for every block's `tone` select: stated, or read from the config
   // the design-system editor already carries — see tones-route.ts.
   const roles = options.tones ?? rolesOf(editor?.config);
+  const palette = options.palette ?? paletteOf(editor?.config);
 
   // Mirrors @getvitops/astro Head.astro: module polyfills + elements in
   // head, deferred enhancements at end of body. Composed with the
@@ -273,6 +287,7 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
 
     routes: {
       [TONES_ROUTE]: createTonesRoute(() => roles),
+      [PALETTE_ROUTE]: createPaletteRoute(() => palette),
       [THEMES_ROUTE]: createThemesRoute(() => roles),
       [MENUS_ROUTE]: createMenusRoute(() => getMenus()),
       // Same shape as a menu summary (`name`, `label`), so the same route factory lists areas.

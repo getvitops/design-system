@@ -67,3 +67,61 @@ export function createThemesRoute(roles: () => readonly string[]): PluginRoute {
     handler: async () => ({ items: themeItems(roles()) }),
   };
 }
+
+/** The numeric steps a seeded hue is expanded to (the generator's 11-step ladder, 50…950). */
+export const PALETTE_STEPS = [
+  '50',
+  '100',
+  '200',
+  '300',
+  '400',
+  '500',
+  '600',
+  '700',
+  '800',
+  '900',
+  '950',
+];
+
+/**
+ * Each palette hue with the steps it actually has: every ladder step for a seeded hue, the
+ * numeric keys of a fixed `tones` kit. `{}` when the config cannot be resolved.
+ */
+export function paletteOf(config: unknown): Record<string, string[]> {
+  if (!config || typeof config !== 'object') return {};
+  try {
+    const { designSystem } = resolveInput(config as never, { siteEnv: 'production' });
+    const palette = (designSystem.colors?.palette ?? {}) as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.entries(palette).map(([hue, def]) => {
+        const tones = (def as { tones?: Record<string, unknown> } | undefined)?.tones;
+        const steps = tones ? Object.keys(tones).filter((k) => /^\d{2,3}$/.test(k)) : PALETTE_STEPS;
+        return [hue, steps];
+      }),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The palette select's items: `None`, then each hue (its default fill) followed by its steps. The
+ * values are exactly what `resolveTone()` reads (`amber`, `amber-300`), so a value typed into the old
+ * free-text field is still one of the options.
+ */
+export function paletteItems(palette: Record<string, readonly string[]>): ToneItem[] {
+  return [
+    { id: '', name: 'None' },
+    ...Object.entries(palette).flatMap(([hue, steps]) => [
+      { id: hue, name: hue },
+      ...steps.map((step) => ({ id: `${hue}-${step}`, name: `${hue} ${step}` })),
+    ]),
+  ];
+}
+
+export function createPaletteRoute(palette: () => Record<string, readonly string[]>): PluginRoute {
+  return {
+    permission: 'content:read',
+    handler: async () => ({ items: paletteItems(palette()) }),
+  };
+}
