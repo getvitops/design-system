@@ -116,6 +116,14 @@ export {
   toGoogleConversionDateTime,
   uploadClickConversion,
 } from './google-ads.ts';
+export {
+  buildIngestBody,
+  ingestGoogleConversion,
+  normaliseEmailForGoogle,
+  sha256Hex,
+  toE164,
+} from './google-data-manager.ts';
+export type { GoogleConversionInput, GoogleDataManagerCredentials } from './google-data-manager.ts';
 export type {
   GoogleAdsCredentials,
   GoogleAdsUploadInput,

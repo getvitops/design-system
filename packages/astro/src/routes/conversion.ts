@@ -104,12 +104,17 @@ import {
   type NotifyContext,
   planAdUpload,
   planPersist,
-  uploadClickConversion,
+  ingestGoogleConversion,
   type GoogleAdsCredentials,
   type GoogleAdsUploadResult,
 } from '@getvitops/utils/notify';
 import { verifyTurnstileToken } from '@getvitops/utils/security';
-import { parseTrackingCookie, readCookie, readMarketingConsent } from '@getvitops/utils/tracking';
+import {
+  identifySubmitter,
+  parseTrackingCookie,
+  readCookie,
+  readMarketingConsent,
+} from '@getvitops/utils/tracking';
 import type { ConversionEvent } from '@getvitops/utils/tracking';
 export {
   resolveOrganizationName,
@@ -677,6 +682,7 @@ export function createConversionRoute(options: ConversionRouteOptions) {
     const adsCfg = options.googleAdsOffline?.config;
     if (adsCfg) {
       const credentials = options.googleAdsOffline?.credentials?.(locals);
+      const submitter = event.formData ? identifySubmitter(event.formData) : undefined;
       const adPlan = planAdUpload({
         event,
         config: adsCfg,
@@ -686,13 +692,17 @@ export function createConversionRoute(options: ConversionRouteOptions) {
         // returns whichever platform's id comes first in the cross-platform table, which may not
         // be Google's even when a `gclid` is present.
         clickIdParams: AD_PLATFORMS.google.clickIdParams,
+        hasIdentity: Boolean(submitter?.email || submitter?.phone),
       });
       if (adPlan.enabled && adsCfg.accountId && credentials) {
-        googleAdsResult = await uploadClickConversion(
+        googleAdsResult = await ingestGoogleConversion(
           {
             customerId: adsCfg.accountId,
             conversionActionId: adPlan.conversionActionId!,
-            clickId: adPlan.clickId!,
+            clickId: adPlan.clickId,
+            email: adPlan.sendIdentifiers ? submitter?.email : undefined,
+            phone: adPlan.sendIdentifiers ? submitter?.phone : undefined,
+            consentGranted: adPlan.sendIdentifiers === true,
             at: event.at,
           },
           credentials,

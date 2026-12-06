@@ -11,7 +11,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { deliverToCampaigns } from '@getvitops/utils/campaigns';
 import { deliverToCrm } from '@getvitops/utils/crm';
-import { uploadClickConversion } from '@getvitops/utils/notify';
+import { ingestGoogleConversion } from '@getvitops/utils/notify';
 import { verifyTurnstileToken } from '@getvitops/utils/security';
 import { createConversionRoute, type RateLimitStore } from './conversion.ts';
 
@@ -30,14 +30,14 @@ vi.mock('@getvitops/utils/campaigns', async () => {
 vi.mock('@getvitops/utils/notify', async () => {
   const actual =
     await vi.importActual<typeof import('@getvitops/utils/notify')>('@getvitops/utils/notify');
-  return { ...actual, uploadClickConversion: vi.fn() };
+  return { ...actual, ingestGoogleConversion: vi.fn() };
 });
 
 beforeEach(() => {
   vi.mocked(verifyTurnstileToken).mockReset();
   vi.mocked(deliverToCrm).mockReset();
   vi.mocked(deliverToCampaigns).mockReset();
-  vi.mocked(uploadClickConversion).mockReset();
+  vi.mocked(ingestGoogleConversion).mockReset();
 });
 
 /** A request carrying a `_ac` cookie with the given attribution data. */
@@ -709,7 +709,7 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
   };
 
   it('uploads a form conversion when reporting=server, a conversionActionId is set, and a gclid was captured', async () => {
-    vi.mocked(uploadClickConversion).mockResolvedValue({ ok: true });
+    vi.mocked(ingestGoogleConversion).mockResolvedValue({ ok: true });
     const onResult = vi.fn();
     const handler = createConversionRoute({
       context: ctx(),
@@ -730,8 +730,8 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
       ),
     });
     expect(res.status).toBe(200);
-    expect(uploadClickConversion).toHaveBeenCalledTimes(1);
-    expect(uploadClickConversion).toHaveBeenCalledWith(
+    expect(ingestGoogleConversion).toHaveBeenCalledTimes(1);
+    expect(ingestGoogleConversion).toHaveBeenCalledWith(
       expect.objectContaining({
         customerId: '123-456-7890',
         conversionActionId: '999',
@@ -744,7 +744,7 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
   });
 
   it('also runs for a call beacon — unlike CRM, which skips beacons entirely', async () => {
-    vi.mocked(uploadClickConversion).mockResolvedValue({ ok: true });
+    vi.mocked(ingestGoogleConversion).mockResolvedValue({ ok: true });
     const handler = createConversionRoute({
       context: ctx(),
       googleAdsOffline: {
@@ -759,7 +759,7 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
       ),
     });
     expect(res.status).toBe(204);
-    expect(uploadClickConversion).toHaveBeenCalledWith(
+    expect(ingestGoogleConversion).toHaveBeenCalledWith(
       expect.objectContaining({ conversionActionId: '111' }),
       adsCredentials,
       undefined,
@@ -776,7 +776,7 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
     });
     const res = await handler({ request: jsonRequest({ name: 'Ada' }) });
     expect(res.status).toBe(200);
-    expect(uploadClickConversion).not.toHaveBeenCalled();
+    expect(ingestGoogleConversion).not.toHaveBeenCalled();
   });
 
   it('is skipped when no conversionActionId is configured for this action', async () => {
@@ -791,7 +791,7 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
     await handler({
       request: jsonRequest({ name: 'Ada' }, { cookie: acCookie({ gclid: 'abc123' }) }),
     });
-    expect(uploadClickConversion).not.toHaveBeenCalled();
+    expect(ingestGoogleConversion).not.toHaveBeenCalled();
   });
 
   it('is skipped when reporting is left at the default (client)', async () => {
@@ -805,7 +805,7 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
     await handler({
       request: jsonRequest({ name: 'Ada' }, { cookie: acCookie({ gclid: 'abc123' }) }),
     });
-    expect(uploadClickConversion).not.toHaveBeenCalled();
+    expect(ingestGoogleConversion).not.toHaveBeenCalled();
   });
 
   it('is skipped when credentials resolve to undefined for this environment', async () => {
@@ -819,11 +819,11 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
     await handler({
       request: jsonRequest({ name: 'Ada' }, { cookie: acCookie({ gclid: 'abc123' }) }),
     });
-    expect(uploadClickConversion).not.toHaveBeenCalled();
+    expect(ingestGoogleConversion).not.toHaveBeenCalled();
   });
 
   it('a failed upload does not fail the request, and folds into onResult', async () => {
-    vi.mocked(uploadClickConversion).mockResolvedValue({ ok: false, reason: 'boom' });
+    vi.mocked(ingestGoogleConversion).mockResolvedValue({ ok: false, reason: 'boom' });
     const onResult = vi.fn();
     const handler = createConversionRoute({
       context: ctx(),
@@ -862,7 +862,7 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
         ),
       });
       expect(res.status).toBe(200);
-      expect(uploadClickConversion).not.toHaveBeenCalled();
+      expect(ingestGoogleConversion).not.toHaveBeenCalled();
     });
 
     it('says in the notification email that a decline is why the lead was not reported', async () => {
@@ -893,23 +893,75 @@ describe('createConversionRoute: Google Ads offline conversion upload', () => {
     });
 
     it('uploads when the visitor granted marketing and a click id is present', async () => {
-      vi.mocked(uploadClickConversion).mockResolvedValue({ ok: true });
+      vi.mocked(ingestGoogleConversion).mockResolvedValue({ ok: true });
       await withAds()({
         request: jsonRequest(
           { name: 'Ada' },
           { cookie: `${acCookie({ gclid: 'abc123' })}; ${consentCookie(true)}` },
         ),
       });
-      expect(uploadClickConversion).toHaveBeenCalledTimes(1);
+      expect(ingestGoogleConversion).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the submitter email only when marketing was granted', async () => {
+      vi.mocked(ingestGoogleConversion).mockResolvedValue({ ok: true });
+      await withAds()({
+        request: jsonRequest(
+          { name: 'Ada', email: 'ada@example.com' },
+          { cookie: `${acCookie({ gclid: 'abc123' })}; ${consentCookie(true)}` },
+        ),
+      });
+      expect(ingestGoogleConversion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'ada@example.com',
+          consentGranted: true,
+        }),
+        adsCredentials,
+        undefined,
+      );
+    });
+
+    it('withholds identifiers when consent was never asked, though a click id still uploads', async () => {
+      vi.mocked(ingestGoogleConversion).mockResolvedValue({ ok: true });
+      await withAds()({
+        request: jsonRequest(
+          { name: 'Ada', email: 'ada@example.com' },
+          { cookie: acCookie({ gclid: 'abc123' }) },
+        ),
+      });
+      const sent = vi.mocked(ingestGoogleConversion).mock.calls[0]![0];
+      expect(sent.email).toBeUndefined();
+      expect(sent.consentGranted).toBe(false);
+      expect(sent.clickId).toEqual({ param: 'gclid', value: 'abc123' });
+    });
+
+    it('uploads on identifiers alone (no click id) when marketing was granted', async () => {
+      vi.mocked(ingestGoogleConversion).mockResolvedValue({ ok: true });
+      await withAds()({
+        request: jsonRequest(
+          { name: 'Ada', email: 'ada@example.com' },
+          { cookie: consentCookie(true) },
+        ),
+      });
+      const sent = vi.mocked(ingestGoogleConversion).mock.calls[0]![0];
+      expect(sent.clickId).toBeUndefined();
+      expect(sent.email).toBe('ada@example.com');
+    });
+
+    it('does not upload on identifiers alone when consent was never asked', async () => {
+      await withAds()({
+        request: jsonRequest({ name: 'Ada', email: 'ada@example.com' }),
+      });
+      expect(ingestGoogleConversion).not.toHaveBeenCalled();
     });
   });
 
-  it('does not call uploadClickConversion at all when no googleAdsOffline option is passed', async () => {
+  it('does not call ingestGoogleConversion at all when no googleAdsOffline option is passed', async () => {
     const handler = createConversionRoute({ context: ctx() });
     await handler({
       request: jsonRequest({ name: 'Ada' }, { cookie: acCookie({ gclid: 'abc123' }) }),
     });
-    expect(uploadClickConversion).not.toHaveBeenCalled();
+    expect(ingestGoogleConversion).not.toHaveBeenCalled();
   });
 });
 

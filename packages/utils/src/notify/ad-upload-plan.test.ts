@@ -19,6 +19,37 @@ describe('planAdUpload', () => {
       enabled: true,
       conversionActionId: '999',
       clickId: { param: 'gclid', value: 'abc' },
+      sendIdentifiers: false,
+    });
+  });
+
+  describe('identifiers (Enhanced Conversions for leads)', () => {
+    const noClick = { type: 'form' as const, tracking: {} };
+
+    it('sends identifiers with a click id only on an explicit grant', () => {
+      expect(planAdUpload(base({ hasIdentity: true })).sendIdentifiers).toBe(true);
+      expect(planAdUpload(base({ hasIdentity: true, consent: 'unasked' })).sendIdentifiers).toBe(
+        false,
+      );
+    });
+
+    it('allows an upload with no click id when identifiers exist and consent is granted', () => {
+      const plan = planAdUpload(base({ event: noClick, hasIdentity: true }));
+      expect(plan).toEqual({ enabled: true, conversionActionId: '999', sendIdentifiers: true });
+    });
+
+    it.each(['unasked', 'declined'] as const)(
+      'skips an identifier-only upload when %s',
+      (consent) => {
+        const plan = planAdUpload(base({ event: noClick, hasIdentity: true, consent }));
+        expect(plan.enabled).toBe(false);
+      },
+    );
+
+    it('says why when identifiers exist but consent was not granted', () => {
+      const plan = planAdUpload(base({ event: noClick, hasIdentity: true, consent: 'unasked' }));
+      expect(plan.skipKind).toBe('no-click-id');
+      expect(plan.skip).toContain('granted');
     });
   });
 

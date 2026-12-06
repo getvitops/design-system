@@ -106,9 +106,15 @@ two cannot drift. The rule, in `utils/src/notify/ad-upload-plan.ts`: a **decline
 over a stale `_ac`; **granted** and **unasked** both go on to need a click id, because `_ac` is only
 written after the site's own consent gate, so a click id is the evidence that keeps a no-banner site
 working. An unreadable or future-version cookie is `unasked`, never a grant. Only the decline skip is
-said aloud in the notification email; organic visits and missing credentials stay quiet. An
-identifier-only upload (Enhanced Conversions) has no click id to lean on, so it must require
-`granted` explicitly, not `unasked`.
+said aloud in the notification email; organic visits and missing credentials stay quiet. Hashed
+email and phone (Enhanced Conversions for leads) have no site-side gate behind them, so they are sent
+only for an explicit `granted` (`plan.sendIdentifiers`), and an upload with no click id exists only on
+that basis. **The transport is the Data Manager API** (`notify/google-data-manager.ts`,
+`events:ingest`), not `UploadClickConversions`: Google bars new integrations from the latter since
+2026-06-15. Auth is the OAuth credential alone, minted with the `datamanager` scope; developer tokens
+were sunset on 2026-09-09. The legacy `google-ads.ts` uploader stays for already-allowlisted accounts.
+The request shape comes from Google's reference and has not been run against a live account: use
+`validateOnly` once before trusting it.
 
 **The lead log (`site.notifications.persist`) is the durable record; the email stays the alert.**
 `deliverToLeadStore()` (`utils/src/notify/leads.ts`) is the `persist` channel the notify seam had listed

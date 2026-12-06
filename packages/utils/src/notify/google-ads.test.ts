@@ -75,7 +75,7 @@ describe('uploadClickConversion', () => {
     );
     expect(result).toEqual({ ok: true });
     expect(seenUrl).toBe(
-      'https://googleads.googleapis.com/v17/customers/1234567890:uploadClickConversions',
+      'https://googleads.googleapis.com/v26/customers/1234567890:uploadClickConversions',
     );
     expect(seenHeaders.authorization).toBe('Bearer ya29.ads');
     expect(seenHeaders['developer-token']).toBe('dev-token');
