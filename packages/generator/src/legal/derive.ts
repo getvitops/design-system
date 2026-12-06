@@ -26,6 +26,7 @@ import {
 import { deriveAccessibilityVars, type AccessibilityVars } from './accessibility.ts';
 import { resolveProcessors, type Processor } from './providers.ts';
 import { link } from './templates/shared.ts';
+import { POLICY_PHRASES, term, type LegalLocale, type PolicyPhrases } from './phrases.ts';
 
 /**
  * The facts every legal template renders from.
@@ -145,10 +146,10 @@ export interface PolicyVars {
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────
 
-/** "A", "A and B", "A, B and C". */
-export function list(items: string[]): string {
+/** "A", "A and B", "A, B and C" (`et` in French, which also takes no serial comma). */
+export function list(items: string[], locale: LegalLocale = 'en'): string {
   if (items.length <= 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join(', ')} ${POLICY_PHRASES[locale].and} ${items[items.length - 1]}`;
 }
 
 /** Order-preserving dedupe — the bullet lists are assembled from several sources. */
@@ -161,7 +162,7 @@ const uniq = (items: (string | undefined)[]): string[] => [
  * channel a reader can actually use from the page) and adds the postal address
  * when there is one, because access and correction requests are commonly posted.
  */
-function formatContact(contact: ContactObject | undefined): string {
+function formatContact(contact: ContactObject | undefined, P: PolicyPhrases): string {
   if (!contact) return '';
   const a = contact.address;
   const postal =
@@ -175,7 +176,7 @@ function formatContact(contact: ContactObject | undefined): string {
       .filter(Boolean)
       .join(', ');
   const email = contact.email ? link(contact.email, `mailto:${contact.email}`) : undefined;
-  if (email && postal) return `${email}, or by mail at ${postal}`;
+  if (email && postal) return `${email}${P.byMailAt}${postal}`;
   return email ?? postal ?? '';
 }
 
@@ -187,58 +188,34 @@ function formatContact(contact: ContactObject | undefined): string {
  * describes what a form collects is the failure mode worth avoiding, so an
  * unrecognised text field lands in a catch-all bullet rather than being dropped.
  */
-function fieldPhrase(name: string, type: string): string | undefined {
+function fieldPhrase(name: string, type: string, P: PolicyPhrases): string | undefined {
   switch (type) {
     // `hidden` is not visitor-supplied and a honeypot exists to be left empty —
     // describing either as collected information would be inaccurate.
     case 'hidden':
       return undefined;
     case 'email':
-      return 'your e-mail address';
     case 'tel':
-      return 'your telephone number';
     case 'url':
-      return 'any website address you provide';
     case 'date':
-      return 'any dates you provide';
     case 'file':
-      return 'any files or documents you upload';
     case 'textarea':
-      return 'the content of the messages you send us';
     case 'number':
-      return 'any numeric details you provide';
     case 'password':
-      return 'account credentials';
+      return P.field[type];
     case 'select':
     case 'radio':
     case 'checkbox':
     case 'checkboxes':
-      return 'your answers to the questions we ask';
+      return P.field.choice;
     default:
       break;
   }
-  if (/name/i.test(name)) return 'your name';
-  if (/compan|organi|business/i.test(name)) return 'your company or organization name';
-  if (/address|street|city|province|state|postal|zip|country/i.test(name))
-    return 'your mailing address';
-  return 'the other details you enter in our forms';
+  if (/name/i.test(name)) return P.field.name;
+  if (/compan|organi|business/i.test(name)) return P.field.company;
+  if (/address|street|city|province|state|postal|zip|country/i.test(name)) return P.field.address;
+  return P.field.other;
 }
-
-const PROVINCES: Record<string, string> = {
-  AB: 'Alberta',
-  BC: 'British Columbia',
-  MB: 'Manitoba',
-  NB: 'New Brunswick',
-  NL: 'Newfoundland and Labrador',
-  NS: 'Nova Scotia',
-  NT: 'Northwest Territories',
-  NU: 'Nunavut',
-  ON: 'Ontario',
-  PE: 'Prince Edward Island',
-  QC: 'Quebec',
-  SK: 'Saskatchewan',
-  YT: 'Yukon',
-};
 
 /**
  * `addressRegion` is conventionally a two-letter code, which is right for a
@@ -246,9 +223,9 @@ const PROVINCES: Record<string, string> = {
  * not a sentence a lawyer would sign off. Anything already spelled out (or from
  * another country) passes through untouched.
  */
-function expandProvince(region: string | undefined): string | undefined {
+function expandProvince(region: string | undefined, P: PolicyPhrases): string | undefined {
   if (!region) return undefined;
-  return PROVINCES[region.toUpperCase()] ?? region;
+  return P.provinces[region.toUpperCase()] ?? region;
 }
 
 /** Every field across every `form` template, honeypots excluded. */
@@ -268,24 +245,47 @@ function formFields(site: Config['site']): { name: string; type: string }[] {
  * otherwise exact days: "6 months" for 180 days would be a rounding the store does not make, and a
  * published retention period is a promise.
  */
-export function formatRetentionDays(days: number): string {
-  if (days % 365 === 0) {
-    const years = days / 365;
-    return `${years} year${years === 1 ? '' : 's'}`;
-  }
-  return `${days} day${days === 1 ? '' : 's'}`;
+export function formatRetentionDays(days: number, locale: LegalLocale = 'en'): string {
+  const P = POLICY_PHRASES[locale];
+  return days % 365 === 0 ? P.year(days / 365) : P.day(days);
 }
 
-export function derivePolicyVars(cfg: Config): PolicyVars {
+/**
+ * `locale` picks the language of the derived phrases (`./phrases.ts`) and of the provider facts the
+ * toolchain states itself. Config text (names, addresses, a declared processor's purpose) is a fact
+ * and passes through as written. Default `en`, so every existing caller renders what it always did.
+ */
+export function derivePolicyVars(cfg: Config, locale: LegalLocale = 'en'): PolicyVars {
+  const P = POLICY_PHRASES[locale];
   // The two sections this reads from. Everything the policy asserts about the
   // *company* comes from `organization`; everything it asserts about what the
   // *site* does (forms, analytics, cookies, A/B) comes from `site`.
   const site = cfg.site;
   const org = cfg.organization;
-  const locale = site.defaultLocale;
+  const siteLocale = site.defaultLocale;
   const legal = site.legal;
   const privacy = legal?.privacyPolicy;
-  const processors = resolveProcessors(cfg);
+  // Provider facts the toolchain wrote in English, in the document's language. Done before anything
+  // below compares countries, so the cross-border sentence and its dedupe see one spelling.
+  const processors = resolveProcessors(cfg).map((p) =>
+    locale === 'en'
+      ? p
+      : {
+          ...p,
+          purpose: term(p.purpose, locale),
+          ...(p.country ? { country: term(p.country, locale) } : {}),
+          ...(p.operatorCountry ? { operatorCountry: term(p.operatorCountry, locale) } : {}),
+          ...(p.storage
+            ? {
+                storage: p.storage.map((st) => ({
+                  ...st,
+                  country: term(st.country, locale),
+                  ...(st.scope ? { scope: term(st.scope, locale) } : {}),
+                })),
+              }
+            : {}),
+        },
+  );
   const fields = formFields(site);
   const hasForms = fields.length > 0;
   // Any configured provider counts, whether its config is an ID string
@@ -299,16 +299,14 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
   const contact = resolvePrivacyContact(cfg);
 
   const businessName =
-    org?.legalName ?? (org?.name != null ? t(org.name, locale, locale) : undefined) ?? 'we';
+    org?.legalName ?? (org?.name != null ? t(org.name, locale, siteLocale) : undefined) ?? P.we;
 
   const collectionReasons = uniq([
-    'contact us through e-mail, telephone, mail or other correspondence',
-    hasForms ? 'submit one of the forms on our Site' : undefined,
-    org?.services && Object.keys(org.services).length > 0
-      ? 'register for a service we provide'
-      : undefined,
+    P.collect.correspond,
+    hasForms ? P.collect.forms : undefined,
+    org?.services && Object.keys(org.services).length > 0 ? P.collect.service : undefined,
     fields.some((f) => /newsletter|subscribe|mailing/i.test(f.name))
-      ? 'register to receive our newsletter'
+      ? P.collect.newsletter
       : undefined,
   ]);
 
@@ -317,12 +315,9 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
   // visitor sends by e-mail.
   const piiCollected = uniq([
     ...(hasForms
-      ? fields.map((f) => fieldPhrase(f.name, f.type))
-      : [
-          'your full name',
-          'contact information, such as your address, telephone number, or e-mail address',
-        ]),
-    'any other personal information that you choose to submit to us',
+      ? fields.map((f) => fieldPhrase(f.name, f.type, P))
+      : [P.pii.fullName, P.pii.contact]),
+    P.pii.other,
   ]);
 
   // Session replay is a materially different disclosure from page-view analytics
@@ -332,24 +327,20 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
   const hasSessionReplay = !!site.analytics?.clarityId;
 
   const techInfo = uniq([
-    'your domain name',
-    'your numerical IP address',
-    hasAnalytics ? 'the pages you view and the files you request' : undefined,
-    hasAnalytics ? 'the type of browser and operating system you use' : undefined,
-    hasAnalytics ? 'the address of the site that referred you' : undefined,
-    hasSessionReplay
-      ? 'a recording of how you interacted with a page, including mouse movement, scrolling and clicks'
-      : undefined,
+    P.tech.domain,
+    P.tech.ip,
+    hasAnalytics ? P.tech.pages : undefined,
+    hasAnalytics ? P.tech.browser : undefined,
+    hasAnalytics ? P.tech.referrer : undefined,
+    hasSessionReplay ? P.tech.replay : undefined,
   ]);
 
   const techInfoPurposes = uniq([
-    hasAnalytics ? 'measure the performance of our Site' : undefined,
-    hasSessionReplay ? 'see where visitors encounter difficulty using our Site' : undefined,
-    site.security?.turnstile?.siteKey
-      ? 'protect our Site and its forms from automated abuse'
-      : undefined,
-    'better understand how visitors use our Site',
-    'improve our Site to better meet your needs',
+    hasAnalytics ? P.techPurpose.performance : undefined,
+    hasSessionReplay ? P.techPurpose.difficulty : undefined,
+    site.security?.turnstile?.siteKey ? P.techPurpose.abuse : undefined,
+    P.techPurpose.understand,
+    P.techPurpose.improve,
   ]);
 
   const ab = site.abTesting;
@@ -375,27 +366,23 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
   const hasAdTracking = site.tracking?.enabled === true;
 
   const cookieTracked = uniq([
-    'your IP address',
-    'the type of web browser and operating system used',
-    'the pages of the Site visited',
-    hasPreferences
-      ? 'display settings you have chosen, such as light or dark appearance'
-      : undefined,
-    hasAdTracking ? 'which advertisement or campaign brought you to our Site' : undefined,
-    ab?.enabled ? 'which version of a page you were shown' : undefined,
-    hasSessionReplay ? 'how you moved through and interacted with a page' : undefined,
+    P.cookieTracked.ip,
+    P.cookieTracked.browser,
+    P.cookieTracked.pages,
+    hasPreferences ? P.cookieTracked.display : undefined,
+    hasAdTracking ? P.cookieTracked.campaign : undefined,
+    ab?.enabled ? P.cookieTracked.variant : undefined,
+    hasSessionReplay ? P.cookieTracked.replay : undefined,
   ]);
 
   const cookiePurposes = uniq([
-    'keep the Site functioning as you move between pages',
-    hasAnalytics ? 'understand how our Site is used, in aggregate' : undefined,
-    hasPreferences ? 'remember display settings you choose, between visits' : undefined,
-    hasAdTracking
-      ? 'attribute an enquiry to the advertisement that brought you here, for up to 90 days'
-      : undefined,
-    hasSessionReplay ? 'recognise a returning visit as part of the same session' : undefined,
-    ab?.enabled ? 'keep you on a consistent version of the Site between visits' : undefined,
-    site.security?.turnstile?.siteKey ? 'distinguish visitors from automated traffic' : undefined,
+    P.cookiePurpose.function,
+    hasAnalytics ? P.cookiePurpose.analytics : undefined,
+    hasPreferences ? P.cookiePurpose.display : undefined,
+    hasAdTracking ? P.cookiePurpose.attribution : undefined,
+    hasSessionReplay ? P.cookiePurpose.session : undefined,
+    ab?.enabled ? P.cookiePurpose.variant : undefined,
+    site.security?.turnstile?.siteKey ? P.cookiePurpose.bots : undefined,
   ]);
 
   // Not "shown when you first visit": the banner is raised by whatever needs the
@@ -404,34 +391,27 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
   // so promising a first-visit banner would describe a thing that never happens.
   const cookieTool = consent?.enabled
     ? consent.type === 'opt-in'
-      ? 'You may also choose which categories of cookies to allow using the consent banner, which appears when something on the Site first needs your permission, and you may change that choice at any time.'
-      : 'You may also withdraw your consent to non-essential cookies at any time using the consent controls on our Site.'
+      ? P.cookieToolOptIn
+      : P.cookieToolOptOut
     : undefined;
 
   const usePurposes = uniq([
-    'respond to your inquiries',
-    'supply you with requested products or services',
-    site.notifications?.email
-      ? 'route your message to the appropriate person in our organization'
-      : undefined,
-    site.tracking?.enabled ? 'measure the effectiveness of our marketing' : undefined,
-    'send you informational or promotional communication',
-    'carry out other purposes that are disclosed to you and to which you consent',
-    'carry out any other purpose permitted or required by law',
+    P.use.inquiries,
+    P.use.supply,
+    site.notifications?.email ? P.use.route : undefined,
+    site.tracking?.enabled ? P.use.marketing : undefined,
+    P.use.promo,
+    P.use.consented,
+    P.use.law,
   ]);
 
   const cookieOptOutOptions = uniq([
-    'You may configure your browser to refuse cookies, though parts of our Site may not function as intended.',
+    P.refuseCookies,
     consent?.enabled ? cookieTool : undefined,
-    ...processors
-      .filter((p) => p.optOut)
-      .map((p) => `You may opt out of ${p.name} directly at ${p.optOut}.`),
+    ...processors.filter((p) => p.optOut).map((p) => P.optOutAt(p.name, p.optOut!)),
   ]);
 
-  const optOutOptions = uniq([
-    'You may unsubscribe from any commercial e-mail we send using the "unsubscribe" link in that e-mail.',
-    ...cookieOptOutOptions,
-  ]);
+  const optOutOptions = uniq([P.unsubscribe, ...cookieOptOutOptions]);
 
   /**
    * The cross-border disclosure, as two facts rather than one flattened list.
@@ -452,21 +432,24 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
    * No geography is inferred — "France" is not resolved into "the European Union".
    * Only what the config states is asserted, which is the `matomoLocation` rule.
    */
-  const jurisdictionCountry = JURISDICTION_COUNTRIES[legal?.jurisdiction ?? 'ca'];
+  const jurisdiction = legal?.jurisdiction ?? 'ca';
+  // The bare name ("Canada", "Québec"): a template writes its own preposition around it.
+  const jurisdictionCountry =
+    locale === 'en' ? JURISDICTION_COUNTRIES[jurisdiction] : P.jurisdiction[jurisdiction];
   // Compare loosely: "the United States" and "United States" are one fact, and a
   // template must never have to know that "canada" is "Canada".
   const norm = (c: string) =>
     c
       .trim()
       .toLowerCase()
-      .replace(/^the\s+/, '');
+      .replace(/^(the|les?|la)\s+|^l[’']/, '');
   const foreign = (c: string) => norm(c) !== norm(jurisdictionCountry);
 
   const allStorage = processors.flatMap((p) => p.storage ?? []);
   const unscoped = uniq(
     allStorage.filter((s) => !s.scope && foreign(s.country)).map((s) => s.country),
   );
-  const storageCountries = list(unscoped);
+  const storageCountries = list(unscoped, locale);
   const named = new Set(unscoped.map(norm));
   const scopedStorage = [
     ...new Map(
@@ -477,6 +460,7 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
   ];
   const operatorCountries = list(
     uniq(processors.map((p) => p.operatorCountry)).filter((c) => foreign(c) && !named.has(norm(c))),
+    locale,
   );
 
   // Back-compat: every country the old field ever named, unfiltered, in processor
@@ -485,33 +469,37 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
     uniq(
       processors.flatMap((p) => [...(p.storage ?? []).map((s) => s.country), p.operatorCountry]),
     ),
+    locale,
   );
 
   const address = contact?.address ?? org?.address;
 
   const trackingTechnologies = uniq([
     ...cookieProcessors.map((p) => `${p.name} (${p.purpose})`),
-    hasSessionReplay ? 'session recording of how you interact with a page' : undefined,
-    hasAdTracking
-      ? 'advertising attribution (the `_ac` cookie described in our Cookie Notice)'
-      : undefined,
-    ...Object.keys(site.ads ?? {}).map((a) => `${a} advertising measurement`),
+    hasSessionReplay ? P.tracking.replay : undefined,
+    hasAdTracking ? P.tracking.attribution : undefined,
+    ...Object.keys(site.ads ?? {}).map((a) => P.tracking.ads(a)),
   ]);
 
   return {
     businessName,
     url: site.domains?.canonical ?? '',
-    mailingAddress: formatContact(contact),
+    mailingAddress: formatContact(contact, P),
     lastUpdated: privacy?.lastUpdated,
     termsLastUpdated: legal?.termsOfService?.lastUpdated ?? undefined,
     cookiesLastUpdated: legal?.cookieConsent?.lastUpdated,
     retention: privacy?.retention,
     leadRetention: site.notifications?.persist
-      ? formatRetentionDays(site.notifications.persist.retentionDays ?? DEFAULT_LEAD_RETENTION_DAYS)
+      ? formatRetentionDays(
+          site.notifications.persist.retentionDays ?? DEFAULT_LEAD_RETENTION_DAYS,
+          locale,
+        )
       : undefined,
     governingLaw: legal?.termsOfService?.governingLaw,
-    governingProvince: expandProvince(address?.addressRegion),
-    governingCountry: address?.addressCountry ?? 'Canada',
+    governingProvince: expandProvince(address?.addressRegion, P),
+    governingCountry: address?.addressCountry
+      ? term(address.addressCountry, locale)
+      : P.defaultCountry,
     collectionReasons,
     piiCollected,
     techInfo,
@@ -527,9 +515,8 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
       ? [
           {
             name: '_ac',
-            purpose:
-              'records the advertisement or campaign you arrived from, so an enquiry can be attributed to it',
-            retention: '90 days',
+            purpose: P.acCookie.purpose,
+            retention: P.acCookie.retention,
           },
         ]
       : [],
