@@ -39,3 +39,12 @@ wc-cards {
 .card__title {
   --heading-fs: var(--card-title-size, inherit);
 }
+
+/* A small glyph above a card's title (`vitops_cards`' `icon` field, from the site's icon sprite).
+   It follows the card's own text colour unless `--card-icon-color` is set on the block, and is sized
+   in `em` so it tracks the card's type scale; `--card-icon-size` overrides it. */
+.card__icon {
+  --icon-size: var(--card-icon-size, 2rem);
+
+  color: var(--card-icon-color, inherit);
+}

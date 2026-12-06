@@ -37,6 +37,7 @@ import vitopsPlugin from '@getvitops/vite';
 // runs it, so a project without a `media` option never reaches ffmpeg.
 import type { OutputKind as MediaOutputKind } from '@getvitops/utils/media';
 import { REVIEWS_CACHE_PATH, readCache as readReviewsCache } from '@getvitops/utils/reviews';
+import { environmentOrigin } from '@getvitops/utils/url';
 import type { AstroIntegration } from 'astro';
 import {
   consentCategories,
@@ -618,6 +619,13 @@ interface HeadData {
    * widget and no third-party reference at all.
    */
   turnstileSiteKey: string | null;
+  /**
+   * `site.security.turnstile.required` (default true): the server refuses a post with no valid
+   * token, so the widget must not promise a send when its check cannot run.
+   */
+  turnstileRequired: boolean;
+  /** How a visitor whose spam check cannot run can reach the organization instead. */
+  turnstileContact: { phone: string | null; email: string | null };
 }
 
 /**
@@ -748,7 +756,7 @@ function readSiteOriginFacts(
   try {
     const cfg = resolveConfig(JSON.parse(readFileSync(configPath, 'utf8')), siteEnv);
     return {
-      environmentUrl: cfg.site.environments?.[siteEnv]?.url,
+      environmentUrl: environmentOrigin(cfg.site.environments?.[siteEnv]),
       canonical: cfg.site.domains?.canonical,
     };
   } catch {
@@ -770,13 +778,34 @@ function readSiteDarkOnly(configPath: string, siteEnv: string): boolean {
   }
 }
 
-/** Read `site.security.turnstile.siteKey`. Best-effort, like `readSiteAds`. */
-function readSiteTurnstileKey(configPath: string, siteEnv: string): string | null {
+/**
+ * Read `site.security.turnstile` and the contact details its failure message offers.
+ * Best-effort, like `readSiteAds`. The phone and email are the organization's own, falling back to
+ * its primary location, so a site that stated them once does not state them again.
+ */
+function readSiteTurnstile(
+  configPath: string,
+  siteEnv: string,
+): {
+  siteKey: string | null;
+  required: boolean;
+  contact: { phone: string | null; email: string | null };
+} {
+  const none = { siteKey: null, required: true, contact: { phone: null, email: null } };
   try {
     const cfg = resolveConfig(JSON.parse(readFileSync(configPath, 'utf8')), siteEnv);
-    return cfg.site.security?.turnstile?.siteKey || null;
+    const org = cfg.organization;
+    const primary = org?.primaryLocation ? org.locations?.[org.primaryLocation] : undefined;
+    return {
+      siteKey: cfg.site.security?.turnstile?.siteKey || null,
+      required: cfg.site.security?.turnstile?.required ?? true,
+      contact: {
+        phone: org?.phone ?? primary?.phone ?? null,
+        email: org?.email ?? primary?.email ?? null,
+      },
+    };
   } catch {
-    return null;
+    return none;
   }
 }
 
@@ -1436,9 +1465,9 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
         const adsConfig = siteInput
           ? readSiteAds(resolve(root, siteInput), opts.site?.siteEnv ?? 'production')
           : null;
-        const turnstileSiteKey = siteInput
-          ? readSiteTurnstileKey(resolve(root, siteInput), opts.site?.siteEnv ?? 'production')
-          : null;
+        const turnstile = siteInput
+          ? readSiteTurnstile(resolve(root, siteInput), opts.site?.siteEnv ?? 'production')
+          : { siteKey: null, required: true, contact: { phone: null, email: null } };
         const experimentsConfig = siteInput
           ? readSiteExperiments(resolve(root, siteInput), opts.site?.siteEnv ?? 'production')
           : null;
@@ -1775,8 +1804,21 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             // express path-level rules (`Disallow: /admin`), so a hand-authored
             // file may carry more than the config can express and must not be
             // silently overwritten every build.
+            //
+            // Not on an EmDash site. EmDash serves `/robots.txt` from a route that reads its
+            // own `staging` setting per database, so the stage worker is `Disallow: /` and
+            // production is not, from the same code. A static `public/robots.txt` is served
+            // before any route and would pin one answer into both workers: the stage copy
+            // would be crawlable, or production would be blocked. One source per site.
             const robotsPath = join(publicDir, 'robots.txt');
-            if (!existsSync(robotsPath)) {
+            if (config.integrations.some((i) => i.name === 'emdash')) {
+              if (existsSync(robotsPath))
+                logger.warn(
+                  'public/robots.txt shadows the robots.txt EmDash serves (which follows the ' +
+                    "database's staging setting, so stage stays noindex). Delete it, and put " +
+                    'extra rules in Settings → SEO → robots.txt instead.',
+                );
+            } else if (!existsSync(robotsPath)) {
               mkdirSync(publicDir, { recursive: true });
               writeFileSync(
                 robotsPath,
@@ -1997,7 +2039,9 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
                 experiments: experimentsConfig?.experiments ?? {},
                 matomoAbVariantDimensions: experimentsConfig?.matomoAbVariantDimensions ?? {},
                 ads: adsConfig,
-                turnstileSiteKey,
+                turnstileSiteKey: turnstile.siteKey,
+                turnstileRequired: turnstile.required,
+                turnstileContact: turnstile.contact,
               }),
             ],
           },

@@ -141,7 +141,10 @@ never stale and always names the project's actual tokens. (If `vitops` isn't on 
   it is the migration tool for anything the changelog says was renamed. `--fix` rewrites
   pre-1.0 colour-grammar token references in one pass (several of those renames rotate, so
   applying them one at a time compounds them); everything else it reports needs a decision
-  and is left alone.
+  and is left alone. A deliberate exception is written down, not worked around: put
+  `vitops-lint-ignore` in a comment on (or above) the line, `vitops-lint-ignore-file` for a
+  whole file, or `site.lint.ignore` / `site.lint.allowClasses` in `vitops.json` for what is always
+  exempt. `--strict` (suggestions fail too) is a CI choice and still honours all of these.
 - Every subcommand takes `-h` / `--help`.
 - Judging whether a design is good, or deciding something the system doesn't cover, is in the
   `vitops-ux-laws` skill (Laws of UX). It is not a step in ordinary styling work.

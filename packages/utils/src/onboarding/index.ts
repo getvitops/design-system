@@ -21,7 +21,10 @@ export {
 } from './plan.ts';
 export type { DomainPlan, DomainResult, OnboardingPlan, StepAction, StepPlan } from './plan.ts';
 
-export { createApexTxt, findZoneId, listApexTxt } from './cloudflare.ts';
+export { createApexTxt, findZoneId, listApexTxt, listHostRecords } from './cloudflare.ts';
+export type { HostRecord } from './cloudflare.ts';
+export { formatHostConflicts, planHostConflicts } from './dns-conflicts.ts';
+export type { HostConflicts } from './dns-conflicts.ts';
 
 export {
   addSite,

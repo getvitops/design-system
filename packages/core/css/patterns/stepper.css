@@ -16,12 +16,6 @@
   display: block;
 }
 
-/* A step the element has put away stays put away, whatever display the section's own classes set:
-   `.rhythm` and friends declare one, and would otherwise out-rank the `hidden` attribute. */
-wc-stepper [data-step][hidden] {
-  display: none !important;
-}
-
 .stepper {
   --_marker: var(--stepper-marker-size, 1.75rem);
 
@@ -116,10 +110,6 @@ wc-stepper [data-step][hidden] {
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-block-start: 1.5rem;
-
-  &[hidden] {
-    display: none;
-  }
 }
 
 /* Forced colors replaces author colours, which would flatten the filled marker into an empty one.

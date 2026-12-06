@@ -451,6 +451,13 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         item_label: 'card',
         min_items: 1,
         fields: [
+          {
+            type: 'combobox',
+            action_id: 'icon',
+            label: 'Icon above the title',
+            placeholder: 'None',
+            options: SEMANTIC_ICON_OPTIONS,
+          },
           { type: 'text_input', action_id: 'eyebrow', label: 'Small label above the title' },
           { type: 'text_input', action_id: 'title', label: 'Title' },
           {
@@ -500,7 +507,9 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           { type: 'text_input', action_id: 'ctaLabel', label: 'Button text (panel style)' },
           { type: 'text_input', action_id: 'ctaHref', label: 'Button URL (panel style)' },
         ],
-      },
+        // A repeater's row fields are typed without `combobox`, which the admin renders fine
+        // (the badges repeater does the same).
+      } as BlockKitFieldDef,
       {
         type: 'select',
         action_id: 'variant',
@@ -1383,7 +1392,8 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
               { label: 'Email address', value: 'email' },
               { label: 'Phone number', value: 'tel' },
               { label: 'Long text', value: 'textarea' },
-              { label: 'Choose one', value: 'select' },
+              { label: 'Choose one (drop-down)', value: 'select' },
+              { label: 'Choose one (buttons)', value: 'radio' },
               { label: 'Tick box', value: 'checkbox' },
               { label: 'Tick any number', value: 'checkboxes' },
             ],

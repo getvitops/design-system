@@ -43,6 +43,18 @@ describe('resolveFields', () => {
     ]);
     expect(f[2]!.options).toEqual(['x', 'y']);
   });
+  it('keeps a radio group with options, and turns one with none into text', () => {
+    const f = resolveFields([
+      { label: 'Plan', type: 'radio', options: 'Basic\n Pro ', placeholder: 'ignored' },
+      { label: 'Empty', type: 'radio', options: '' },
+    ]);
+    expect(f.map((x) => [x.name, x.type])).toEqual([
+      ['plan', 'radio'],
+      ['empty', 'text'],
+    ]);
+    expect(f[0]!.options).toEqual(['Basic', 'Pro']);
+    expect(f[0]!.placeholder).toBe('');
+  });
   it('caps the number of fields', () => {
     const many = Array.from({ length: 40 }, (_, i) => ({ label: `F${i}` }));
     expect(resolveFields(many)).toHaveLength(20);

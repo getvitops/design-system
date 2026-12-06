@@ -72,6 +72,40 @@ export async function listApexTxt(
   return { ok: true, status: res.status, contents };
 }
 
+/** One DNS record as far as a cutover cares: its type, name, content and whether it is proxied. */
+export interface HostRecord {
+  type: string;
+  name: string;
+  content: string;
+  proxied?: boolean;
+}
+
+/**
+ * List every record at one hostname, any type (`GET /zones/:id/dns_records?name=`). Read-only:
+ * `setup domain` uses it to say which records stand in the way of a Workers custom domain.
+ */
+export async function listHostRecords(
+  token: string,
+  zoneId: string,
+  host: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; status: number; records: HostRecord[]; message?: string }> {
+  const res = await fetchImpl(
+    `${API}/zones/${zoneId}/dns_records?name=${encodeURIComponent(host)}&per_page=100`,
+    { headers: { authorization: `Bearer ${token}` } },
+  );
+  const body = (await res.json()) as CfEnvelope<HostRecord[]>;
+  if (!res.ok || !body.success)
+    return { ok: false, status: res.status, records: [], message: cfError(res.status, body) };
+  const records = (body.result ?? []).map((r) => ({
+    type: r.type,
+    name: r.name,
+    content: r.content,
+    ...(r.proxied !== undefined ? { proxied: r.proxied } : {}),
+  }));
+  return { ok: true, status: res.status, records };
+}
+
 /**
  * Create an apex TXT record. **Create only** — never called when one already
  * exists (the planner decides that), and there is no sibling that edits or removes.

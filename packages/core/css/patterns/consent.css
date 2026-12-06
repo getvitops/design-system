@@ -104,14 +104,9 @@
 
 /* The no-popover path: `<wc-consent>` strips the attribute when `showPopover` is
    missing and falls back to toggling `hidden`, so this needs no `:popover-open`
-   support to work. `[hidden]` comes last and wins over both. */
+   support to work. The global `[hidden]` rule (global.css) wins over both. */
 .consent:not([popover]) {
   display: flex;
-}
-
-.consent[hidden],
-wc-consent[hidden] {
-  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

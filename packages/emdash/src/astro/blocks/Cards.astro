@@ -15,6 +15,10 @@
  * `<Subgrid>` markup rather than a `<Cards>` that would try to forward clicks.
  *
  * The body may carry `[text](url)` inline links; see `linkRuns()`.
+ *
+ * `icon` is a semantic icon name drawn from the generated SVG sprite, above the title (the same
+ * `<use href="…#icon-<name>">` markup `ActionLink` uses). It is decorative (`aria-hidden`): the
+ * title carries the meaning.
  */
 import Cards from '@getvitops/astro/components/Cards.astro';
 import Subgrid from '@getvitops/astro/components/Subgrid.astro';
@@ -34,6 +38,11 @@ import {
   titleTag,
 } from './value.ts';
 
+interface Props {
+  /** Base URL of the sprite. Matches VitopsEmdashOptions.wcBase, where the integration puts it. */
+  spriteBase?: string;
+}
+
 interface Value {
   cards?: unknown;
   columns?: string | number;
@@ -45,8 +54,16 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
+const { spriteBase = '/vitops' } = Astro.props as Props;
+const sprite = `${spriteBase}/icons.svg`;
+// A semantic icon name, as the sprite's `icon-<name>` alias; anything else is dropped, not rendered.
+const iconName = (v: unknown): string => {
+  const name = text(v);
+  return /^[a-z0-9][a-z0-9-]*$/.test(name) ? name : '';
+};
 const cards = rows<Record<string, unknown>>(value.cards)
   .map((row) => ({
+    icon: iconName(row.icon),
     eyebrow: text(row.eyebrow),
     title: text(row.title),
     body: text(row.body),
@@ -66,7 +83,7 @@ const cards = rows<Record<string, unknown>>(value.cards)
     style: rowTone(row),
     theme: resolveTheme(row.theme),
   }))
-  .filter((card) => card.title || card.body || card.image);
+  .filter((card) => card.title || card.body || card.image || card.icon);
 const columns = Math.min(4, Math.max(1, Math.round(Number(value.columns) || 3)));
 const panel = value.variant === 'panel';
 const Heading = titleTag(value.level, 3);
@@ -80,6 +97,7 @@ const cardRows = Math.max(
   ...cards.map(
     (card) =>
       Number(Boolean(card.image)) +
+      Number(Boolean(card.icon)) +
       Number(Boolean(card.eyebrow)) +
       Number(Boolean(card.title)) +
       Number(Boolean(card.body)) +
@@ -118,6 +136,13 @@ import { rootAttrs } from './attrs.ts';
             displayWidth={640}
             loading="lazy"
           />
+        )}
+        {card.icon && (
+          <span class="icon card__icon" aria-hidden="true">
+            <svg>
+              <use href={`${sprite}#icon-${card.icon}`} />
+            </svg>
+          </span>
         )}
         {card.eyebrow && <p class="card__eyebrow font-eyebrow">{card.eyebrow}</p>}
         {card.title && <Heading class="card__title font-heading">{card.title}</Heading>}

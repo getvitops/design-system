@@ -44,6 +44,9 @@ const fieldRows = rows(value.fields);
 const heading = text(value.heading);
 const intro = text(value.intro);
 const Heading = headingTag(value.level, 2);
+// A form that chose a tone (even `neutral`) is a painted card: it takes the surface class, which
+// carries the card's padding and edge (`.form-block.tone--tint`). With no tone it stays the bare
+// stack, because `.tone` alone only declares colour variables.
 const tone = resolveTone(value.tone, value.color);
 const successTone = resolveTone('success', '');
 const errorTone = resolveTone('danger', '');
@@ -53,7 +56,7 @@ const hasForm = resolveFields(fieldRows).length > 0;
 
 {hasForm && (
   <ContactForm
-    {...rootAttrs(value, [tone.className], joinStyle(tone.style))}
+    {...rootAttrs(value, [tone.style ? tone.surface : tone.className], joinStyle(tone.style))}
     fields={fieldRows}
     action={value.action}
     submitLabel={text(value.submitLabel) || undefined}
