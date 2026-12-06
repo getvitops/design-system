@@ -114,3 +114,24 @@ There is no format-on-edit hook (a `PostToolUse` hook was tried and removed: it 
 ## CSS purge
 
 `vitops()` runs a post-build purge (`@getvitops/utils/purge`, `css.purge`, default on; `VITOPS_PURGE_CSS=0` opts out). It lives in an Astro `astro:build:done` hook, not the Vite plugin, because Vite's last hooks run before Astro prerenders the HTML, and only Astro knows which routes are prerendered (purged sheet, repointed) and which are on-demand (they keep the original). The scan reads the built HTML plus `public/vitops/**/*.js`, since the web components add classes at runtime. The safelist is `packages/utils/src/purge/safelist.ts`; `safelist.test.ts` fails when `@getvitops/core`'s CSS selects on a `data-*` / `aria-*` attribute that is not listed, so a new state rule has to be classified when it is written. `@layer components` is otherwise never pruned by Tailwind.
+
+## Per-page CSS for on-demand routes
+
+The purge above only reaches prerendered pages. On-demand pages (every EmDash page) get the other half:
+
+- **Build** (`css.pageCss`, default on, tailwind format only; `VITOPS_PAGE_CSS=0` opts out). The same `astro:build:done` hook calls `buildPageCss()` (`@getvitops/utils/purge`) **before** the purge, so it sees the original sheets.
+  - It splits each `/_astro/*.css` that carries the generator's `.vitops-core-end` marker with `splitCore()`, and writes the core as `/_astro/<name>.core.<hash>.css`.
+  - It writes a `CssIndex` of everything after the marker to `/_vitops/page-css/<name>.<hash>.json`, and a manifest of both at `/_vitops/page-css/manifest.json`.
+  - The core is theme, base, utilities and the layout family through `patterns/reveal.css`. After the marker come the overlays and widgets, which most pages don't use.
+  - Tokens found in the web-component bundles count as present on every page, as in the purge.
+- **Render** (`vitopsPageCss()` from `@getvitops/astro/middleware`, in the site's `src/middleware.ts`; the emdash template wires it). For an HTML response it replaces each split sheet's `<link>` with the core `<link>` plus an inline `<style data-vitops-page-css>` from `applyPageCss()`, which has no parser and runs in the Worker. The inline rules sit where the full sheet sat, so cascade and `@layer` order are unchanged.
+  - The manifest and indexes are fetched from the static assets once per isolate. A failed fetch is retried on the next request, never pinned.
+  - With route caching this runs on a cache miss only.
+- **Safety net** (default on). The full sheet is also linked at the end of `<body>`. It doesn't block rendering, and it covers a class only the site's own script adds, which no index can see. `vitopsPageCss({ safetyNet: false })` removes it once a site's pages have been checked without it.
+- **What it never touches.** It leaves the page as it was, and the visitor gets the full sheet as before, for:
+  - the EmDash admin
+  - a page that mounts `<wc-theme-editor>`, which renders its own markup at runtime
+  - `astro dev`, which has no manifest
+  - a missing or unreadable index
+
+The CSP already allows inline styles (`style-src 'unsafe-inline'`, see `csp.ts`), which Astro's scoped styles need anyway.

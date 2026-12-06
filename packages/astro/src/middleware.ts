@@ -28,6 +28,13 @@
  * answer; treat its absence here as a known, stated gap, not an oversight.
  */
 import type { MiddlewareHandler } from 'astro';
+import {
+  PAGE_CSS_MANIFEST,
+  applyPageCss,
+  linkedSheets,
+  type CssIndex,
+  type PageCssManifest,
+} from '@getvitops/utils/purge/page';
 import { injectElementPreloads, type ElementManifest } from './preload-elements.ts';
 
 // `astro:middleware`'s `defineMiddleware()` is an identity helper meant for
@@ -206,6 +213,84 @@ export function vitopsPreloadElements(opts: VitopsPreloadElementsOptions = {}): 
       statusText: response.statusText,
       headers,
     });
+  };
+  return handler;
+}
+
+export interface VitopsPageCssOptions {
+  /**
+   * Also load the full stylesheet at the end of `<body>` (default true), so a rule the build could
+   * not attribute to a page (a class only the site's own script adds) still arrives. It does not
+   * block rendering. Turn it off once a site's pages are checked to render without it.
+   */
+  safetyNet?: boolean;
+  /** The manifest, when the site has it in hand. Omitted, it is fetched once per isolate. */
+  manifest?: PageCssManifest;
+  /** Fetch for the manifest and indexes (default the global). A Worker can pass `env.ASSETS.fetch`. */
+  fetch?: (input: URL) => Promise<Response>;
+}
+
+/**
+ * Per-page CSS for **on-demand** pages: the render-blocking stylesheet becomes the shared core
+ * (theme, base, utilities, layout patterns; one cached file for the whole site) plus an inline
+ * `<style>` holding only the pattern rules this page's HTML can match.
+ *
+ * The integration writes what this needs at build time (`css.pageCss`, on by default with the
+ * tailwind format): the core file, an index per sheet and `/_vitops/page-css/manifest.json`.
+ * With route caching it runs on a cache miss only. Anything missing (no manifest in `astro dev`,
+ * a non-HTML response, the EmDash admin, a page that mounts the theme editor) leaves the response
+ * as it was, so the worst case is today's full sheet.
+ *
+ * ```ts
+ * export const onRequest = sequence(vitopsPageCss(), vitopsPreloadElements(), …);
+ * ```
+ */
+export function vitopsPageCss(opts: VitopsPageCssOptions = {}): MiddlewareHandler {
+  const get = opts.fetch ?? ((input: URL) => fetch(input));
+  let manifest: Promise<PageCssManifest | null> | undefined;
+  const indexes = new Map<string, Promise<CssIndex | null>>();
+  const json = <T>(url: URL): Promise<T | null> =>
+    get(url)
+      .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
+      .catch(() => null);
+
+  const handler: MiddlewareHandler = async (context, next) => {
+    const response = await next();
+    if (context.url.pathname.startsWith('/_emdash')) return response;
+    if (!response.headers.get('content-type')?.includes('text/html')) return response;
+    const loaded = await (manifest ??= opts.manifest
+      ? Promise.resolve(opts.manifest)
+      : json<PageCssManifest>(new URL(PAGE_CSS_MANIFEST, context.url.origin)));
+    if (!loaded || loaded.v !== 1) {
+      // Don't pin a failed fetch for the isolate's life: try again on the next miss.
+      if (!opts.manifest) manifest = undefined;
+      return response;
+    }
+    const html = await response.text();
+    const rebuild = (body: string) => {
+      const headers = new Headers(response.headers);
+      headers.delete('content-length');
+      return new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    };
+    // The theme editor renders its own markup at runtime, which no index can see.
+    if (html.includes('<wc-theme-editor')) return rebuild(html);
+    const found = new Map<string, CssIndex>();
+    for (const href of linkedSheets(html, loaded)) {
+      let pending = indexes.get(href);
+      if (!pending) {
+        pending = json<CssIndex>(new URL(loaded.sheets[href]!.index, context.url.origin));
+        indexes.set(href, pending);
+      }
+      const index = await pending;
+      if (index && index.v === 2) found.set(href, index);
+      else indexes.delete(href);
+    }
+    if (!found.size) return rebuild(html);
+    return rebuild(applyPageCss(html, loaded, found, { safetyNet: opts.safetyNet !== false }));
   };
   return handler;
 }

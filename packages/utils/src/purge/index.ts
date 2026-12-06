@@ -20,8 +20,16 @@ import { DYNAMIC_ATTRIBUTES, SAFELIST, extractor } from './safelist.ts';
 export { DYNAMIC_ATTRIBUTES, SAFELIST, extractor } from './safelist.ts';
 export { compileIndex, splitCore } from './compile.ts';
 export { CORE_END_AFTER_PARTIAL, CORE_END_RULE } from './page.ts';
-export { collectTokens, filterCss } from './page.ts';
-export type { CssIndex, IndexNode } from './page.ts';
+export { PAGE_CSS_MANIFEST, applyPageCss, collectTokens, filterCss, linkedSheets } from './page.ts';
+export type {
+  ApplyPageCssOptions,
+  CssIndex,
+  IndexNode,
+  PageCssManifest,
+  PageCssSheet,
+} from './page.ts';
+export { buildPageCss } from './page-build.ts';
+export type { PageCssBuildOptions, PageCssBuildReport } from './page-build.ts';
 
 export interface PurgeInput {
   css: string;

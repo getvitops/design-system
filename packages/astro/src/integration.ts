@@ -144,6 +144,14 @@ export interface GetvitopsCssOptions {
    */
   purge?: boolean;
   /**
+   * Prepare per-page CSS for on-demand routes (default true, tailwind format only). The build
+   * splits the stylesheet into a shared core file and an index of the pattern rules after it, and
+   * writes `/_vitops/page-css/manifest.json`. Nothing changes on a page until the site adds
+   * `vitopsPageCss()` from `@getvitops/astro/middleware` to its `src/middleware.ts`, which then
+   * inlines only the rules each rendered page uses. `VITOPS_PAGE_CSS=0` also turns it off.
+   */
+  pageCss?: boolean;
+  /**
    * Also flip to dark when the visitor's OS asks and they have made no explicit
    * choice — `@media (prefers-color-scheme: dark)`.
    *
@@ -1304,6 +1312,7 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
   // Decided in `astro:config:setup` (need the resolved format and the command), read in
   // `astro:build:done`.
   let purgeCss = false;
+  let pageCss = false;
   let preloadElements = false;
   return {
     name: '@getvitops/astro',
@@ -2171,6 +2180,11 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             opts.css.purge !== false &&
             process.env.VITOPS_PURGE_CSS !== '0' &&
             format !== 'bricks';
+          pageCss =
+            command === 'build' &&
+            opts.css.pageCss !== false &&
+            process.env.VITOPS_PAGE_CSS !== '0' &&
+            format === 'tailwind';
           if (opts.css.inject !== false) {
             const cssPath = resolve(root, out, cssFile);
             injectScript('page-ssr', `import ${JSON.stringify(cssPath)};`);
@@ -2187,10 +2201,18 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
           const n = preloadElementsInBuild(fileURLToPath(dir));
           if (n) logger.info(`modulepreload hints added to ${n} page(s)`);
         }
+        const kb = (n: number) => `${(n / 1024).toFixed(1)}KB`;
+        // Before the purge: it splits the original sheets, which on-demand routes keep linking.
+        if (pageCss) {
+          const { buildPageCss } = await import('@getvitops/utils/purge');
+          for (const r of buildPageCss({ clientDir: fileURLToPath(dir) }))
+            logger.info(
+              `page CSS for ${r.href}: core ${kb(r.coreBytes)} + per-page patterns from ${kb(r.patternBytes)} (full ${kb(r.full)})`,
+            );
+        }
         if (!purgeCss) return;
         const { purgeBuildOutput } = await import('@getvitops/utils/purge');
         const reports = await purgeBuildOutput({ clientDir: fileURLToPath(dir) });
-        const kb = (n: number) => `${(n / 1024).toFixed(1)}KB`;
         for (const r of reports) logger.info(`purged ${r.href}: ${kb(r.before)} -> ${kb(r.after)}`);
       },
     },
