@@ -94,6 +94,12 @@ import type {
 import {
   deliverToLeadStore,
   describeGoogleAdsOfflineResult,
+  describeMetaResult,
+  planMetaUpload,
+  sendMetaConversion,
+  type MetaCapiConfig,
+  type MetaCapiCredentials,
+  type MetaCapiResult,
   describeLeadResult,
   type EmailBinding,
   type LeadDelivery,
@@ -233,6 +239,22 @@ export interface ConversionRouteOptions {
     fetch?: typeof fetch;
   };
   /**
+   * Report the conversion to Meta's Conversions API instead of relying on the browser pixel.
+   * `config` is `site.ads.meta` (`pixelId` and `reporting: 'server'`). The access token arrives as a
+   * function of `locals`, like every other credential here, and is never config.
+   *
+   * Consent follows `googleAdsOffline`: a decline always skips; `fbclid` on `_ac` or an `_fbp`
+   * cookie is enough for a visitor who was never asked; hashed email/phone need an explicit grant.
+   * A failed send never fails the request.
+   */
+  metaCapi?: {
+    config: MetaCapiConfig;
+    credentials?: (locals: unknown) => MetaCapiCredentials | undefined;
+    /** Events Manager > Test events code. Leave unset in production. */
+    testEventCode?: string;
+    fetch?: typeof fetch;
+  };
+  /**
    * Reject a submission before anything is sent. Return a message to refuse.
    * This is where a consumer puts required-field checks.
    */
@@ -332,6 +354,7 @@ export interface ConversionResult extends Awaited<ReturnType<typeof notify>> {
   crm?: CrmResult | undefined;
   campaigns?: CampaignsResult | undefined;
   googleAds?: GoogleAdsUploadResult | undefined;
+  meta?: MetaCapiResult | undefined;
   leads?: LeadPersistResult | undefined;
 }
 
@@ -717,6 +740,42 @@ export function createConversionRoute(options: ConversionRouteOptions) {
     }
     const googleAdsNote = googleAdsSkipNote ?? describeGoogleAdsOfflineResult(googleAdsResult);
 
+    let metaResult: MetaCapiResult | null = null;
+    let metaSkipNote: string | null = null;
+    if (options.metaCapi) {
+      const cookieHeader = request.headers.get('cookie');
+      const credentials = options.metaCapi.credentials?.(locals);
+      const fbp = readCookie(cookieHeader, '_fbp') ?? undefined;
+      const fbc = readCookie(cookieHeader, '_fbc') ?? undefined;
+      const metaPlan = planMetaUpload({
+        event,
+        config: options.metaCapi.config,
+        hasCredentials: credentials != null,
+        consent: marketing,
+        fbp,
+        fbc,
+      });
+      if (metaPlan.enabled && options.metaCapi.config.pixelId && credentials) {
+        metaResult = await sendMetaConversion(
+          {
+            pixelId: options.metaCapi.config.pixelId,
+            event,
+            sendIdentifiers: metaPlan.sendIdentifiers === true,
+            fbp,
+            fbc,
+            pageUri,
+            eventId: crypto.randomUUID(),
+            testEventCode: options.metaCapi.testEventCode,
+          },
+          credentials,
+          options.metaCapi.fetch,
+        );
+      } else if (metaPlan.skipKind === 'consent-declined') {
+        metaSkipNote = 'Not reported to Meta: the visitor declined marketing cookies.';
+      }
+    }
+    const metaNote = metaSkipNote ?? describeMetaResult(metaResult);
+
     // The durable record, last of the deliveries so it can say what the others did. Only a form
     // has a submitter to keep; `deliverToLeadStore` returns null for a beacon.
     let leadsResult: LeadPersistResult | null = null;
@@ -731,6 +790,7 @@ export function createConversionRoute(options: ConversionRouteOptions) {
         ...outcome('crm', crmResult),
         ...outcome('campaigns', campaignsResult),
         ...outcome('google-ads', googleAdsResult),
+        ...outcome('meta', metaResult),
       ];
       leadsResult = await deliverToLeadStore(event, options.leads.config, {
         store,
@@ -750,7 +810,7 @@ export function createConversionRoute(options: ConversionRouteOptions) {
         context,
         { email: binding?.(locals) },
         {
-          notes: [campaignsNote, crmNote, googleAdsNote, leadsNote].filter(
+          notes: [campaignsNote, crmNote, googleAdsNote, metaNote, leadsNote].filter(
             (n): n is string => n != null,
           ),
         },
@@ -758,6 +818,7 @@ export function createConversionRoute(options: ConversionRouteOptions) {
       ...(crmResult ? { crm: crmResult } : {}),
       ...(campaignsResult ? { campaigns: campaignsResult } : {}),
       ...(googleAdsResult ? { googleAds: googleAdsResult } : {}),
+      ...(metaResult ? { meta: metaResult } : {}),
       ...(leadsResult ? { leads: leadsResult } : {}),
     };
 
@@ -780,6 +841,9 @@ export function createConversionRoute(options: ConversionRouteOptions) {
       }
       if (googleAdsResult && !googleAdsResult.ok) {
         console.warn(`[vitops] Google Ads offline upload not delivered: ${googleAdsResult.reason}`);
+      }
+      if (metaResult && !metaResult.ok) {
+        console.warn(`[vitops] Meta Conversions API event not delivered: ${metaResult.reason}`);
       }
       if (leadsResult && !leadsResult.ok) {
         console.warn(`[vitops] Submission not saved to the lead log: ${leadsResult.reason}`);

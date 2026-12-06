@@ -11,7 +11,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { deliverToCampaigns } from '@getvitops/utils/campaigns';
 import { deliverToCrm } from '@getvitops/utils/crm';
-import { ingestGoogleConversion } from '@getvitops/utils/notify';
+import { ingestGoogleConversion, sendMetaConversion } from '@getvitops/utils/notify';
 import { verifyTurnstileToken } from '@getvitops/utils/security';
 import { createConversionRoute, type RateLimitStore } from './conversion.ts';
 
@@ -30,7 +30,7 @@ vi.mock('@getvitops/utils/campaigns', async () => {
 vi.mock('@getvitops/utils/notify', async () => {
   const actual =
     await vi.importActual<typeof import('@getvitops/utils/notify')>('@getvitops/utils/notify');
-  return { ...actual, ingestGoogleConversion: vi.fn() };
+  return { ...actual, ingestGoogleConversion: vi.fn(), sendMetaConversion: vi.fn() };
 });
 
 beforeEach(() => {
@@ -38,6 +38,7 @@ beforeEach(() => {
   vi.mocked(deliverToCrm).mockReset();
   vi.mocked(deliverToCampaigns).mockReset();
   vi.mocked(ingestGoogleConversion).mockReset();
+  vi.mocked(sendMetaConversion).mockReset();
 });
 
 /** A request carrying a `_ac` cookie with the given attribution data. */
@@ -1280,5 +1281,63 @@ describe('createConversionRoute: email-list signups', () => {
     await handler({ request: jsonRequest({ event: 'call', phone: '+15550100' }) });
     await handler({ request: jsonRequest({ ...optIn, website: 'spam.biz' }) });
     expect(deliverToCampaigns).not.toHaveBeenCalled();
+  });
+});
+
+describe('createConversionRoute: Meta Conversions API', () => {
+  const metaCredentials = { accessToken: 'tok' };
+  const consentCookie = (marketing: boolean) =>
+    `vitops_consent=${encodeURIComponent(JSON.stringify({ v: 2, ts: 1, c: { marketing } }))}`;
+  const withMeta = () =>
+    createConversionRoute({
+      context: ctx(),
+      metaCapi: {
+        config: { pixelId: '555', reporting: 'server' },
+        credentials: () => metaCredentials,
+      },
+    });
+  const req = (
+    cookie: string,
+    body: Record<string, string> = { name: 'Ada', email: 'ada@example.com' },
+  ) => jsonRequest(body, { cookie, 'user-agent': 'UA/1' });
+
+  it('reports a form with an fbclid, and sends identifiers on a grant', async () => {
+    vi.mocked(sendMetaConversion).mockResolvedValue({ ok: true });
+    await withMeta()({
+      request: req(`${acCookie({ fbclid: 'F1' })}; ${consentCookie(true)}`),
+    });
+    expect(sendMetaConversion).toHaveBeenCalledWith(
+      expect.objectContaining({ pixelId: '555', sendIdentifiers: true }),
+      metaCredentials,
+      undefined,
+    );
+  });
+
+  it('withholds identifiers when consent was never asked, but still reports on the fbclid', async () => {
+    vi.mocked(sendMetaConversion).mockResolvedValue({ ok: true });
+    await withMeta()({ request: req(acCookie({ fbclid: 'F1' })) });
+    expect(vi.mocked(sendMetaConversion).mock.calls[0]![0].sendIdentifiers).toBe(false);
+  });
+
+  it('sends nothing for a decline, and says so', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await withMeta()({
+        request: req(`${acCookie({ fbclid: 'F1' })}; ${consentCookie(false)}`),
+      });
+      expect(sendMetaConversion).not.toHaveBeenCalled();
+      expect(log.mock.calls.flat().join('\n')).toContain(
+        'Not reported to Meta: the visitor declined marketing cookies.',
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('is skipped when no metaCapi option is passed', async () => {
+    await createConversionRoute({ context: ctx() })({
+      request: req(acCookie({ fbclid: 'F1' })),
+    });
+    expect(sendMetaConversion).not.toHaveBeenCalled();
   });
 });

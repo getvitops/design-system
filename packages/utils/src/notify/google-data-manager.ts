@@ -27,6 +27,9 @@
 import { errorDetail, googleAccessToken } from '../google/token.ts';
 import type { GoogleOAuth } from '../google/token.ts';
 import type { GoogleAdsUploadResult } from './google-ads.ts';
+import { digitsOnly, sha256Hex, toE164 } from './hash.ts';
+
+export { sha256Hex, toE164 };
 
 const ENDPOINT = 'https://datamanager.googleapis.com/v1/events:ingest';
 
@@ -61,8 +64,6 @@ export interface GoogleConversionInput {
   defaultCallingCode?: string | undefined;
 }
 
-const digitsOnly = (v: string): string => v.replace(/\D/g, '');
-
 /** Trim, lowercase, and for Gmail drop dots and any `+tag`, as Google's matching expects. */
 export function normaliseEmailForGoogle(email: string): string | undefined {
   const cleaned = email.trim().toLowerCase();
@@ -75,32 +76,6 @@ export function normaliseEmailForGoogle(email: string): string | undefined {
     if (!local) return undefined;
   }
   return `${local}@${domain}`;
-}
-
-/**
- * E.164 (`+<country><number>`). A number with a leading `+` keeps its own country; ten digits, or eleven
- * starting with the calling code, take `defaultCallingCode`. Anything else is not guessed at: `undefined`.
- */
-export function toE164(raw: string, defaultCallingCode = '1'): string | undefined {
-  const trimmed = raw.trim();
-  const digits = digitsOnly(trimmed);
-  if (trimmed.startsWith('+'))
-    return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : undefined;
-  if (defaultCallingCode === '1') {
-    if (digits.length === 10) return `+1${digits}`;
-    if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
-    return undefined;
-  }
-  if (digits.startsWith(defaultCallingCode) && digits.length > defaultCallingCode.length + 6) {
-    return `+${digits}`;
-  }
-  return undefined;
-}
-
-/** SHA-256, lowercase hex: the encoding the request declares (`encoding: "HEX"`). */
-export async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function conversionActionNumericId(id: string): string {

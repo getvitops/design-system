@@ -106,6 +106,23 @@ export type {
   LeadRecord,
   LeadStore,
 } from './leads.ts';
+export {
+  buildMetaBody,
+  describeMetaResult,
+  fbcFromClickId,
+  metaEventName,
+  planMetaUpload,
+  sendMetaConversion,
+} from './meta-capi.ts';
+export type {
+  MetaCapiConfig,
+  MetaCapiCredentials,
+  MetaCapiResult,
+  MetaConversionInput,
+  MetaPlan,
+  MetaPlanInput,
+  MetaSkipKind,
+} from './meta-capi.ts';
 export { planAdUpload } from './ad-upload-plan.ts';
 export type { AdUploadPlan, AdUploadPlanInput, AdUploadSkipKind } from './ad-upload-plan.ts';
 export { describeEvent, renderEmail } from './render.ts';

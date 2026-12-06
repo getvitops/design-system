@@ -116,6 +116,13 @@ were sunset on 2026-09-09. The legacy `google-ads.ts` uploader stays for already
 The request shape comes from Google's reference and has not been run against a live account: use
 `validateOnly` once before trusting it.
 
+**Meta Conversions API follows the same rule** (`notify/meta-capi.ts`, `planMetaUpload`): a decline
+skips; `fbclid` on `_ac` or an `_fbp` cookie suffices for an unasked visitor; hashed email, phone and
+name need an explicit grant. The access token rides as Meta's documented `access_token` query
+parameter, so the URL is a secret: no error message may quote it (a test pins this). The pixel
+bootstrap fires `PageView` only, so the server `Lead` is not double counted; `event_id` is sent for the
+day a browser `Lead` is added. Unverified against a live pixel: use `testEventCode` first.
+
 **The lead log (`site.notifications.persist`) is the durable record; the email stays the alert.**
 `deliverToLeadStore()` (`utils/src/notify/leads.ts`) is the `persist` channel the notify seam had listed
 as planned. Same shape as `crm/`: a pure plan with a stated skip, a pure `buildLeadRecord`, an executor
