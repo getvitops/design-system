@@ -38,6 +38,7 @@ import {
   WIDGET_AREAS_ROUTE,
   selectBlocks,
   type BlockSelection,
+  type EditorMode,
 } from './blocks.ts';
 import { createMenusRoute } from './menus-route.ts';
 import {
@@ -57,7 +58,7 @@ import { leadsStorage } from './leads-constants.ts';
 import { createLeadsRoute } from './leads-route.ts';
 
 export { BLOCKS } from './blocks.ts';
-export { selectBlocks } from './blocks.ts';
+export { DEVELOPER_ONLY_FIELDS, forClient, selectBlocks } from './blocks.ts';
 export { renderBlocksDoc } from './blocks-doc.ts';
 export { checkSeedBlocks } from './seed-check.ts';
 export type { SeedProblem } from './seed-check.ts';
@@ -65,7 +66,12 @@ export { formTemplateFromBlock } from './form-template.ts';
 export type { FormTemplate, FormTemplateField } from './form-template.ts';
 export { SECTION_BLOCK_TYPE, SECTION_SLUG, vitopsBlockTypes } from './block-types.ts';
 export { resolveTone, toneChain } from './astro/blocks/tone.ts';
-export type { BlockKitFieldDef, BlockSelection, PortableTextBlockDef } from './blocks.ts';
+export type {
+  BlockKitFieldDef,
+  BlockSelection,
+  EditorMode,
+  PortableTextBlockDef,
+} from './blocks.ts';
 export { vitopsHosting } from './hosting.ts';
 export type { HostingTarget, VitopsHosting, VitopsHostingOptions } from './hosting.ts';
 export type { DesignSystemEditorOptions } from './design-system-route.ts';
@@ -158,6 +164,12 @@ export interface VitopsEmdashOptions {
    * site's own — whose renderers the site supplies, see {@link BlockSelection}.
    */
   blocks?: BlockSelection;
+  /**
+   * `client` hides the fields that write raw classes or CSS (`className`, `style`) from every
+   * block, for a site the client edits themselves. `developer` (the default) offers them. Values
+   * saved before the switch still render. See {@link EditorMode}.
+   */
+  editorMode?: EditorMode;
   /**
    * The site's colour role names (`Object.keys(site.designSystem.colors.roles)`), offered in
    * every block's `tone` select next to the semantic names. When omitted and
@@ -266,7 +278,7 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
     ...(fragmentsEnabled ? { hooks: { 'page:fragments': pageFragments } } : {}),
 
     admin: {
-      portableTextBlocks: selectBlocks(options.blocks),
+      portableTextBlocks: selectBlocks(options.blocks, options.editorMode),
       ...(editor || legal || leads
         ? {
             entry: '@getvitops/emdash/admin',

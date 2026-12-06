@@ -104,6 +104,9 @@ export default defineConfig({
           designSystemEditor: { config, siteEnv: process.env.VITOPS_SITE_ENV ?? 'production' },
           legal: true,
           leads: Boolean(config.site?.notifications?.persist),
+          // 'client' hides the raw class and CSS fields from every block once the client edits
+          // the site themselves. 'developer' (default) offers them.
+          // editorMode: 'client',
         }),
         cloudflareEmail({
           from: {

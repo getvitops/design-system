@@ -1805,12 +1805,37 @@ export interface BlockSelection {
 }
 
 /**
+ * Who edits the site. `developer` (the default) offers every field. `client` drops the fields in
+ * {@link DEVELOPER_ONLY_FIELDS}, the escape hatches that write raw classes or CSS into the page: a
+ * client who types into them can break the layout or the contrast the design system enforces.
+ *
+ * A plugin option rather than a per-role rule because EmDash's Block Kit has no field visibility by
+ * role (checked 2026-12). Hiding a field only removes it from the dialog: a value saved earlier
+ * still renders, so switching a site to `client` never changes a published page.
+ */
+export type EditorMode = 'developer' | 'client';
+
+/** The `action_id`s `editorMode: 'client'` removes from every block. */
+export const DEVELOPER_ONLY_FIELDS: readonly string[] = ['className', 'style'];
+
+/** `block` without the developer-only fields. */
+export function forClient(block: PortableTextBlockDef): PortableTextBlockDef {
+  return {
+    ...block,
+    fields: (block.fields ?? []).filter((f) => !DEVELOPER_ONLY_FIELDS.includes(f.action_id)),
+  };
+}
+
+/**
  * Resolve {@link BlockSelection} against {@link BLOCKS}.
  *
  * Pure so a misconfiguration fails at plugin construction, with the offending name in the
  * message, rather than as an editor menu that is quietly missing something.
  */
-export function selectBlocks(selection: BlockSelection = {}): PortableTextBlockDef[] {
+export function selectBlocks(
+  selection: BlockSelection = {},
+  editorMode: EditorMode = 'developer',
+): PortableTextBlockDef[] {
   const known = new Set(BLOCKS.map((b) => b.type));
   const check = (names: string[] | undefined, option: string): void => {
     for (const name of names ?? [])
@@ -1833,5 +1858,6 @@ export function selectBlocks(selection: BlockSelection = {}): PortableTextBlockD
       throw new Error(`[vitops] blocks.extra: type '${block.type}' is already defined.`);
     taken.add(block.type);
   }
-  return [...base, ...extra];
+  const blocks = [...base, ...extra];
+  return editorMode === 'client' ? blocks.map(forClient) : blocks;
 }

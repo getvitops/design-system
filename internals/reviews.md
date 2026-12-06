@@ -92,6 +92,12 @@ scans files, not content); css and bricks ship every class. Every block (and wid
 properties, so contrast stays the generator's guarantee and a site's raised or glass role styling
 reaches every block; `tone`/`color`/`solid` remain because a block-type field cannot be renamed.
 
+**`editorMode: 'client'`** (a `vitopsEmdash()` option) drops `className` and `style` from every
+block's dialog, the site's own `blocks.extra` included, for a site the client edits. `theme`,
+`anchor` and the tone fields stay. It is a plugin option because EmDash's Block Kit has no field
+visibility by role; were one added, these two fields should move to it. Hiding a field does not strip
+the stored value, so a page published with a class keeps it after the switch.
+
 **Widget areas** are EmDash's synced regions (an EmDash Section is copied, so later edits do not
 reach earlier uses). `<VitopsWidgetArea>` renders one in the framework's vocabulary — titles at a
 chosen heading level, a menu as a labelled `<nav>` — and the `vitops_widgetArea` block places one
