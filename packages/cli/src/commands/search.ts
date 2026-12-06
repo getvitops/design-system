@@ -52,6 +52,7 @@ import {
   type DomainSetup,
   type DomainState,
 } from '@getvitops/utils/onboarding';
+import { environmentOrigin, environmentRobots } from '@getvitops/utils/url';
 import { parse } from '../args.ts';
 import {
   CLOUDFLARE_TOKEN_HINT,
@@ -86,7 +87,7 @@ function toIndexingConfig(cfg: Config, siteEnv: string): IndexingConfig {
    * the belief they were staging's, which the noindex gate below would then not
    * catch, because the gate reads the environment and the URLs would not.
    */
-  const canonical = env?.url ?? site.domains?.canonical;
+  const canonical = environmentOrigin(env) ?? site.domains?.canonical;
   return {
     ...(canonical ? { canonical } : {}),
     ...(indexing.sitemapUrl ? { sitemapUrl: indexing.sitemapUrl } : {}),
@@ -95,7 +96,9 @@ function toIndexingConfig(cfg: Config, siteEnv: string): IndexingConfig {
     ...(indexing.priorityUrls ? { priorityUrls: indexing.priorityUrls } : {}),
     // Fall back to the site-wide policy so a site that states `noindex` once,
     // globally, is still protected.
-    ...((env?.robots ?? site.seo?.robots) ? { robots: env?.robots ?? site.seo?.robots } : {}),
+    ...(environmentRobots(env, site.seo?.robots)
+      ? { robots: environmentRobots(env, site.seo?.robots) }
+      : {}),
   };
 }
 

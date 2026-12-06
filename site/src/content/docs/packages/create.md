@@ -47,23 +47,27 @@ with every relevant `@getvitops/*` package pre-wired:
   `@emdash-cms/cloudflare`, a Worker entry with the cron trigger for
   scheduled publishing, and a seed (`seed/seed.json`): the `pages`
   collection, `primary`/`footer` menus, and settings apply on first boot; the
-  starter pages (home, about, terms, privacy — plus a 404 route) publish when
-  the setup wizard's "include sample content" option is chosen.
+  starter pages (home, about, contact — plus a 404 route) publish when
+  the setup wizard's "include sample content" option is chosen. The legal
+  pages (`/privacy`, `/terms`, `/cookies`, `/accessibility`) are not seeded:
+  they are generated from `vitops.json` and carry a review notice until an
+  admin marks each one reviewed.
 - **GitHub bootstrap** — `pnpm run init:github` creates a same-named GitHub
-  repo via the `gh` CLI, pushes `main` + `dev`, and makes `dev` the default
-  branch (idempotent; `--dry-run` / `--public` flags).
+  repo via the `gh` CLI and pushes `main`, the default branch (idempotent;
+  `--dry-run` / `--public` flags).
 - **Hosting seam** — astro.config resolves its adapter + EmDash
   database/storage through `vitopsHosting()` from `@getvitops/emdash`
   (`cloudflare` default; `node` for VPS/docker/k8s after installing
   `@astrojs/node` + `better-sqlite3`), and `pnpm run init:hosting` provisions
-  the platform (cloudflare: dev D1 + R2 created via wrangler, `DEV_D1_ID` /
-  `CLOUDFLARE_ACCOUNT_ID` repo secrets set via `gh`; idempotent, `--dry-run`).
-- **dev → main promotion flow** — GitHub Actions deploying `dev` to an
-  isolated `-dev` worker (`dev.<domain>` with a custom domain; own D1/R2 via
-  `scripts/build-dev-wrangler.mjs`, which hard-fails without `DEV_D1_ID`) and
-  `main` to prod, plus a manual `promote.yml` workflow and a matching
-  `promote` agent skill (`.agents/skills/promote/`) that opens the
-  `dev → main` PR with auto-merge.
+  the platform (cloudflare: the production D1 + R2 created via wrangler, the
+  D1 id written to `wrangler.jsonc`, the worker's `workers.dev` URL recorded in
+  `vitops.json`; idempotent, `--dry-run`).
+- **Production first** — one worker: every push to `main` deploys it
+  (`deploy.yml`), to `workers.dev` until the client's domain is cut over. Pages
+  render on demand and are cached at the edge, so a publish needs no deploy.
+  `vitops setup stage` adds an optional `stage` worker (own D1/R2, pulled from
+  production, served at `stage.<domain>`) with `deploy-stage.yml` and
+  `sync-stage.yml`.
 - **AI tooling baked in** — `.mcp.json` with the Astro + EmDash docs MCP
   servers, and a Claude Code web SessionStart hook that installs Node 24
   (matching `devEngines`) and the pinned pnpm in the remote container.

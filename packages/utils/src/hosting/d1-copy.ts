@@ -15,7 +15,7 @@
 import type { ExecImpl } from './wrangler.ts';
 
 /** What a copy may write to. A target is never anything but one of these. */
-export type CopyTargetKind = 'dev' | 'rehearse';
+export type CopyTargetKind = 'dev' | 'stage' | 'rehearse';
 
 export interface CopyGuardInput {
   /** The target database's name, e.g. `site-dev` or `site-rehearse-4821`. */
@@ -29,9 +29,10 @@ export interface CopyGuardInput {
   kind: CopyTargetKind;
 }
 
-/** `site-dev`, or `site-rehearse-<digits>` — the only names a copy will write to. */
+/** `site-stage`, `site-dev` (sites that predate stage) or `site-rehearse-<digits>` — the only names a copy will write to. */
 const NAME_PATTERNS: Record<CopyTargetKind, RegExp> = {
   dev: /-dev$/,
+  stage: /-stage$/,
   rehearse: /-rehearse-\d+$/,
 };
 
@@ -45,7 +46,7 @@ export function assertSafeTarget(input: CopyGuardInput): void {
   if (!targetId) throw new Error('The target database id is not set.');
   if (!NAME_PATTERNS[kind].test(targetName)) {
     throw new Error(
-      `Refusing: "${targetName}" is not a ${kind === 'dev' ? '-dev' : '-rehearse-<run id>'} database.`,
+      `Refusing: "${targetName}" is not a ${kind === 'rehearse' ? '-rehearse-<run id>' : `-${kind}`} database.`,
     );
   }
   if (targetReportedId !== targetId) {
@@ -58,8 +59,10 @@ export function assertSafeTarget(input: CopyGuardInput): void {
     throw new Error('Refusing: the target database id is the production id.');
 }
 
-/** `<name>-dev`, from the production database name. */
+/** `<name>-dev`, from the production database name. Sites that predate stage. */
 export const devDatabaseName = (prod: string): string => `${prod}-dev`;
+/** `<name>-stage`, from the production database name. */
+export const stageDatabaseName = (prod: string): string => `${prod}-stage`;
 /** `<name>-rehearse-<run id>`; the run id must be digits so cleanup can match it exactly. */
 export function rehearseDatabaseName(prod: string, runId: string): string {
   if (!/^\d+$/.test(runId)) throw new Error(`Run id must be digits, got "${runId}".`);
@@ -153,7 +156,7 @@ export interface CopyPlan {
   source: string;
   target: string;
   kind: CopyTargetKind;
-  /** A `dev` target already holds tables and is wiped; a fresh `rehearse` one is not. */
+  /** A `dev` or `stage` target already holds tables and is wiped; a fresh `rehearse` one is not. */
   wipeTarget: boolean;
 }
 
@@ -164,7 +167,7 @@ export function planD1Copy(input: CopyGuardInput & { source: string }): CopyPlan
     source: input.source,
     target: input.targetName,
     kind: input.kind,
-    wipeTarget: input.kind === 'dev',
+    wipeTarget: input.kind !== 'rehearse',
   };
 }
 

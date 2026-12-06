@@ -44,13 +44,14 @@ settings.
 
 Open the admin and complete the setup wizard — it creates your first account,
 and choosing to **include sample content** publishes the starter pages from
-the seed: home, about, contact (`/contact`), terms (`/terms`), privacy policy
-(`/privacy`) and cookie notice (`/cookies`) — every link in the seeded menus
-resolves. Until then the home route shows a friendly empty state. Unknown paths
+the seed: home, about and contact (`/contact`). The legal pages (`/privacy`, `/terms`,
+`/cookies`, `/accessibility`) are not seeded: they are generated from `site.legal` in `vitops.json`,
+and carry a review notice until an admin marks each one reviewed under **Legal pages** — every
+link in the seeded menus resolves. Until then the home route shows a friendly empty state. Unknown paths
 get `src/pages/404.astro` with a real 404 status.
 
-**Pages render on demand and are cached at the edge.** Each public route passes its EmDash
-`cacheHint` to `setPageCache`, so a publish in the admin purges exactly the pages it changed and the
+**Pages render on demand and are cached at the edge.** Each public route loads its entry with
+`loadEntry`/`loadEntryPage` (which tag the response with the query's `cacheHint`), so a publish in the admin purges exactly the pages it changed and the
 change is live on the next request — no rebuild. A deploy ships code only. See
 `.agents/skills/emdash-content-and-deploys`. `astro dev` never caches, so test caching against a
 production build.
@@ -80,21 +81,27 @@ existing content alone. The cron trigger in `wrangler.jsonc` drives
 scheduled publishing — don't remove it. For a custom domain, uncomment the
 `routes` block in `wrangler.jsonc` and set your apex.
 
-## Environments: dev → main promotion
+## Environments: production first
 
-The repo ships a two-environment flow modeled on branch = environment:
+One worker, one branch:
 
-- **`dev`** is the integration branch. Every push auto-deploys the isolated
-  `-dev` worker (`.github/workflows/deploy-dev.yml`) — its own D1 database and
-  R2 bucket, served at `dev.<domain>` when a custom domain is configured (or
-  the worker's `workers.dev` URL otherwise).
-- **`main`** is production. Every push auto-deploys the prod worker
-  (`.github/workflows/deploy-prod.yml`).
-- **Promotion is manual**: run the **"Promote dev → main"** workflow
-  (`.github/workflows/promote.yml`) — or ask your AI agent to run the
-  `promote` skill (`.agents/skills/promote/`) — and it opens a PR from `dev`
-  into `main` with auto-merge enabled. With required reviews on `main`, a
-  human approves the PR; merging deploys prod.
+- **`main`** is production. Every push auto-deploys it
+  (`.github/workflows/deploy.yml`) to `<name>.<account>.workers.dev` until you
+  assign the client's domain, then to the domain. Content never needs a deploy:
+  pages render on demand and are cached at the edge, so a publish in the EmDash
+  admin is live on the next request.
+- **`stage`** is optional. Run `vpr init:stage` (`vitops setup stage`) when you
+  want somewhere to try a change: it creates a second worker with its own D1
+  database and R2 bucket (served at `stage.<domain>`, or
+  `<name>-stage.<account>.workers.dev`), copies production into it, and adds
+  `deploy-stage.yml` (push to the `stage` branch) and `sync-stage.yml`
+  (pull production into stage again, guarded so stage's own edits are never
+  wiped blind).
+
+`site.environments.<env>.url` in `vitops.json` is the domain an environment is
+going to be served on, and `defaultUrl` is where it is served now. Until
+`onDomain` is `true` the site uses `defaultUrl` for its canonical URLs and is
+`noindex`, so it never competes with the site it replaces.
 
 One-time setup — see [Start a new EmDash site](https://docs.vitops.ca/guides/new-emdash-site) for the whole
 procedure, then work through the checklist:
@@ -110,11 +117,11 @@ command per step. An AI agent can work the same list autonomously via
 `.agents/skills/setup/`; it stops at the steps that genuinely need a human
 (the Cloudflare API token, the domain cutover, publishing legal documents).
 
-`vpr deploy:dev` reproduces the dev deploy locally: it rewrites the
-adapter-generated wrangler config (`scripts/build-dev-wrangler.mjs`) so the
-dev worker never touches prod data — it hard-fails without `DEV_D1_ID`,
-on purpose. Schema/content changes live in the EmDash database, not git, so
-promote them separately (via the prod admin or its MCP server).
+`vpr deploy:stage` reproduces the stage deploy locally: `vitops emdash wrangler
+--env stage` rewrites the adapter-generated wrangler config so the stage worker
+never touches prod data — it refuses to run without a stage database, on
+purpose. Schema/content changes live in the EmDash database, not git; production
+is their truth.
 
 ## Hosting
 
@@ -146,8 +153,7 @@ and media in the storage backend (bucket/directory copy).
   EmDash docs (`docs.emdashcms.com/mcp`) servers are preconfigured, so coding
   agents answer from current documentation. Your running site also exposes its
   own content MCP server at `/_emdash/api/mcp` (authenticated).
-- **Skills** (`.agents/skills/`): `promote` dispatches the dev → main
-  promotion workflow. The short block at the top of `AGENTS.md` (fenced by
+- **Skills** (`.agents/skills/`): the short block at the top of `AGENTS.md` (fenced by
   `<!-- vitops:start -->`) lists the toolkit skills; `vp install` refreshes it (`vitops agents sync`).
 - **EmDash skills** are installed per project so they match the pinned `emdash`
   version: `vp dlx skills add emdash-cms/skills --skill '*' -y`,
@@ -156,8 +162,8 @@ and media in the storage backend (bucket/directory copy).
 - **Claude Code on the web**: the SessionStart hook
   (`.claude/hooks/session-start.sh`) installs Node 24 (matching
   `devEngines`), activates the pinned pnpm, and installs dependencies in the
-  remote container automatically. Point the remote environment at the `dev`
-  branch so pushes land on the auto-deployed review site.
+  remote container automatically. Point the remote environment at a feature
+  branch; merging to `main` deploys production.
 
 ## The design system
 
@@ -179,22 +185,20 @@ vpr build:css                  # regenerate the CSS manually
 
 ## Project map
 
-| Path                                   | Purpose                                                                                            |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `vitops.json`                          | Org + site config; design tokens/patterns at `designSystem.themes.default` → generated CSS         |
-| `seed/seed.json`                       | First-boot content model + starter content                                                         |
-| `src/worker.ts`                        | Worker entry (fetch + EmDash scheduled handler)                                                    |
-| `src/live.config.ts`                   | Astro live content collections wiring for EmDash                                                   |
-| `src/layouts/Layout.astro`             | Site chrome: EmDash + Vitops head tags, nav from the CMS menu                                      |
-| `src/pages/index.astro`                | Home — rendered on demand from the `home` page entry                                               |
-| `src/pages/[...slug].astro`            | Any published `pages` entry, by slug, rendered on demand                                           |
-| `src/pages/404.astro`                  | Not-found page, served with a 404 status for any unmatched URL                                     |
-| `public/_headers`                      | Report-Only CSP for the static pages (see `.agents/skills/vitops-csp`)                             |
-| `wrangler.jsonc`                       | Cloudflare bindings (D1/R2) + cron trigger                                                         |
-| `scripts/build-dev-wrangler.mjs`       | Rewrites the built wrangler config for the isolated dev worker                                     |
-| `SETUP.html`                           | Client-onboarding checklist — run `vpr sop` first (see "One-time setup")                           |
-| `.github/workflows/`                   | deploy-dev (push to `dev`), deploy-prod (push to `main`, or an `emdash-publish` dispatch), promote |
-| `.agents/skills/promote/`              | Agent skill: dispatch the dev → main promotion                                                     |
-| `.agents/skills/emdash-custom-blocks/` | Agent skill: when (and how) to add a block type — compose, extend, local, upstream                 |
-| `.mcp.json`                            | Astro + EmDash docs MCP servers for coding agents                                                  |
-| `.claude/hooks/`                       | Claude Code web: Node 24 + pnpm setup on session start                                             |
+| Path                                   | Purpose                                                                                               |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `vitops.json`                          | Org + site config; design tokens/patterns at `designSystem.themes.default` → generated CSS            |
+| `seed/seed.json`                       | First-boot content model + starter content                                                            |
+| `src/worker.ts`                        | Worker entry (fetch + EmDash scheduled handler)                                                       |
+| `src/live.config.ts`                   | Astro live content collections wiring for EmDash                                                      |
+| `src/layouts/Layout.astro`             | Site chrome: EmDash + Vitops head tags, nav from the CMS menu                                         |
+| `src/pages/index.astro`                | Home — rendered on demand from the `home` page entry                                                  |
+| `src/pages/[...slug].astro`            | Any published `pages` entry, by slug, rendered on demand                                              |
+| `src/pages/404.astro`                  | Not-found page, served with a 404 status for any unmatched URL                                        |
+| `public/_headers`                      | Report-Only CSP for the static pages (see `.agents/skills/vitops-csp`)                                |
+| `wrangler.jsonc`                       | Cloudflare bindings (D1/R2) + cron trigger                                                            |
+| `SETUP.html`                           | Client-onboarding checklist — run `vpr sop` first (see "One-time setup")                              |
+| `.github/workflows/`                   | ci (pull requests) and deploy (push to `main`); `vitops setup stage` adds deploy-stage and sync-stage |
+| `.agents/skills/emdash-custom-blocks/` | Agent skill: when (and how) to add a block type — compose, extend, local, upstream                    |
+| `.mcp.json`                            | Astro + EmDash docs MCP servers for coding agents                                                     |
+| `.claude/hooks/`                       | Claude Code web: Node 24 + pnpm setup on session start                                                |

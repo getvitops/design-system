@@ -11,8 +11,25 @@
  */
 export { MAX_DOMAINS, formatPlan, formatSummary, hasDrift, plan } from './plan.ts';
 export type { StepAction, StepPlan, StepStatus, TurnstilePlan, TurnstileResult } from './plan.ts';
-export { createWidget, listWidgets, resolveAccountId } from './cloudflare.ts';
+export { addWidgetDomains, createWidget, listWidgets, resolveAccountId } from './cloudflare.ts';
 export type { TurnstileSetup, TurnstileState, WidgetSummary } from './types.ts';
+
+/**
+ * The stage worker's hostname, derived from production's (`acme.team.workers.dev` →
+ * `acme-stage.team.workers.dev`), so the widget already covers it when `vitops setup stage` runs
+ * later and never needs editing. Only a `workers.dev` hostname has a predictable stage name.
+ */
+function stageDefaultUrl(prod: string | undefined): string | undefined {
+  if (!prod) return undefined;
+  try {
+    const url = new URL(prod);
+    const [name, ...rest] = url.hostname.split('.');
+    if (!name || rest.join('.').split('.').slice(-2).join('.') !== 'workers.dev') return undefined;
+    return `https://${name}-stage.${rest.join('.')}`;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Hostnames a widget should cover, from the site config: the canonical domain and every
@@ -22,11 +39,14 @@ export type { TurnstileSetup, TurnstileState, WidgetSummary } from './types.ts';
  */
 export function deriveDomains(site: {
   domains?: { canonical?: string | undefined } | undefined;
-  environments?: Record<string, { url?: string | undefined } | undefined> | undefined;
+  environments?:
+    | Record<string, { url?: string | undefined; defaultUrl?: string | undefined } | undefined>
+    | undefined;
 }): string[] {
   const urls = [
     site.domains?.canonical,
-    ...Object.values(site.environments ?? {}).map((e) => e?.url),
+    ...Object.values(site.environments ?? {}).flatMap((e) => [e?.url, e?.defaultUrl]),
+    stageDefaultUrl(site.environments?.['production']?.defaultUrl),
   ];
   const hosts = new Set<string>();
   for (const url of urls) {

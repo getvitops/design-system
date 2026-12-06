@@ -20,12 +20,19 @@ export interface ExecResult {
   message?: string | undefined;
 }
 
-export type ExecImpl = (cmd: string, args: string[]) => Promise<ExecResult>;
+/** `input` is written to the child's stdin: how a secret reaches a tool without touching argv. */
+export type ExecImpl = (
+  cmd: string,
+  args: string[],
+  opts?: { input?: string | undefined },
+) => Promise<ExecResult>;
 
 /** The real executor — `execFile` with an argv array, never a shell string. */
-export const realExec: ExecImpl = async (cmd, args) => {
+export const realExec: ExecImpl = async (cmd, args, opts) => {
   try {
-    const { stdout } = await exec(cmd, args, { maxBuffer: 16 * 1024 * 1024 });
+    const pending = exec(cmd, args, { maxBuffer: 16 * 1024 * 1024 });
+    if (opts?.input !== undefined) pending.child.stdin?.end(opts.input);
+    const { stdout } = await pending;
     return { ok: true, stdout };
   } catch (err) {
     const e = err as { stdout?: string; stderr?: string; message?: string };

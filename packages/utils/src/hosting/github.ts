@@ -105,8 +105,9 @@ export async function createRepo(
 
 export async function pushBranches(
   execImpl: ExecImpl = realExec,
+  withDev = false,
 ): Promise<{ ok: boolean; message?: string | undefined }> {
-  const res = await execImpl('git', ['push', '-u', 'origin', 'main', 'dev']);
+  const res = await execImpl('git', ['push', '-u', 'origin', 'main', ...(withDev ? ['dev'] : [])]);
   return res.ok ? { ok: true } : { ok: false, message: res.message };
 }
 
@@ -203,11 +204,22 @@ export async function createDevEnvironment(
   return res.ok ? { ok: true } : { ok: false, message: res.message };
 }
 
+/** Create (or confirm) a GitHub environment that has no required reviewers. */
+export async function createEnvironment(
+  nwo: string,
+  name: string,
+  execImpl: ExecImpl = realExec,
+): Promise<{ ok: boolean; message?: string | undefined }> {
+  const res = await execImpl('gh', ['api', '--method', 'PUT', `repos/${nwo}/environments/${name}`]);
+  return res.ok ? { ok: true } : { ok: false, message: res.message };
+}
+
 export async function setSecret(
   name: string,
   value: string,
   execImpl: ExecImpl = realExec,
 ): Promise<{ ok: boolean; message?: string | undefined }> {
-  const res = await execImpl('gh', ['secret', 'set', name, '--body', value]);
+  // The value goes on stdin, never argv: argv is readable by every process on the machine.
+  const res = await execImpl('gh', ['secret', 'set', name], { input: value });
   return res.ok ? { ok: true } : { ok: false, message: res.message };
 }

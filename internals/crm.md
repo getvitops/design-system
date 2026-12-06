@@ -127,3 +127,35 @@ not for one, the same restraint `notify`'s own TODO records for its unimplemente
   still land as note lines rather than a guessed custom-field mutation input.
 - A resubmitting visitor creates a second Jobber client unless `crm.jobber.dedupe: true` is set
   (once verified) — Jobber's `clientCreate` has no upsert, unlike Bigin's.
+
+## Connecting a client's account (`vitops crm connect`)
+
+`connect` is the credential step, run once per client. It signs the client's CRM account in and
+stores the result as **Worker secrets on every worker the site has** (production, plus stage when
+`site.environments.stage` exists), so nothing is copied by hand. The secret write is the REST API
+when the worker exists and `wrangler secret put` (value on stdin) when it does not: a brand-new
+prod-first site has not deployed yet, and wrangler creates the worker as a draft the first deploy
+fills. `--check` lists secret _names_ per worker (values are unreadable) and exits 1 on a gap.
+
+| Provider   | Sign-in                                                                                        | Secrets written                                               |
+| ---------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Zoho Bigin | Loopback OAuth against the agency's server-based app, data-centre aware, `access_type=offline` | `VITOPS_ZOHO_CLIENT_ID`, `_CLIENT_SECRET`, `_REFRESH_TOKEN`   |
+| Jobber     | Loopback OAuth against the agency's Developer Center app; scopes are set on the app            | `VITOPS_JOBBER_CLIENT_ID`, `_CLIENT_SECRET`, `_REFRESH_TOKEN` |
+| HubSpot    | A private-app token, from `VITOPS_HUBSPOT_ACCESS_TOKEN` or pasted at the prompt                | `VITOPS_HUBSPOT_ACCESS_TOKEN`                                 |
+
+One agency OAuth app serves every client: its id and secret are the same values the Worker needs, so
+they come from the operator's environment and `connect` only adds the client's refresh token. The
+loopback redirect is `http://127.0.0.1:8976/callback` (providers match redirect URIs exactly, so the
+port is fixed; `--port` changes it and the app's registered URI must match). The code never crosses a
+network, `state` is checked, and a stray request to the server is ignored rather than fatal.
+
+**Scopes** (`CRM_SCOPES` in `commands/crm.ts`): Bigin `ZohoBigin.modules.ALL`,
+`ZohoBigin.settings.ALL`; Jobber none requested (configured on the app); HubSpot private app
+`forms`, `crm.objects.contacts.read|write`, `crm.schemas.contacts.read|write`. **These were written
+from memory of each provider's docs and not exercised against a live account**: verify them when the
+agency app is first created and correct the table. Jobber's Refresh Token Rotation must be off, or
+the stored token dies on first use (`jobber-token.ts` already throws if it sees a rotated one).
+
+Not built: creating the HubSpot form through the Forms API (its payload is unverified, and
+`formGuid` is currently supplied by hand), and a HubSpot OAuth flow. `crm check` still compares
+`fieldMap`/`trackingFields` against the live property list, not the form's fields.

@@ -1,0 +1,40 @@
+# Deploys `main` to production: the one worker, at <name>.<account>.workers.dev until the custom
+# domain is assigned, then at the domain.
+#
+# There is no dev branch and no promotion step. Pages render on demand and are cached at the edge,
+# so a publish in the EmDash admin is live on the next request with no deploy; this workflow ships
+# code only. Want somewhere to try a change first? `vitops setup stage` adds an optional stage
+# worker (stage.<domain>) pulled from production, with its own deploy workflow.
+#
+# Deploys via the vitops toolchain's reusable EmDash deploy workflow — see
+# https://github.com/getvitops/design-system/blob/main/.github/workflows/site-deploy-emdash.yml
+# Pinned to @v1 so a fix there reaches this repo without a manual re-paste; bump the tag
+# deliberately if you want to pick up a change.
+#
+# Approval: by default this deploys on push. To require an admin's approval first, run
+# `vitops setup repo --require-approval` (it creates the `production` environment with required
+# reviewers; needs GitHub Pro/Team on a private repo).
+#
+# Required repo secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: getvitops/design-system/.github/workflows/site-deploy-emdash.yml@v1
+    with:
+      environment: production
+      is-dev: false
+      # Set this to the URL the site is served from (the workers.dev URL, then the domain) so a
+      # bad migration fails the deploy instead of surfacing to the first visitor.
+      health-check-url: ''
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -6,12 +6,49 @@ Two unrelated deploy stories live in this repo, and they must not be confused:
 
 - **This repo's own theme deploy** (`lib/deploy.ts`, below) — rsync/symlink of the Bricks
   theme `dist/`. Unrelated to everything in this section.
-- **The `dev → main` model** for every site this toolchain builds — this repo's own docs
+- **The `dev → main` model** for the static template and older sites this toolchain builds — this repo's own docs
   site (`site/`) and every `@getvitops/create` template — described here. **Partly adopted in
   this repo's own remote:** `origin/dev` exists and carries the reusable workflows
   (`site-*.yml`, `deploy-dev.yml`, `deploy-prod.yml`, …), but `origin/main` does not have them
   until the next `dev → main` promote lands. Check `git branch -a` / each branch's own workflow
   files before assuming either is live.
+
+**Prod-first (the `emdash` template, and the direction for new sites).** One `main` branch deploys
+one **production** worker, with no build in the content path: pages render on demand and are cached
+at the edge, so an EmDash publish is live on the next request. Production starts on its own
+`<name>.<account>.workers.dev` hostname and gets the client's domain at cutover. An optional
+**stage** worker (`vitops setup stage`) is pulled from production onto `stage.<domain>` (or
+`<name>-stage.<account>.workers.dev`), with its own D1, R2, `stage` branch and `stage` GitHub
+Environment. There is no `dev` branch, no `promote` and no `backmerge`: production is the truth for
+content and for the schema, and stage is a disposable copy of it.
+
+- **Domains are future targets.** A client's domain often still serves the site we are replacing, so
+  `site.environments.<env>.url` records where the environment is _going_ and `defaultUrl` (written by
+  `setup hosting` / `setup stage`) where it _is_. Until `onDomain` is `true` the environment is
+  served from `defaultUrl`: canonical URLs, the sitemap, `robots.txt`, `search notify` and the image
+  origin all use it (`environmentOrigin`, `@getvitops/utils/url`), and robots is forced to
+  `noindex,nofollow` (`environmentRobots`), so the new site never competes with the live one. A config
+  without `defaultUrl` resolves to `url`, so every site that predates the field is unchanged.
+- **One deploy workflow, a `site-env` input.** `site-deploy-emdash.yml` takes `site-env: stage` to
+  build with `VITOPS_SITE_ENV=stage` (the template's `astro.config.mjs` passes it to `vitops({ site:
+  { siteEnv } })`, so stage gets stage's URL, robots, Turnstile key and analytics instead of
+  production's), write the stage config with `vitops emdash wrangler --env stage`
+  (`stageWranglerConfig`: name, route, D1, R2; no cron; refuses without a stage database id rather
+  than falling back to production's), and deploy it. `is-dev: true` is unchanged for sites that still
+  have a `-dev` worker.
+- **Stage is synced from production, one way, guarded.** `site-sync-stage.yml` is `site-sync-dev.yml`
+  with the stage names (`vitops emdash db copy|guard-stage|mark-synced --target stage`).
+  `assertSafeTarget` accepts `*-stage` beside `*-dev` and `*-rehearse-<digits>`, and `setup stage`
+  copies production in only when it just created the (empty) database.
+- **`setup repo` provisions `main` only.** The `production` GitHub Environment is created open;
+  `--require-approval` gates it on the admins (Pro/Team on a private repo, reported when it 403s).
+- **`setup hosting` pins what `emdash migrate` needs:** the D1 `database_id` in `wrangler.jsonc`, and
+  the account's workers.dev hostname as `environments.production.defaultUrl`.
+
+Everything below this block describes the **legacy `dev → main` model**: the static template, and
+emdash sites scaffolded before prod-first (their `deploy-dev`, `promote`, `backmerge` and `sync-dev`
+callers keep working, because the reusable workflows are pinned to the moving `@v1` tag and were only
+added to).
 
 **Branch model.** `dev` is the integration branch: unprotected, so an agent (or anyone
 with push access) commits and merges there directly, and every push auto-deploys the
@@ -156,7 +193,8 @@ infrastructure (a `previews` block, a KV namespace, a site URL) the templates do
 schema diff is computed read-only and applied to production only behind its approval.
 
 **This repo's own docs site is the one exception to "thin caller."**
-`.github/workflows/deploy-dev.yml` / `deploy-prod.yml` at the repo root deploy `site/`
+`.github/workflows/deploy-prod.yml` at the repo root deploys `site/` (prod only for now: there is no
+dev worker and no promote step)
 directly through `site/wrangler.jsonc` rather than calling `site-deploy-static.yml` — see
 those files' docblocks: `site-deploy-static.yml` assumes a standalone site repo where
 `pnpm run build` alone is enough, but `site/`'s build depends on this monorepo's own `vp`

@@ -28,27 +28,56 @@ dependency, with no token-free API alternative. `search`/`ads` are **not** reimp
 `setup` — it forwards to the CLI's own `search setup`/`ads setup` as child processes, so there is
 exactly one implementation of each and no risk of the two drifting.
 
-**Never destructive, and one thing is permanently unautomatable.** No `setup` step deletes a
+**Never destructive, and credentials are minted, not pasted.** No `setup` step deletes a
 database, bucket, branch, protection rule or DNS record — matching `onboarding/cloudflare.ts`'s
-DNS verbs, which have no update or delete either. `CLOUDFLARE_API_TOKEN` is always reported
-`blocked`: no Cloudflare API can mint a token, so this is a permanent manual step, not a gap to
-close later. Branch protection and the `production` environment 403 on a private repo without
-GitHub Pro/Team — also `blocked`, carrying the manual Settings path, never a failure.
+DNS verbs, which have no update or delete either. Cloudflare can mint tokens through
+`POST /user/tokens`, so the one manual credential is the agency **bootstrap** token
+(`VITOPS_CF_BOOTSTRAP_TOKEN`), whose only permission is "API Tokens: Edit". Each run that writes
+to Cloudflare (`cli/src/auth/session.ts`) mints from it a one-hour session token covering every
+scope onboarding needs, publishes it as `CLOUDFLARE_API_TOKEN` so `wrangler` and every child
+command use it with no `wrangler login`, and revokes it on the way out (including on
+`process.exit`, which the wrapper turns into a throw while a session is open; the one-hour expiry
+is the backstop for a killed process). The same bootstrap token mints the **CI** token
+(`hosting/cf-token.ts`: Workers, D1, R2 edit, plus zone read, routes and email-sending read), which
+has no expiry because CI keeps it, and is stored with `gh secret set` on stdin. `planToken` decides
+the policies from the live permission group list and _reports_ a group Cloudflare no longer names
+that way instead of guessing, so a rename surfaces as "missing: X". Without a bootstrap token an
+existing `CLOUDFLARE_API_TOKEN` is used as before, and the CI token step is `blocked` with both ways
+out. Branch protection and the `production` environment 403 on a private repo without GitHub
+Pro/Team — also `blocked`, carrying the manual Settings path, never a failure.
 
-**The domain-strategy decision has no schema field, and that is deliberate.** The workers.dev-vs-
-custom-domain choice is already expressible twice over: during the workers.dev phase
-`site.environments.<env>.url` **is** the workers.dev URL and `site.domains` is absent (`domains`
-is optional; `canonical` is required only _within_ it); at cutover `domains.canonical` appears and
-the env URL changes. A `workersDev` boolean would be a second source of truth for something
-derivable, and `site.deployment` is documented as "informational for tooling" — it deliberately
-declines to model platform mechanics. Instead `vitops setup domain` plans and checks the
-_consistency_ between `wrangler.jsonc`'s `workers_dev`/`routes` state and the config
-(`planDomainConsistency`), catching two real launch defects: a live workers.dev site whose
-`<link rel=canonical>` still points at an old site the cutover hasn't happened for yet, and a
-cut-over site still advertising the workers.dev origin. Paired with **workers.dev URLs being
-indexable** — `site.environments.<env>.robots: "noindex,nofollow"` during the workers.dev phase is
-a launch gate `vitops robots` and `search notify`'s noindex gate already honour, at zero new
-schema cost.
+**`deferred` is a third outcome, and `setup all` never blocks on a domain we do not control.** A
+new client often arrives with a live site on a domain that is not in our Cloudflare account.
+`blocked` means a person must act; `deferred` means the step needs a fact that arrives on its own
+(the zone joining the account, the first deploy creating the worker, the account's workers.dev
+subdomain becoming readable). `setup all` runs each step as a child process, so one failure cannot
+stop the rest; a deferral crosses the boundary through `VITOPS_DEFERRED_FILE` (and exit 75 under
+`setup all`, 0 alone), and the summary lists each with the condition that releases it. Exit is 1
+only when a step failed, and a rerun resumes. Steps that need no domain (repo, hosting, Turnstile,
+CRM, ads facts) always run; those that need the zone (sender email, DNS checks, Search Console TXT,
+routes) defer. Turnstile covers the production domain, `stage.<domain>` and both workers.dev
+hostnames from the start, so cutover never edits the widget; an existing widget missing a hostname is
+_extended_ (`addWidgetDomains` reads the widget, PUTs the union, never removes). Known gap: a
+`workers.dev`-only site has no zone, so the email sender that form notifications and magic link use
+stays unset until the zone exists; there is no agency fallback sender.
+
+**The domain-strategy decision has no schema field of its own, and that is deliberate.** The
+workers.dev-vs-custom-domain choice is expressed by three facts an environment already carries:
+`url` is the **target** (`https://<domain>`, written before the client's domain is under our
+control), `defaultUrl` is where the worker is served now (`https://<name>.<sub>.workers.dev`,
+written by `setup hosting`), and `onDomain` (default `false`) says whether the target is live. Until
+`onDomain` is `true` the site uses `defaultUrl` for canonical, sitemap and OG URLs and is `noindex`
+(`isOnDefaultHost`), so it never competes with the site it replaces. A separate `workersDev` flag
+would be a second source of truth for something derivable, and `site.deployment` is documented as
+"informational for tooling": it declines to model platform mechanics. Instead `vitops setup domain`
+plans and checks the _consistency_ between `wrangler.jsonc`'s `workers_dev`/`routes` state and the
+config (`planDomainConsistency`), catching a live workers.dev site whose `<link rel=canonical>`
+points at a domain it is not on yet, and a cut-over site still advertising the workers.dev origin.
+With `--check` it also reads the live site: it warns when `/robots.txt`, the home page's robots
+meta and the config disagree (`robotsDisagreements`), warns about generated legal pages nobody has
+reviewed, and lists the zone's `A`/`AAAA`/`CNAME` records at the target hostname (`planHostConflicts`)
+so the person doing the cutover knows which to delete and which (`MX`, `TXT`) to leave. That is
+read-only, and a zone that is not in the account yet is `deferred`, not an error.
 
 **`vitops setup domain` never performs the cutover itself** — it only plans and checks. Setting
 `routes[].custom_domain: true` in `wrangler.jsonc` makes Cloudflare create/overwrite the zone's DNS

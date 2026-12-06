@@ -1,0 +1,264 @@
+# Reusable "sync stage from prod" for the `emdash` template — the non-destructive successor to
+# site-refresh-dev.yml, for prod-first sites whose optional second site is `stage`.
+#
+# Stage is a long-lived STAGING site: people add collections and fields on it, and edit content, so a
+# blind copy of prod over it throws that work away. Production is the truth for CONTENT; stage is the
+# place SCHEMA changes are developed. This workflow resets stage to production and keeps what it must:
+#
+#   1. guard      refuse if stage content changed since the last sync (`--force` to discard it)
+#   2. snapshot   dump stage to an artifact first, so even a forced sync is recoverable (90 days)
+#   3. capture    save stage's schema (collections + fields) before the reset
+#   4. reset      copy prod's D1 (and media, if R2 keys exist) over stage — `vitops emdash db copy`
+#   5. deploy     redeploy stage, which applies EmDash core migrations to the copied database
+#   6. replay     re-add stage's own collections/fields (additions only) and stamp the sync marker
+#
+# `mode: report` does steps 1 and a schema diff only and changes nothing: a scheduled drift report.
+#
+# Consumers call this with a pinned major tag:
+#
+#   on: { workflow_dispatch: { inputs: { force: { type: boolean, default: false } } } }
+#   jobs:
+#     sync:
+#       uses: getvitops/design-system/.github/workflows/site-sync-stage.yml@v1
+#       with: { stage-url: https://stage.example.com, force: ${{ inputs.force }} }
+#       secrets: inherit
+#
+# Needs the toolchain's `@getvitops/cli` with `vitops emdash db|schema` (the release that introduced
+# this workflow). Schema replay needs an EmDash API token per environment (Settings → API Tokens):
+# EMDASH_TOKEN_STAGE, and EMDASH_TOKEN_PROD for report mode. `skip-schema: true` resets without
+# replay and says so — stage's own schema additions are then lost.
+#
+# Runs in the `stage` GitHub Environment, never `production`: it only READS prod.
+name: Site sync stage
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        type: string
+        default: '.'
+      mode:
+        description: "'sync' (default) resets stage from prod; 'report' changes nothing."
+        type: string
+        default: sync
+      force:
+        description: Replace stage content that changed since the last sync. A snapshot is taken first.
+        type: boolean
+        default: false
+      skip-schema:
+        description: Reset without replaying stage's own schema additions (they are lost).
+        type: boolean
+        default: false
+      stage-url:
+        description: The stage site's URL. Needed for schema capture and replay.
+        type: string
+        default: ''
+      prod-url:
+        description: The production site's URL. Only used by `mode report`.
+        type: string
+        default: ''
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+      STAGE_D1_ID:
+        required: false
+      R2_ACCESS_KEY_ID:
+        required: false
+      R2_SECRET_ACCESS_KEY:
+        required: false
+      EMDASH_TOKEN_STAGE:
+        required: false
+      EMDASH_TOKEN_PROD:
+        required: false
+
+# A sync wipes and re-imports every table; two overlapping would interleave.
+concurrency:
+  group: sync-stage-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    if: inputs.mode == 'sync'
+    runs-on: ubuntu-latest
+    environment: stage
+    env:
+      # `secrets` is not allowed in `if`, and a step's own `env` is not visible to its own `if`.
+      HAS_R2_KEYS: ${{ secrets.R2_ACCESS_KEY_ID != '' }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ${{ inputs.working-directory }}/package.json
+          cache: pnpm
+          cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install rclone
+        if: env.HAS_R2_KEYS == 'true'
+        run: sudo apt-get update && sudo apt-get install -y rclone
+
+      # Fail BEFORE any write if schema replay can't happen, rather than after stage was already reset.
+      - name: Check inputs
+        if: ${{ !inputs.skip-schema }}
+        run: |
+          if [ -z "$STAGE_URL" ] || [ -z "$EMDASH_TOKEN_STAGE" ]; then
+            echo "::error::Schema replay needs the stage-url input and the EMDASH_TOKEN_STAGE secret. Set both, or pass skip-schema: true to reset without replay (stage's own collections and fields are then lost)."
+            exit 1
+          fi
+        env:
+          STAGE_URL: ${{ inputs.stage-url }}
+          EMDASH_TOKEN_STAGE: ${{ secrets.EMDASH_TOKEN_STAGE }}
+
+      - name: Guard — has stage content changed since the last sync?
+        run: pnpm exec vitops emdash db guard-stage ${{ inputs.force && '--force' || '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Snapshot stage
+        run: pnpm exec vitops emdash db snapshot --target stage --out "$RUNNER_TEMP/stage-snapshot"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-snapshot-${{ github.run_id }}
+          path: ${{ runner.temp }}/stage-snapshot
+          retention-days: 90
+
+      - name: Capture stage schema
+        if: ${{ !inputs.skip-schema }}
+        run: pnpm exec vitops emdash schema export --url "$STAGE_URL" --out "$RUNNER_TEMP/stage-schema.json"
+        env:
+          STAGE_URL: ${{ inputs.stage-url }}
+          EMDASH_TOKEN: ${{ secrets.EMDASH_TOKEN_STAGE }}
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.skip-schema }}
+        with:
+          name: stage-schema-${{ github.run_id }}
+          path: ${{ runner.temp }}/stage-schema.json
+          retention-days: 7
+
+      - name: Reset stage from prod
+        run: pnpm exec vitops emdash db copy --target stage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGE_D1_ID: ${{ secrets.STAGE_D1_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+  # The reset copied prod's database, so the stage worker is now running new code against a database
+  # that may be behind it. Redeploying applies EmDash core migrations; the schema REST API does not
+  # answer correctly until that is done.
+  deploy:
+    needs: reset
+    uses: ./.github/workflows/site-deploy-emdash.yml
+    with:
+      environment: stage
+      site-env: stage
+      health-check-url: ${{ inputs.stage-url }}
+      working-directory: ${{ inputs.working-directory }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  replay:
+    needs: deploy
+    runs-on: ubuntu-latest
+    environment: stage
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ${{ inputs.working-directory }}/package.json
+          cache: pnpm
+          cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        if: ${{ !inputs.skip-schema }}
+        with:
+          name: stage-schema-${{ github.run_id }}
+          path: ${{ runner.temp }}/schema
+
+      - name: Replay stage's schema additions
+        if: ${{ !inputs.skip-schema }}
+        run: |
+          pnpm exec vitops emdash schema apply \
+            --from "$RUNNER_TEMP/schema/stage-schema.json" --to "$STAGE_URL" | tee "$RUNNER_TEMP/replay.txt"
+          {
+            echo '## Stage schema replay'
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/replay.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          STAGE_URL: ${{ inputs.stage-url }}
+          EMDASH_TOKEN_TO: ${{ secrets.EMDASH_TOKEN_STAGE }}
+
+      # Last, and only on success: the marker is what the NEXT sync's guard compares against.
+      - name: Mark stage as synced
+        run: pnpm exec vitops emdash db mark-synced --target stage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  report:
+    if: inputs.mode == 'report'
+    runs-on: ubuntu-latest
+    environment: stage
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ${{ inputs.working-directory }}/package.json
+          cache: pnpm
+          cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+
+      - name: Report drift (changes nothing)
+        run: |
+          {
+            echo '## Stage drift report'
+            echo
+            echo '### Stage content'
+            if pnpm exec vitops emdash db guard-stage > "$RUNNER_TEMP/guard.txt" 2>&1; then
+              echo 'Unchanged since the last sync.'
+            else
+              echo '```'
+              cat "$RUNNER_TEMP/guard.txt"
+              echo '```'
+            fi
+            echo
+            echo '### Stage schema vs production'
+            if [ -n "$STAGE_URL" ] && [ -n "$PROD_URL" ] && [ -n "$EMDASH_TOKEN_FROM" ] && [ -n "$EMDASH_TOKEN_TO" ]; then
+              pnpm exec vitops emdash schema diff --from "$STAGE_URL" --to "$PROD_URL" --markdown
+            else
+              echo 'Not computed: set the stage-url and prod-url inputs and the EMDASH_TOKEN_STAGE and EMDASH_TOKEN_PROD secrets.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGE_URL: ${{ inputs.stage-url }}
+          PROD_URL: ${{ inputs.prod-url }}
+          EMDASH_TOKEN_FROM: ${{ secrets.EMDASH_TOKEN_STAGE }}
+          EMDASH_TOKEN_TO: ${{ secrets.EMDASH_TOKEN_PROD }}

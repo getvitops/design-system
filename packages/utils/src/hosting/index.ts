@@ -11,6 +11,7 @@
  */
 export {
   blockedSteps,
+  deferredSteps,
   formatPlan,
   formatSummary,
   hasDrift,
@@ -18,6 +19,40 @@ export {
   planDomainConsistency,
 } from './plan.ts';
 export type { HostingPlan, HostingResult, StepAction, StepPlan } from './plan.ts';
+
+export { fetchWorkersSubdomain } from './cloudflare.ts';
+export {
+  listPermissionGroups,
+  mintToken,
+  planToken,
+  revokeToken,
+  TOKEN_REQUIREMENTS,
+} from './cf-token.ts';
+export type {
+  MintedToken,
+  PermissionGroup,
+  TokenFacts,
+  TokenPlan,
+  TokenPolicy,
+  TokenPurpose,
+} from './cf-token.ts';
+export {
+  listWorkerSecretNames,
+  putWorkerSecret,
+  putWorkerSecrets,
+  workerNames,
+} from './worker-secrets.ts';
+export type { SecretWrite } from './worker-secrets.ts';
+export { patchCrm, patchDefaultUrl, patchEmailFrom, setDatabaseId } from './config-patch.ts';
+export { STAGE_SUFFIX, stageWranglerConfig } from './stage-config.ts';
+export {
+  patchStageEnvironment,
+  planStage,
+  STAGE_WORKFLOW_FILES,
+  STAGE_WORKFLOWS,
+  stageUrlFor,
+} from './stage.ts';
+export type { StagePlan, StageSetup, StageState } from './stage.ts';
 
 export type { DomainState, HostingSetup, HostingState } from './types.ts';
 
@@ -32,6 +67,7 @@ export {
   planD1Copy,
   rehearseDatabaseName,
   rewriteDbBinding,
+  stageDatabaseName,
   tooBigStatements,
 } from './d1-copy.ts';
 export {
@@ -58,6 +94,7 @@ export {
   adminCollaboratorIds,
   branches,
   createDevEnvironment,
+  createEnvironment,
   createProdEnvironment,
   createRepo,
   defaultBranch,

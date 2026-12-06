@@ -410,10 +410,18 @@
     "defaultColorScheme": "light"
   },
   "organization": {
-    "name": "My EmDash Site"
+    "name": "My EmDash Site",
+    "email": "hello@my-emdash-site.example.com"
   },
   "site": {
     "defaultLocale": "en",
+    "domains": { "canonical": "https://my-emdash-site.example.com" },
+    "legal": {
+      "privacyPolicy": { "enabled": true },
+      "termsOfService": { "enabled": true },
+      "cookieConsent": { "enabled": true, "type": "opt-in" },
+      "accessibilityStatement": { "enabled": true }
+    },
     "accessibility": { "standard": "wcag21", "level": "AA" },
     "chrome": {
       "masthead": {
@@ -460,10 +468,6 @@
     "environments": {
       "production": {
         "url": "https://my-emdash-site.example.com"
-      },
-      "dev": {
-        "url": "https://dev.my-emdash-site.example.com",
-        "robots": "noindex,nofollow"
       }
     },
     "icons": {

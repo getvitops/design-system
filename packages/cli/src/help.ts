@@ -116,8 +116,8 @@ Lint options:
       --strict          Also fail on suggestions (reuse hints), not just on
                         classes that resolve to nothing. A heavy default for CI:
                         a hint on an element a block renders cannot be acted on.
-                        Put /* vitops-lint-ignore */ on the line above such a
-                        CSS rule to skip it.
+                        Strictness is your CI's choice; an exception someone
+                        wrote down is honoured under it (see below).
   [files...]            Lint these paths instead of scanning --src. Unreadable
                         and non-source paths are skipped, so this can be wired
                         into a pre-commit hook that appends the staged files.
@@ -126,6 +126,13 @@ Lint options:
                         in CSS and <style> blocks. Applied in ONE pass, so the
                         renames that rotate cannot compound. Nothing else is
                         rewritten — every other finding is a judgement call.
+
+  Exemptions (all honoured under --strict):
+    vitops-lint-ignore       In any comment (<!-- -->, /* */, //, {/* */}): skips
+                             findings on that line and the next.
+    vitops-lint-ignore-file  In any comment: skips the whole file.
+    "site.lint" in vitops.json  { "ignore": ["src/vendor/**"], "allowClasses": ["my-class"] }
+                             File globs to skip; class names the site defines itself.
 
   Run this after a major bump: it is the migration tool for anything the
   changelog says was renamed.
@@ -306,6 +313,23 @@ Crm check options:
   custom fields, so there is nothing live to check there yet. Exits non-zero
   on any missing target.
 
+Crm connect options:
+  -i, --input <path>    Site config (default: ./vitops.json)
+      --provider <p>    hubspot | bigin | jobber (default: site.crm.provider; written to the
+                        config when it has no site.crm yet)
+      --data-center <d> Bigin data centre (default: the config's, else ca)
+      --port <n>        Loopback port for the browser redirect (default 8976; register
+                        http://127.0.0.1:<n>/callback on the OAuth app)
+      --dry             Say what would happen, touch nothing
+      --check           Report which secrets each worker holds (names only), exit 1 if missing
+
+  Zoho Bigin and Jobber: signs the client's account in through a browser redirect to
+  127.0.0.1, against the agency's own OAuth app (VITOPS_ZOHO_CLIENT_ID/_CLIENT_SECRET, or
+  VITOPS_JOBBER_CLIENT_ID/_CLIENT_SECRET), and stores the refresh token. HubSpot: reads
+  VITOPS_HUBSPOT_ACCESS_TOKEN or prompts for the private-app token. Every credential is
+  written as a Worker secret to production and, when it exists, stage; a worker that has
+  not been deployed yet gets it through wrangler, which creates it as a draft.
+
 Crm setup options:
   -i, --input <path>    Site config carrying site.crm (default: ./vitops.json)
       --site-env <env>  Environment to resolve (default: production)
@@ -332,26 +356,53 @@ Setup repo options:
       --dry             Print the plan and exit
       --check           Report drift/blocked steps and exit non-zero, mutating nothing
       --public          Create the repo public (default: private)
+      --require-approval  Gate production deploys on an admin's approval (needs GitHub
+                        Pro/Team on a private repo)
       --platform <p>    cloudflare (default) | node — shown for parity with the hosting stage's plan
-      --no-dev-resources  Same — this stage never provisions D1/R2 either way
+      --no-resources    Same — this stage never provisions D1/R2 either way
 
-  Creates the GitHub repo (via \`gh\`), pushes main + dev, makes dev the default
-  branch, and requests main branch protection + the production/dev environments.
-  Idempotent — a re-run of a fully set-up repo is all skips. Branch protection and
-  environment reviewers 403 on a private repo without GitHub Pro/Team; that is
-  reported as blocked, with the manual Settings path, never as a failure.
+  Creates the GitHub repo (via \`gh\`), pushes main, makes it the default branch, and
+  requests main branch protection + an open production environment. A project that
+  already has .github/workflows/deploy-dev.yml (the static template, older sites)
+  keeps the dev → main flow: dev is pushed and made the default, with a dev
+  environment. Idempotent — a re-run of a fully set-up repo is all skips. Branch
+  protection and environment reviewers 403 on a private repo without GitHub Pro/Team;
+  that is reported as blocked, with the manual Settings path, never as a failure.
 
 Setup hosting options:
       --dry             Print the plan and exit
       --check           Report drift/blocked steps and exit non-zero, mutating nothing
       --platform <p>    cloudflare (default) | node
-      --no-dev-resources  Skip D1/R2 — a pure static Workers Assets project has
+      --no-resources    Skip D1/R2 — a pure static Workers Assets project has
                         nothing to provision, just the account id + token
+      --refresh-token   Mint the CI token again and replace the repo secret (use after the
+                        client's zone joins the account, so zone permissions are included)
 
-  Provisions the isolated dev D1 database + R2 bucket (cloudflare) and sets the
-  DEV_D1_ID / CLOUDFLARE_ACCOUNT_ID repo secrets, once \`vitops setup repo\` has run.
-  CLOUDFLARE_API_TOKEN is always reported as blocked — no API can create one; see
-  the printed dashboard link. Requires \`npx wrangler login\` first.
+  Provisions the production D1 database + R2 bucket (cloudflare), pins the D1 id in
+  wrangler.jsonc, records the workers.dev hostname as environments.production.defaultUrl,
+  and sets the CLOUDFLARE_ACCOUNT_ID repo secret, once \`vitops setup repo\` has run.
+  With VITOPS_CF_BOOTSTRAP_TOKEN set it also mints the CI token (Workers, D1, R2 edit;
+  zone read and email-sending read when the zone is in the account) and stores it as the
+  CLOUDFLARE_API_TOKEN repo secret; without it that step is blocked with both ways out.
+  A dev-main project provisions the -dev pair instead. Needs a Cloudflare credential
+  (the bootstrap token, CLOUDFLARE_API_TOKEN, or \`npx wrangler login\`).
+
+Setup stage options:
+      --dry             Print the plan and exit
+      --check           Report drift and exit non-zero, mutating nothing
+
+  Adds the optional stage worker: a <name>-stage D1 database and R2 bucket, site.environments.stage
+  (noindex, on stage.<domain> and its workers.dev hostname), the deploy-stage and sync-stage
+  workflows, and a stage GitHub environment. When it creates the empty database it copies
+  production into it; an existing stage database is never overwritten here.
+
+Setup email options:
+  Forwards to \`vitops email setup --write-from\`: picks noreply@send.<domain> when the config has
+  no sender, onboards that name, and writes site.notifications.email.from. Deferred while the
+  domain's zone is not in the Cloudflare account yet.
+
+Setup crm options:
+  Forwards to \`vitops crm connect\`.
 
 Setup domain options:
   -i, --input <path>    Site config (default: ./vitops.json)
@@ -371,15 +422,17 @@ Setup turnstile options:
       --dry             Print the plan and exit (needs no token)
       --check           Exit non-zero if no widget/site key is set up; mutates nothing
       --no-write        Do not write site.security.turnstile.siteKey back to the config
-      --no-secret       Do not run \`wrangler secret put\` for the new widget's secret
+      --no-secret       Do not store the new widget's secret (it cannot be read back later)
 
-  Creates a managed Turnstile widget for the site's hostnames (canonical + each
-  environment URL) unless one already covers them, and writes the PUBLIC site key to
-  site.security.turnstile.siteKey. The SECRET is returned once at creation: it is piped
-  to \`wrangler secret put VITOPS_TURNSTILE_SECRET\` and never written to a config file.
-  Never edits, rotates or deletes an existing widget.
-  Needs CLOUDFLARE_API_TOKEN with "Account > Turnstile > Edit", plus CLOUDFLARE_ACCOUNT_ID
-  (or a token that can list accounts), and \`wrangler login\` for the secret.
+  Creates a managed Turnstile widget for every hostname the site will use (the production
+  domain, stage.<domain>, and both workers.dev hostnames, none of which needs the domain to
+  be ours yet) unless one already covers them, and writes the PUBLIC site key to
+  site.security.turnstile.siteKey. A widget that exists but lacks a hostname is extended:
+  hostnames are only ever added. The SECRET is returned once at creation and is written as
+  the VITOPS_TURNSTILE_SECRET Worker secret on production and, when it exists, stage; it is
+  never written to a config file. Never rotates or deletes a widget.
+  Needs a Cloudflare credential with "Account > Turnstile > Edit" (VITOPS_CF_BOOTSTRAP_TOKEN
+  mints one), plus CLOUDFLARE_ACCOUNT_ID when the token cannot list accounts.
 
 Setup search options:
   Forwards every option to \`vitops search setup\` unchanged — see "Search setup
@@ -565,6 +618,7 @@ Run \`vitops --help\` for the full option list for each subcommand.
 
 export const CRM_HELP = `vitops crm — push form submissions into a client CRM
 
+  vitops crm connect [opts]     Sign the client's CRM in and store its credentials as Worker secrets
   vitops crm check [opts]       Compare site.crm's fieldMap/trackingFields against the live CRM
   vitops crm setup [opts]       Create missing HubSpot properties (Bigin/Jobber have no such API)
 
@@ -615,14 +669,21 @@ export const EMDASH_HELP = `vitops emdash — build-time steps for an EmDash sit
                                      Apply those additions to --to. Stops at the first failure
   vitops emdash schema export --url <site> --out <file>
                                      Save a site's schema (EMDASH_TOKEN) to compare after a reset
-  vitops emdash db copy --target dev|rehearse [--id <run>] [--dry]
-                                     Copy production's D1 into the dev database (wiped first) or a
-                                     rehearsal database. Refuses a target that is production
-  vitops emdash db snapshot --out <dir> [--target dev|prod]
+  vitops emdash wrangler --env stage [--in dist/server/wrangler.json] [--out <file>]
+                                     Write the stage worker's wrangler config from the generated
+                                     one (name, route, D1, R2; no cron). Refuses without a stage
+                                     database
+  vitops emdash db copy --target stage|dev|rehearse [--id <run>] [--dry]
+                                     Copy production's D1 into the stage (or legacy dev) database,
+                                     wiped first, or a rehearsal database. Refuses a target that is
+                                     production
+  vitops emdash db snapshot --out <dir> [--target stage|dev|prod]
                                      Dump a database to four SQL files
-  vitops emdash db guard-dev [--force]
-                                     Exit 1 if dev content changed since the last sync
-  vitops emdash db mark-synced       Record that dev now equals production
+  vitops emdash db guard-dev [--target stage|dev] [--force]
+                                     Exit 1 if stage (default: dev) content changed since the
+                                     last sync. \`guard-stage\` is \`guard-dev --target stage\`
+  vitops emdash db mark-synced [--target stage|dev]
+                                     Record that the target now equals production
   vitops emdash db rehearsal create|drop --id <run>
                                      Create or delete the throwaway rehearsal database
   vitops emdash db rewrite-config --id <run> --out <file> [--in dist/server/wrangler.json]
@@ -633,13 +694,18 @@ Run \`vitops --help\` for the full option list for each subcommand.
 
 export const SETUP_HELP = `vitops setup — the scripted path from an empty scaffold to a live site
 
-  vitops setup repo [opts]      GitHub repo + branch policy (main protected, dev open)
-  vitops setup hosting [opts]   Dev D1 + R2 + repo secrets (cloudflare) or a Node target
+  vitops setup repo [opts]      GitHub repo + branch policy (prod-first: main only)
+  vitops setup hosting [opts]   Production D1 + R2, repo secrets, CI token (cloudflare) or a Node target
+  vitops setup stage [opts]     Optional stage worker, pulled from production
   vitops setup domain [opts]    Plan/check the workers.dev-vs-custom-domain consistency
                                  (never applies the cutover — see SETUP.html)
+  vitops setup turnstile [opts] Turnstile widget for every hostname the site will use + its secret
+  vitops setup email [opts]     Forwards to \`vitops email setup --write-from\`
+  vitops setup crm [opts]       Forwards to \`vitops crm connect\`
   vitops setup search [opts]    Forwards to \`vitops search setup\`
   vitops setup ads [opts]       Forwards to \`vitops ads setup\`
-  vitops setup all [opts]       Run repo, hosting, search, ads in order
+  vitops setup all [opts]       Everything above in one pass, with one Cloudflare session;
+                                 a step that waits on the client's domain is deferred, not failed
 
 Run \`vitops --help\` for the full option list for each subcommand.
 `;
@@ -677,9 +743,20 @@ export const COMMANDS = [
 export const SUBCOMMANDS: Record<string, readonly string[]> = {
   search: ['setup', 'notify'],
   ads: ['setup', 'tags', 'lint'],
-  crm: ['check', 'setup'],
+  crm: ['connect', 'check', 'setup'],
   campaigns: ['check'],
-  setup: ['repo', 'hosting', 'domain', 'turnstile', 'search', 'ads', 'all'],
+  setup: [
+    'repo',
+    'hosting',
+    'stage',
+    'domain',
+    'turnstile',
+    'email',
+    'crm',
+    'search',
+    'ads',
+    'all',
+  ],
   email: ['setup', 'check'],
   emdash: ['prepare-db', 'check-prerender', 'build'],
 };

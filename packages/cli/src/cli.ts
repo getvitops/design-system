@@ -123,6 +123,7 @@ import { cmdCrm } from './commands/crm.ts';
 import { cmdEmail } from './commands/email.ts';
 import { cmdEmdash } from './commands/emdash.ts';
 import { cmdSetup } from './commands/setup.ts';
+import { withCloudflareSession } from './auth/index.ts';
 import { cmdReport } from './commands/report.ts';
 import {
   AGENTS_END,
@@ -138,10 +139,11 @@ import {
 } from './agents.ts';
 import { COMMANDS, HELP, helpFor, wantsHelp } from './help.ts';
 import { lintCss } from './lint-css.ts';
+import { applyExemptions, ignoredFile, type LintExemptions } from './lint-ignore.ts';
 import { fixMainLayout, LAYOUT_RULES, lintFooterLayout, lintMainLayout } from './lint-layout.ts';
 import { lintMarkup } from './lint-markup.ts';
 import { applyRenames, lintTokens } from './lint-tokens.ts';
-import { lintSource, vocabulary } from './lint.ts';
+import { type LintFinding, lintSource, vocabulary } from './lint.ts';
 
 const FORMATS = new Set<Format>(['bricks', 'css', 'tailwind', 'design']);
 // `lint` judges class names against what a build emits, and the `design` format
@@ -927,6 +929,14 @@ function cmdLint(argv: string[]) {
   );
   const srcDir = resolve(values.src as string);
   if (!positionals.length && !existsSync(srcDir)) fail(`source directory not found: ${srcDir}`);
+  // `site.lint` in a full config: what is always exempt. Read from the raw document, which the
+  // schema has already validated (a design-system.json has no such key).
+  const exempt: LintExemptions =
+    (
+      readJsonOrFail(resolve(defaultDesignInput(argv, values.input as string)), 'config') as {
+        site?: { lint?: LintExemptions };
+      }
+    ).site?.lint ?? {};
 
   // Ask the generator what it actually emits rather than re-deriving the rules
   // here — a linter that models the vocabulary separately just drifts into
@@ -957,12 +967,13 @@ function cmdLint(argv: string[]) {
   // not stylesheets — so the reuse rules get their own pass. Component files are
   // scanned twice on purpose: once for their class attributes, once for any
   // `<style>` block, which is where hand-rolled layout tends to accumulate.
-  const files = positionals.length
-    ? named.filter((f) => extname(f.path) !== '.css')
-    : scanFiles(srcDir);
-  const cssFiles = positionals.length
-    ? named
-    : [...files, ...scanFiles(srcDir, { exts: ['.css'] })];
+  const skipped = (f: { path: string }) => ignoredFile(f.path, exempt.ignore);
+  const files = (
+    positionals.length ? named.filter((f) => extname(f.path) !== '.css') : scanFiles(srcDir)
+  ).filter((f) => !skipped(f));
+  const cssFiles = (
+    positionals.length ? named : [...files, ...scanFiles(srcDir, { exts: ['.css'] })]
+  ).filter((f) => !skipped(f));
   // Nothing staged that this command has an opinion about — say so and succeed,
   // rather than reporting a clean run over zero files as if it had checked them.
   if (positionals.length && !cssFiles.length) {
@@ -973,17 +984,22 @@ function cmdLint(argv: string[]) {
   // from CSS and <style> blocks — the half of a codebase that references the
   // design system by token rather than by class, and the half nothing checked.
   const renames = movedTokens(ds.colors.roles);
-  const tokenFindings = lintTokens(cssFiles, renames);
-  const layoutFindings = [...lintMainLayout(files), ...lintFooterLayout(files)];
+  // `vitops-lint-ignore` comments and `lint.allowClasses` are applied to every producer, so
+  // `--fix` also leaves an exempted token or layout line alone.
+  const texts = new Map(cssFiles.map((f) => [f.path, f.text]));
+  const exempted = <T extends LintFinding>(list: T[]): T[] =>
+    applyExemptions(list, (path) => texts.get(path), exempt).kept as T[];
+  const tokenFindings = exempted(lintTokens(cssFiles, renames));
+  const layoutFindings = exempted([...lintMainLayout(files), ...lintFooterLayout(files)]);
   const findings = [
-    ...lintSource(files, vocabulary(ds, roleClasses), format),
-    ...lintCss(cssFiles, format),
+    ...exempted(lintSource(files, vocabulary(ds, roleClasses), format)),
+    ...exempted(lintCss(cssFiles, format)),
     // Markup shape, which is the only one of the three that can see a repeated
     // card set laid out with no bad class and no hand-written CSS — every class
     // real, the pattern simply unused. Reads `files`, not `cssFiles`: a stylesheet
     // has no markup, and passing the doubled list would report each component
     // twice.
-    ...lintMarkup(files),
+    ...exempted(lintMarkup(files)),
     ...layoutFindings,
     ...tokenFindings,
   ];
@@ -1187,6 +1203,20 @@ function cmdAgents(rawArgv: string[]) {
   console.log(`✓ ${verb} ${values.out} + ${summary}`);
 }
 
+/**
+ * Run `fn` inside a Cloudflare session (a one-hour token minted from `VITOPS_CF_BOOTSTRAP_TOKEN`,
+ * revoked on exit) when the subcommand writes to Cloudflare. Never on `--dry`: a dry run mutates
+ * nothing, and minting a token is a mutation. Without a bootstrap token this is a pass-through.
+ */
+async function withSessionFor(
+  wanted: boolean,
+  rest: string[],
+  fn: () => Promise<void>,
+): Promise<void> {
+  if (!wanted || rest.includes('--dry') || rest.includes('--dry-run')) return fn();
+  await withCloudflareSession(async () => fn());
+}
+
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   if (!command || command === '-h' || command === '--help' || command === 'help') {
@@ -1227,15 +1257,19 @@ async function main() {
     case 'ads':
       return cmdAds(rest);
     case 'crm':
-      return cmdCrm(rest);
+      return withSessionFor(rest[0] === 'connect' || rest[0] === 'setup', rest, () => cmdCrm(rest));
     case 'campaigns':
       return cmdCampaigns(rest);
     case 'email':
-      return cmdEmail(rest);
+      return withSessionFor(rest[0] === 'setup', rest, () => cmdEmail(rest));
     case 'emdash':
       return cmdEmdash(rest);
     case 'setup':
-      return cmdSetup(rest);
+      return withSessionFor(
+        ['hosting', 'stage', 'turnstile', 'email', 'crm'].includes(rest[0] ?? ''),
+        rest,
+        () => cmdSetup(rest),
+      );
     case 'media':
       return cmdMedia(rest);
     case 'audit':

@@ -10,9 +10,9 @@
     "directory": "./dist",
   },
   // Apex custom domain. Cloudflare provisions the DNS record + TLS cert on
-  // deploy (the zone must already exist in the account). The dev deploy
-  // (deploy-dev.yml) rewrites this to `dev.docs.vitops.ca` and the worker
-  // name to `vitops-docs-dev` before deploying — see that workflow.
+  // deploy (the zone must already exist in the account). The docs site is prod-only for now
+  // (deploy-prod.yml); add a stage worker later the way `vitops setup stage`
+  // does for client sites.
   // docs.vitops.ca was served by GitHub Pages until the move to this worker; the
   // hostname's old CNAME to GitHub must be removed before the first prod deploy
   // can attach it (Cloudflare refuses to overwrite an existing record).

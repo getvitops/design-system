@@ -57,6 +57,25 @@
           <summary>1. Choose the host</summary>
           <div class="rhythm">
             <label class="custom-check">
+              <input type="checkbox" data-sop="host.setup-all" />
+              <span class="custom-check__box"
+                ><span class="custom-check__indicator custom-check__indicator--check"></span
+              ></span>
+              <span>
+                <strong>Shortcut:</strong> with <code>VITOPS_CF_BOOTSTRAP_TOKEN</code> set (a
+                Cloudflare token whose only permission is <em>User &gt; API Tokens &gt; Edit</em>),
+                <code>vp exec vitops setup all --dry</code> then
+                <code>vp exec vitops setup all</code>
+                does stages 2, 3, and the Turnstile, sender-email and CRM steps of stage 6 in one
+                pass. It mints a one-hour Cloudflare token for the run and revokes it at the end,
+                and mints the CI token for you. It never stops on a domain you do not control yet:
+                steps that wait for the zone (sender email, DNS checks) are listed as
+                <em>deferred</em> with what releases them, the run exits 0, and rerunning it picks
+                them up. Set <code>CLOUDFLARE_ACCOUNT_ID</code> too if the token cannot list
+                accounts. The steps below stay valid one at a time.
+              </span>
+            </label>
+            <label class="custom-check">
               <input type="checkbox" data-sop="host.decide" />
               <span class="custom-check__box"
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
@@ -76,10 +95,17 @@
           <summary>2. GitHub repo + branch policy</summary>
           <div class="rhythm">
             <p>
-              <code>dev</code> is the unprotected integration branch — push and merge to it
-              directly. <code>main</code> is production: protected, gated by a
-              <code>production</code> environment that pauses for an admin's approval, and reachable
-              only through the <code>promote</code> workflow (never a direct push).
+              <strong>EmDash template (prod-first):</strong> one branch. <code>main</code> deploys
+              the one production worker; there is no <code>dev</code> branch and no promotion step.
+              Pass <code>--require-approval</code> to gate production deploys on an admin's approval
+              (needs GitHub Pro/Team on a private repo). An optional <code>stage</code> worker is
+              added later with <code>vp exec vitops setup stage</code>.
+            </p>
+            <p>
+              <strong>Static template:</strong> <code>dev</code> is the unprotected integration
+              branch — push and merge to it directly. <code>main</code> is production: protected,
+              gated by a <code>production</code> environment that pauses for an admin's approval,
+              and reachable only through the <code>promote</code> workflow (never a direct push).
             </p>
             <label class="custom-check">
               <input type="checkbox" data-sop="repo.plan" />
@@ -95,9 +121,10 @@
               ></span>
               <span>
                 Run it: <code>vp exec vitops setup repo</code> — creates the GitHub repo, pushes
-                <code>main</code> + <code>dev</code>, makes <code>dev</code> default, and requests
-                branch protection + the <code>production</code>/<code>dev</code>
-                environments.
+                <code>main</code> and makes it the default branch, requests branch protection and
+                creates the <code>production</code> environment (open unless
+                <code>--require-approval</code>). The static template also gets <code>dev</code> as
+                its default branch and a <code>dev</code> environment.
               </span>
             </label>
             <label class="custom-check">
@@ -130,10 +157,15 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                Run it: <code>vp exec vitops setup hosting</code> — provisions the isolated dev D1
-                database + R2 bucket (EmDash template) and sets the <code>DEV_D1_ID</code> /
-                <code>CLOUDFLARE_ACCOUNT_ID</code> repo secrets. Requires
-                <code>vp exec wrangler login</code> first.
+                Run it: <code>vp exec vitops setup hosting</code> — provisions the production D1
+                database + R2 bucket (EmDash template), pins the D1 <code>database_id</code> in
+                <code>wrangler.jsonc</code>, records the worker's <code>workers.dev</code> hostname
+                as <code>site.environments.production.defaultUrl</code> (needs
+                <code>CLOUDFLARE_API_TOKEN</code> to read the account's subdomain) and sets the
+                <code>CLOUDFLARE_ACCOUNT_ID</code> repo secret. Requires
+                <code>vp exec wrangler login</code> first. (Older sites and the static template get
+                the isolated <code>-dev</code> database and the <code>DEV_D1_ID</code> secret
+                instead.)
               </span>
             </label>
             <label class="custom-check">
@@ -142,7 +174,11 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                <strong>Create a Cloudflare API token by hand</strong> — no API can mint one:
+                <strong>The CI token</strong> (the <code>CLOUDFLARE_API_TOKEN</code> repo secret).
+                With <code>VITOPS_CF_BOOTSTRAP_TOKEN</code> set, <code>setup hosting</code> mints it
+                for you: Workers, D1 and R2 edit, plus zone read and email-sending read once the
+                site's zone is in the account (rerun with <code>--refresh-token</code> then).
+                Without a bootstrap token, create one at
                 <a
                   class="link"
                   href="https://dash.cloudflare.com/profile/api-tokens"
@@ -150,9 +186,8 @@
                   rel="noopener"
                   >dash.cloudflare.com/profile/api-tokens</a
                 >
-                (Workers + D1 + R2 edit), then
-                <code>gh secret set CLOUDFLARE_API_TOKEN</code>. The first workflow runs fail until
-                this exists.
+                (Workers + D1 + R2 edit) and <code>gh secret set CLOUDFLARE_API_TOKEN</code>. The
+                first workflow runs fail until this exists.
               </span>
             </label>
             <label class="custom-check">
@@ -161,16 +196,19 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                <strong>(EmDash template)</strong> After the first deploy to each environment, run
+                <strong>(EmDash template)</strong> After the first deploy to each environment
+                (production, and <code>stage</code> if you added one), run
                 <code>npx emdash migrate --status</code> locally against that environment's real
                 database, review the printed account/database identity, and set the reviewed
                 fingerprint:
                 <code
-                  >gh variable set EMDASH_TARGET_FINGERPRINT --env dev --body &lt;value&gt;</code
+                  >gh variable set EMDASH_TARGET_FINGERPRINT --env production --body
+                  &lt;value&gt;</code
                 >
-                and again with <code>--env production</code>. No command can do this for you — it's
-                the human review the fingerprint guard exists for. Deploys fail clearly on the
-                migration-apply step until it's set for that environment.
+                and again with <code>--env stage</code> (<code>--env dev</code> on an older site).
+                No command can do this for you — it's the human review the fingerprint guard exists
+                for. Deploys fail clearly on the migration-apply step until it's set for that
+                environment.
               </span>
             </label>
             <label class="custom-check">
@@ -184,7 +222,8 @@
                 <code>Contents: Read and write</code> only — no <code>admin</code> scope, no access
                 to any other repo — then <code>gh secret set VITOPS_GITHUB_TOKEN</code>. Also set
                 <code>site.deployment.repo</code> (<code>"owner/name"</code>) and
-                <code>site.deployment.branch</code> (default <code>"dev"</code>) in
+                <code>site.deployment.branch</code> (default <code>"dev"</code>, which a prod-first
+                site does not have — name the branch the editor should commit to) in
                 <code>vitops.json</code>. Without these the live design-system editor still works —
                 only the auto-commit-to-source half is skipped, and the admin page's response says
                 so.
@@ -198,10 +237,10 @@
               <span>
                 <strong>Know where content is edited (EmDash template).</strong> Editors work on the
                 <em>production</em> site — drafts, "Publish changes" and preview links are the
-                staging step. Dev is a long-lived staging site: its database starts as a copy of
-                production's and is synced from prod on request (content is never promoted back),
-                while collections and fields are developed on it. Code, pages and
-                <code>vitops.json</code> still go dev → main.
+                staging step, and a publish is live on the next request with no deploy. If you add a
+                <code>stage</code> site (<code>vitops setup stage</code>), its database starts as a
+                copy of production's and is synced from prod on request (content is never promoted
+                back). Code, pages and <code>vitops.json</code> go to <code>main</code>.
               </span>
             </label>
             <label class="custom-check">
@@ -210,13 +249,15 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                EmDash template: run <strong>Sync dev from prod</strong> (Actions tab) once the prod
-                site has content. It refuses if dev content was edited since the last sync (the
-                first run needs <em>force</em>, and a snapshot of dev is saved first), and it
-                re-adds dev's own collections and fields afterwards. A weekly run only reports
-                drift; it never resets dev. To copy media as well, set
-                <code>R2_ACCESS_KEY_ID</code> and <code>R2_SECRET_ACCESS_KEY</code> (an R2 API
-                token's S3 credentials) as repo secrets; without them only the database is copied.
+                EmDash template, only if you have a stage (or an older dev) site: run
+                <strong>Sync stage from prod</strong> (<strong>Sync dev from prod</strong> on an
+                older site) in the Actions tab once the prod site has content. It refuses if stage
+                content was edited since the last sync (the first run needs <em>force</em>, and a
+                snapshot is saved first), and it re-adds stage's own collections and fields
+                afterwards. A weekly run only reports drift; it never resets stage. To copy media as
+                well, set <code>R2_ACCESS_KEY_ID</code> and <code>R2_SECRET_ACCESS_KEY</code> (an R2
+                API token's S3 credentials) as repo secrets; without them only the database is
+                copied.
               </span>
             </label>
             <label class="custom-check">
@@ -227,11 +268,12 @@
               <span>
                 EmDash template: create an API token on each site (admin →
                 <strong>Settings → API Tokens</strong>) and store them as repo secrets
-                <code>EMDASH_TOKEN_DEV</code> and <code>EMDASH_TOKEN_PROD</code>. They let the sync
-                replay dev's schema and let <strong>Promote</strong> show a schema diff in the PR.
-                Also set the dev and production URLs in <code>sync-dev.yml</code> and
-                <code>promote.yml</code>. <em>Skipping this is safe</em>: promote then shows no
-                schema diff and a sync resets dev without replaying its own collections and fields.
+                <code>EMDASH_TOKEN_STAGE</code> (<code>EMDASH_TOKEN_DEV</code> on an older site) and
+                <code>EMDASH_TOKEN_PROD</code>. They let the sync replay stage's schema (and, on an
+                older site, let <strong>Promote</strong> show a schema diff in the PR). Also set the
+                stage and production URLs in <code>sync-stage.yml</code> (<code>sync-dev.yml</code>
+                and <code>promote.yml</code> on an older site). <em>Skipping this is safe</em>: a
+                sync then resets stage without replaying its own collections and fields.
               </span>
             </label>
             <label class="custom-check">
@@ -245,8 +287,9 @@
                 in <code>cloudflareEmail({ from })</code> in <code>astro.config.mjs</code> (it ships
                 a placeholder). Editors sign in with a magic link ("Sign in with email" on the login
                 page) because a passkey only works at the origin it was registered on, so a
-                refreshed dev site has no other way in. Check <strong>Settings → Email</strong> and
-                send the test email on both prod and dev.
+                refreshed stage site has no other way in. Check
+                <strong>Settings → Email</strong> and send the test email on production (and on
+                stage, if you have one).
               </span>
             </label>
             <label class="custom-check">
@@ -255,10 +298,11 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                EmDash template: set a different <code>EMDASH_PREVIEW_SECRET</code> on the dev
-                worker (<code>wrangler secret put EMDASH_PREVIEW_SECRET</code>). The secret lives in
-                the database, so a refresh copies prod's — and prod preview links would then open
-                drafts on dev.
+                EmDash template, only if you have a stage (or dev) worker: set a different
+                <code>EMDASH_PREVIEW_SECRET</code> on it (<code
+                  >wrangler secret put EMDASH_PREVIEW_SECRET</code
+                >). The secret lives in the database, so a refresh copies prod's — and prod preview
+                links would then open drafts on stage.
               </span>
             </label>
           </div>
@@ -460,13 +504,15 @@
               <span>
                 If the site has a contact form, create its spam check:
                 <code>vp exec vitops setup turnstile --dry</code>, then
-                <code>vp exec vitops setup turnstile</code>. It needs
-                <code>CLOUDFLARE_API_TOKEN</code> with
-                <strong>Account &gt; Turnstile &gt; Edit</strong> (plus
-                <code>CLOUDFLARE_ACCOUNT_ID</code>) and <code>wrangler login</code>. The public site
-                key goes into <code>site.security.turnstile.siteKey</code>; the secret is saved as
-                the Worker secret <code>VITOPS_TURNSTILE_SECRET</code> and never touches
-                <code>vitops.json</code>. It never edits or deletes an existing widget.
+                <code>vp exec vitops setup turnstile</code>. The widget covers every hostname the
+                site will use: the production domain, <code>stage.&lt;domain&gt;</code> and both
+                <code>workers.dev</code> hostnames, none of which needs the domain to be yours yet.
+                It needs a Cloudflare credential with
+                <strong>Account &gt; Turnstile &gt; Edit</strong> (the bootstrap token mints one).
+                The public site key goes into <code>site.security.turnstile.siteKey</code>; the
+                secret is saved as the Worker secret <code>VITOPS_TURNSTILE_SECRET</code> on
+                production and stage, and never touches <code>vitops.json</code>. A widget that
+                lacks a hostname is extended; hostnames are only ever added.
               </span>
             </label>
             <label class="custom-check">
@@ -475,13 +521,32 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                If <code>site.notifications.email</code> sends mail, onboard its sender domain:
-                <code>npx vitops email setup --dry</code>, then <code>npx vitops email setup</code>.
-                Cloudflare onboards an exact name — usually a subdomain like
-                <code>send.&lt;domain&gt;</code>, not the apex — so a mismatch here is silent at
-                build time and only fails when a form is actually submitted in production. Both
-                templates' <code>deploy</code> script already runs
+                If the site sends mail (form notifications, and the magic-link sign-in), onboard its
+                sender: <code>vp exec vitops setup email --dry</code>, then
+                <code>vp exec vitops setup email</code>. With no sender configured it picks
+                <code>noreply@send.&lt;domain&gt;</code> (a subdomain, never the apex, so the apex's
+                DMARC is untouched), onboards it, and writes
+                <code>site.notifications.email.from</code>, which the template's magic-link sender
+                reads too. While the domain's zone is not in the Cloudflare account yet this step is
+                deferred, not failed. Both templates' <code>deploy</code> script already runs
                 <code>vitops email check</code> first as a non-blocking warning.
+              </span>
+            </label>
+            <label class="custom-check">
+              <input type="checkbox" data-sop="connections.crm" />
+              <span class="custom-check__box"
+                ><span class="custom-check__indicator custom-check__indicator--check"></span
+              ></span>
+              <span>
+                If form submissions go to a CRM, connect it:
+                <code>vp exec vitops crm connect --provider bigin|jobber|hubspot</code>. Zoho Bigin
+                and Jobber open a browser to sign the client's account in (against the agency's own
+                OAuth app, read from <code>VITOPS_ZOHO_CLIENT_ID/_SECRET</code> or
+                <code>VITOPS_JOBBER_CLIENT_ID/_SECRET</code>; register
+                <code>http://127.0.0.1:8976/callback</code> on it); HubSpot takes a private-app
+                token. The credentials are stored as Worker secrets on production and stage. Then
+                map form fields in <code>site.crm.fieldMap</code>, and run
+                <code>vp exec vitops crm check</code>. Jobber: turn Refresh Token Rotation off.
               </span>
             </label>
             <label class="custom-check">
@@ -507,11 +572,14 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                Generate real documents from the filled-in config —
-                <code>vp exec vitops legal --format portable-text</code> (EmDash; paste into the
-                admin) or <code>vp exec vitops legal --format md</code> (static; commit the output).
-                The seeded <code>/terms</code> and <code>/privacy</code> pages are deliberately
-                short, obviously-unfinished placeholders.
+                Fill in the facts the documents are written from:
+                <code>organization</code> (name, contact email, address),
+                <code>site.domains</code> and the providers the site uses.
+                <strong>EmDash:</strong> nothing to paste. <code>/privacy</code>,
+                <code>/terms</code>, <code>/cookies</code> and <code>/accessibility</code> are
+                generated from <code>site.legal</code> on every request, and a page you create at
+                the same address replaces the generated one. <strong>Static:</strong>
+                <code>vp exec vitops legal --format md</code> and commit the output.
               </span>
             </label>
             <label class="custom-check">
@@ -520,10 +588,14 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                <strong>Have it reviewed before publishing.</strong> Every generated document opens
-                with a non-optional review banner — it is a starting point from your config, not
-                legal advice, and a plausible-looking policy shipped unread is the one failure mode
-                here with real consequences.
+                <strong>Have it reviewed before publishing.</strong> Each generated document is a
+                starting point from your config, not legal advice, and a plausible-looking policy
+                shipped unread is the one failure mode here with real consequences.
+                <strong>EmDash:</strong> open <em>Legal pages</em> in the admin, read each document,
+                then <em>Mark reviewed</em>. Until then visitors see a review notice on the page and
+                the admin dashboard lists what is waiting. Editing the config so a document reads
+                differently takes the mark off again. <strong>Static:</strong> every document opens
+                with a review banner; delete it only after the review.
               </span>
             </label>
           </div>

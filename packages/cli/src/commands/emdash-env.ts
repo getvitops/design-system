@@ -8,7 +8,8 @@
  * environment, calls them, and prints. Credentials are env vars, never flags or config:
  *
  *   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   wrangler
- *   DEV_D1_ID                                      the dev database id (`db copy --target dev`)
+ *   STAGE_D1_ID                                    the stage database id (`db copy --target stage`)
+ *   DEV_D1_ID                                      the same for a site that still has a `-dev` worker
  *   EMDASH_TOKEN_FROM / EMDASH_TOKEN_TO / EMDASH_TOKEN   an EmDash API token per side of a schema diff
  *   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY         optional, for copying media
  */
@@ -33,6 +34,8 @@ import {
   COLLECTION_TABLES_QUERY,
   copyD1,
   devDatabaseName,
+  stageDatabaseName,
+  stageWranglerConfig,
   dumpDatabase,
   evaluateGuard,
   MARKER_QUERY,
@@ -108,15 +111,15 @@ function report(label: string, res: CopyResult): void {
 }
 
 /** rclone over R2's S3 API; credentials ride rclone's env config so they never show in a process list. */
-function syncMedia(bucket: string): void {
+function syncMedia(bucket: string, suffix: 'dev' | 'stage'): void {
   const { R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, CLOUDFLARE_ACCOUNT_ID } = process.env;
   if (!R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !CLOUDFLARE_ACCOUNT_ID) {
     console.log(
-      `Skipped media: R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY not set, ${bucket}-dev left as is.`,
+      `Skipped media: R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY not set, ${bucket}-${suffix} left as is.`,
     );
     return;
   }
-  const r = spawnSync('rclone', ['sync', `R2:${bucket}`, `R2:${bucket}-dev`], {
+  const r = spawnSync('rclone', ['sync', `R2:${bucket}`, `R2:${bucket}-${suffix}`], {
     stdio: 'inherit',
     env: {
       ...process.env,
@@ -128,22 +131,23 @@ function syncMedia(bucket: string): void {
     },
   });
   if (r.status !== 0) fail('rclone failed to sync media.');
-  console.log(`Synced ${bucket} → ${bucket}-dev.`);
+  console.log(`Synced ${bucket} → ${bucket}-${suffix}.`);
 }
 
 async function target(flag: ReturnType<typeof flagOf>) {
   const { database, bucket } = names();
   const kind = flag('target');
-  if (kind !== 'dev' && kind !== 'rehearse') fail('give --target dev|rehearse.');
+  if (kind !== 'stage' && kind !== 'dev' && kind !== 'rehearse')
+    fail('give --target stage|dev|rehearse.');
   const prodId = await d1Id(database);
-  if (kind === 'dev') {
-    const name = devDatabaseName(database);
+  if (kind === 'stage' || kind === 'dev') {
+    const name = kind === 'stage' ? stageDatabaseName(database) : devDatabaseName(database);
     return {
       database,
       bucket,
-      kind: 'dev' as const,
+      kind: kind as 'stage' | 'dev',
       name,
-      told: process.env.DEV_D1_ID,
+      told: kind === 'stage' ? process.env.STAGE_D1_ID : process.env.DEV_D1_ID,
       prodId,
       reported: await d1Id(name),
     };
@@ -193,7 +197,7 @@ async function cmdDbCopy(argv: string[]) {
   }
   const dir = mkdtempSync(join(tmpdir(), 'vitops-d1-copy-'));
   report('copy', await copyD1(plan, io(dir)));
-  if (t.kind === 'dev' && t.bucket) syncMedia(t.bucket);
+  if ((t.kind === 'stage' || t.kind === 'dev') && t.bucket) syncMedia(t.bucket, t.kind);
 }
 
 /** Dump a database to a directory — taken before any reset, so a forced sync is recoverable. */
@@ -203,17 +207,29 @@ async function cmdDbSnapshot(argv: string[]) {
   if (!out) fail('give --out <directory>.');
   const { database } = names();
   const which = flag('target') ?? 'dev';
-  if (which !== 'dev' && which !== 'prod') fail('--target must be dev or prod for a snapshot.');
-  const db = which === 'dev' ? devDatabaseName(database) : database;
+  if (which !== 'dev' && which !== 'stage' && which !== 'prod')
+    fail('--target must be stage, dev or prod for a snapshot.');
+  const db = which === 'prod' ? database : whichName(database, which);
   mkdirSync(out!, { recursive: true });
   console.log(`Snapshot ${db} → ${out}`);
   report('snapshot', await dumpDatabase(db, io(out!)));
 }
 
+/** The database name for a non-production target. `dev` stays the default for sites that predate stage. */
+function whichName(database: string, which: 'dev' | 'stage'): string {
+  return which === 'stage' ? stageDatabaseName(database) : devDatabaseName(database);
+}
+
+function targetEnv(argv: string[]): 'dev' | 'stage' {
+  const t = flagOf(argv)('target') ?? 'dev';
+  if (t !== 'dev' && t !== 'stage') fail('--target must be stage or dev.');
+  return t as 'dev' | 'stage';
+}
+
 /** Whether a sync may overwrite dev. Exits non-zero, writing nothing, when it may not. */
 async function cmdDbGuardDev(argv: string[]) {
   const { database } = names();
-  const dev = devDatabaseName(database);
+  const dev = whichName(database, targetEnv(argv));
   const marker = (await rows<{ marker: string | null }>(dev, MARKER_QUERY))?.[0]?.marker ?? null;
   let changed: Array<{ collection: string; n: number }> = [];
   if (marker) {
@@ -234,9 +250,9 @@ async function cmdDbGuardDev(argv: string[]) {
   console.log(decision.note ?? 'Dev content is unchanged since the last sync.');
 }
 
-async function cmdDbMarkSynced() {
+async function cmdDbMarkSynced(argv: string[]) {
   const { database } = names();
-  const dev = devDatabaseName(database);
+  const dev = whichName(database, targetEnv(argv));
   const file = join(mkdtempSync(join(tmpdir(), 'vitops-marker-')), 'marker.sql');
   writeFileSync(file, `${MARKER_WRITE_SQL}\n`);
   const res = await realExec('npx', [
@@ -303,6 +319,39 @@ async function cmdDbRewriteConfig(argv: string[]) {
   console.log(`Wrote ${out} (DB → ${name}).`);
 }
 
+/**
+ * `vitops emdash wrangler --env stage` — write `dist/server/wrangler.stage.json`, the adapter's
+ * generated config re-pointed at the stage worker, database and bucket. See `stageWranglerConfig`.
+ */
+export async function cmdEmdashWrangler(argv: string[]) {
+  const flag = flagOf(argv);
+  const env = flag('env') ?? 'stage';
+  if (env !== 'stage') fail('--env must be stage (production deploys the generated config as is).');
+  const input = flag('in') ?? 'dist/server/wrangler.json';
+  const out = flag('out') ?? 'dist/server/wrangler.stage.json';
+  if (!existsSync(input)) fail(`${input} does not exist. Run the build first.`);
+  let prod: { name?: string };
+  try {
+    prod = JSON.parse(readFileSync(input, 'utf8'));
+  } catch (e) {
+    return fail(`could not read ${input}: ${(e as Error).message}`);
+  }
+  const stageName = prod.name ? `${prod.name}-stage` : undefined;
+  const id = process.env.STAGE_D1_ID ?? (stageName ? await d1Id(stageName) : undefined);
+  if (!id)
+    fail(
+      'no stage database found. Run `vitops setup stage` first (or set STAGE_D1_ID). ' +
+        'Refusing to continue: without it the stage worker could bind the production database.',
+    );
+  try {
+    const cfg = stageWranglerConfig(prod, id!);
+    writeFileSync(out, `${JSON.stringify(cfg, null, 2)}\n`);
+    console.log(`Wrote ${out}\n  name: ${cfg.name}\n  routes: ${JSON.stringify(cfg.routes ?? [])}`);
+  } catch (e) {
+    fail((e as Error).message);
+  }
+}
+
 export async function cmdEmdashDb(argv: string[]) {
   const [sub, ...rest] = argv;
   switch (sub) {
@@ -311,9 +360,10 @@ export async function cmdEmdashDb(argv: string[]) {
     case 'snapshot':
       return cmdDbSnapshot(rest);
     case 'guard-dev':
-      return cmdDbGuardDev(rest);
+    case 'guard-stage':
+      return cmdDbGuardDev(sub === 'guard-stage' ? ['--target', 'stage', ...rest] : rest);
     case 'mark-synced':
-      return cmdDbMarkSynced();
+      return cmdDbMarkSynced(rest);
     case 'rehearsal':
       return cmdDbRehearsal(rest);
     case 'rewrite-config':

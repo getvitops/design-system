@@ -336,7 +336,18 @@ const DnsDomainSchema = z.strictObject({
 const RobotsSchema = z.string(); // e.g. "index,follow" / "noindex,nofollow"
 
 const EnvironmentSchema = z.strictObject({
-  url: desc(z.url(), 'Public origin of this environment.'),
+  url: desc(
+    z.url(),
+    'Target origin of this environment: the domain it is (or will be) served on. May name a domain the site does not control yet.',
+  ),
+  defaultUrl: desc(
+    z.optional(z.url()),
+    "The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops setup hosting`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.",
+  ),
+  onDomain: desc(
+    z.optional(z.boolean()),
+    'Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops setup domain` flips it at cutover.',
+  ),
   api: desc(z.optional(z.url()), 'API origin, when different from `url`.'),
   analytics: desc(z.optional(z.boolean()), 'Whether analytics fire in this environment.'),
   ads: desc(
@@ -806,6 +817,24 @@ export type AccessibilityStatementConfig = z.infer<typeof AccessibilityStatement
 // here is a fact about a *presentation* of the organization — swap the site and
 // these change while `organization` does not.
 
+/**
+ * What `vitops lint` leaves alone. A linter that cannot be told "this one is
+ * deliberate" gets disabled wholesale, so the escape hatch has to be cheaper than
+ * turning the command off. An inline `vitops-lint-ignore` comment covers one
+ * place; this covers a place that is always exempt (vendored markup, a generated
+ * page) or a class the site defines itself.
+ */
+const LintSchema = z.strictObject({
+  ignore: desc(
+    z.optional(z.array(z.string())),
+    'File globs (relative to where `vitops lint` runs, e.g. `src/vendor/**`) that the linter skips entirely.',
+  ),
+  allowClasses: desc(
+    z.optional(z.array(z.string())),
+    'Class names the site defines itself (hand-written CSS, a third-party library) that the linter must not report as unresolvable.',
+  ),
+});
+
 const SiteSectionSchema = z.strictObject({
   defaultLocale: desc(
     z.string(),
@@ -1038,6 +1067,10 @@ const SiteSectionSchema = z.strictObject({
         cookieConsent: z.optional(
           z.strictObject({
             enabled: z.boolean(),
+            lastUpdated: desc(
+              z.optional(IsoDate),
+              'When the cookie notice last changed, printed on that page. Its own date: the privacy policy and terms each carry theirs.',
+            ),
             type: desc(z.optional(z.enum(['opt-in', 'opt-out'])), 'Consent model.'),
             position: z.optional(z.enum(['top', 'bottom', 'center'])),
             categories: z.optional(z.array(z.string())),
@@ -1108,6 +1141,10 @@ const SiteSectionSchema = z.strictObject({
   deployment: desc(
     DeploymentSchema,
     'How the site is built and deployed (platform, commands, output directory) — informational for tooling.',
+  ),
+  lint: desc(
+    z.optional(LintSchema),
+    'Exemptions for `vitops lint`: file globs to skip and class names the site defines itself. A single deliberate exception belongs in an inline `vitops-lint-ignore` comment instead.',
   ),
 });
 

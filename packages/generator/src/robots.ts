@@ -20,6 +20,7 @@
  * mirroring how it already writes the IndexNow key file.
  */
 import { resolveSitemapUrls } from '@getvitops/utils/indexing';
+import { environmentOrigin, environmentRobots } from '@getvitops/utils/url';
 import type { Config } from './config.ts';
 
 export interface RenderRobotsOptions {
@@ -52,7 +53,7 @@ export function renderRobotsTxt(cfg: Config, options: RenderRobotsOptions = {}):
   const envName = options.env ?? 'production';
   const site = cfg.site;
   const env = site.environments?.[envName];
-  const directive = env?.robots ?? site.seo?.robots;
+  const directive = environmentRobots(env, site.seo?.robots);
 
   const lines = ['User-agent: *'];
 
@@ -65,7 +66,7 @@ export function renderRobotsTxt(cfg: Config, options: RenderRobotsOptions = {}):
 
   // One line per sitemap: a site listing several (CMS + pages) states all of them.
   const sitemapUrls = resolveSitemapUrls({
-    canonical: env?.url ?? site.domains?.canonical,
+    canonical: environmentOrigin(env) ?? site.domains?.canonical,
     sitemapUrl: site.seo?.indexing?.sitemapUrl,
   });
   if (sitemapUrls.length) lines.push('', ...sitemapUrls.map((u) => `Sitemap: ${u}`));

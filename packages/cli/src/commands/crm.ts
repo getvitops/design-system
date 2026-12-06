@@ -14,6 +14,10 @@
  * that surface is deferred), so there is nothing live to check yet — both
  * subcommands say so rather than guessing at an unverified API.
  *
+ * `connect` is the credential step: it signs the client's CRM account in (loopback OAuth against
+ * an agency-owned app for Zoho Bigin and Jobber, a pasted private-app token for HubSpot) and writes
+ * the result as Worker secrets on every worker the site has, so nothing is copied by hand.
+ *
  * Modelled on `commands/ads.ts`: read-and-create only, never destructive.
  */
 import {
@@ -22,10 +26,22 @@ import {
   type CrmConfig,
   type CrmProvider,
 } from '@getvitops/utils/crm';
+import { createInterface } from 'node:readline/promises';
+import { patchCrm, listWorkerSecretNames } from '@getvitops/utils/hosting';
+import { BIGIN_DATA_CENTERS } from '@getvitops/generator';
 import { parse } from '../args.ts';
+import {
+  describeOutcomes,
+  oauthLoopback,
+  patchJsonConfig,
+  siteWorkers,
+  writeWorkerSecret,
+  type OAuthRequest,
+  type OAuthTokens,
+} from '../auth/index.ts';
 import { loadHubSpotToken, loadZohoOAuth } from '../credentials.ts';
 import { CRM_HELP } from '../help.ts';
-import { fail, siteConfig, SITE_OPTS } from './shared.ts';
+import { fail, projectName, siteConfig, SITE_OPTS } from './shared.ts';
 
 /** Every CRM property name this site's config asserts exists, from both maps —
  * `fieldMap`/`trackingFields` values are property names, not the submitted
@@ -219,6 +235,229 @@ async function cmdCrmSetup(argv: string[]) {
   }
 }
 
+/**
+ * What each provider's app must be allowed to do. Zoho's are requested at sign-in; Jobber's are
+ * set on the app in its Developer Center, so none is sent; HubSpot's are ticked when the private
+ * app is created. Verify against the provider's current docs when an app is (re)created.
+ */
+export const CRM_SCOPES = {
+  bigin: ['ZohoBigin.modules.ALL', 'ZohoBigin.settings.ALL'],
+  jobber: [] as string[],
+  hubspot: [
+    'forms',
+    'crm.objects.contacts.read',
+    'crm.objects.contacts.write',
+    'crm.schemas.contacts.read',
+    'crm.schemas.contacts.write',
+  ],
+} as const;
+
+const JOBBER_AUTHORIZE = 'https://api.getjobber.com/api/oauth/authorize';
+const JOBBER_TOKEN = 'https://api.getjobber.com/api/oauth/token';
+
+function needEnv(...names: string[]): string[] {
+  const missing = names.filter((n) => !process.env[n]);
+  if (missing.length)
+    fail(
+      `set ${missing.join(' / ')} — the agency's own OAuth app (one app serves every client; ` +
+        `connect only adds the client's refresh token)`,
+    );
+  return names.map((n) => process.env[n]!);
+}
+
+async function promptSecret(question: string): Promise<string | undefined> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return undefined;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return (await rl.question(question)).trim() || undefined;
+  } finally {
+    rl.close();
+  }
+}
+
+/**
+ * Sign the client's CRM in and store the credentials as Worker secrets.
+ *
+ * `--provider` writes `site.crm` when the config has none yet (Bigin defaults to the Canadian data
+ * centre). `--dry` lists what would happen and touches nothing; `--check` reports which of the
+ * secrets each worker already holds (names only, values are unreadable) and exits 1 if any is
+ * missing.
+ */
+async function cmdCrmConnect(argv: string[]) {
+  const a = parse(argv, {
+    ...SITE_OPTS,
+    provider: { type: 'string' },
+    'data-center': { type: 'string' },
+    port: { type: 'string' },
+    dry: { type: 'boolean', default: false },
+    check: { type: 'boolean', default: false },
+  });
+  const input = a.path('input');
+  let provider = a.opt('provider') as CrmProvider | undefined;
+  let crm: CrmConfig | undefined;
+  try {
+    crm = (await siteConfig(a)).site.crm;
+  } catch {
+    crm = undefined;
+  }
+  provider ??= crm?.provider;
+  if (!provider || !['hubspot', 'bigin', 'jobber'].includes(provider))
+    fail('no CRM chosen — pass --provider hubspot|bigin|jobber, or set site.crm.provider');
+
+  const dataCenter = a.opt('data-center') ?? crm?.bigin?.dataCenter ?? 'ca';
+  if (provider === 'bigin' && !(BIGIN_DATA_CENTERS as readonly string[]).includes(dataCenter))
+    fail(`--data-center "${dataCenter}" must be one of ${BIGIN_DATA_CENTERS.join(', ')}`);
+
+  const secrets: Record<CrmProvider, string[]> = {
+    bigin: ['VITOPS_ZOHO_CLIENT_ID', 'VITOPS_ZOHO_CLIENT_SECRET', 'VITOPS_ZOHO_REFRESH_TOKEN'],
+    jobber: [
+      'VITOPS_JOBBER_CLIENT_ID',
+      'VITOPS_JOBBER_CLIENT_SECRET',
+      'VITOPS_JOBBER_REFRESH_TOKEN',
+    ],
+    hubspot: ['VITOPS_HUBSPOT_ACCESS_TOKEN'],
+  };
+  const workers = siteWorkers(projectName());
+  const ctx = {
+    token: process.env['CLOUDFLARE_API_TOKEN'],
+    accountId: process.env['CLOUDFLARE_ACCOUNT_ID'],
+  };
+
+  if (a.flag('check')) {
+    if (!ctx.token || !ctx.accountId) {
+      console.log(
+        '· not checked — no Cloudflare credential (CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID)',
+      );
+      return;
+    }
+    let missing = false;
+    for (const w of workers) {
+      const have = await listWorkerSecretNames(ctx.token, ctx.accountId, w);
+      if (!have) {
+        console.log(`… ${w}: not deployed yet, or its secrets are unreadable`);
+        continue;
+      }
+      const lack = secrets[provider].filter((n) => !have.includes(n));
+      console.log(
+        lack.length ? `✖ ${w}: missing ${lack.join(', ')}` : `✓ ${w}: ${provider} secrets present`,
+      );
+      if (lack.length) missing = true;
+    }
+    if (missing) process.exit(1);
+    return;
+  }
+
+  if (a.flag('dry')) {
+    console.log(
+      `would connect ${provider}${provider === 'bigin' ? ` (data centre ${dataCenter})` : ''}:`,
+    );
+    console.log(
+      `  ${provider === 'hubspot' ? 'read a private-app token' : 'sign in through a localhost browser redirect'}`,
+    );
+    console.log(`  write ${secrets[provider].join(', ')} to ${workers.join(', ')}`);
+    if (!crm) console.log(`  add site.crm.provider = ${provider} to ${input}`);
+    if (CRM_SCOPES[provider].length) console.log(`  scopes: ${CRM_SCOPES[provider].join(', ')}`);
+    return;
+  }
+
+  let values: Record<string, string>;
+  if (provider === 'bigin') {
+    const [clientId, clientSecret] = needEnv('VITOPS_ZOHO_CLIENT_ID', 'VITOPS_ZOHO_CLIENT_SECRET');
+    const host = zohoAccountsHost(dataCenter);
+    const tokens = await signIn({
+      authorizeUrl: `https://${host}/oauth/v2/auth`,
+      tokenUrl: `https://${host}/oauth/v2/token`,
+      clientId: clientId!,
+      clientSecret: clientSecret!,
+      scopes: [...CRM_SCOPES.bigin],
+      scopeSeparator: ',',
+      extraParams: { access_type: 'offline', prompt: 'consent' },
+      port: a.opt('port'),
+    });
+    if (!tokens.refreshToken)
+      fail(
+        'Zoho returned no refresh token — the app must be a server-based app, and access_type=offline',
+      );
+    // Prove it works before storing it: the same call `crm check` makes.
+    const fields = await biginContactFields(
+      { clientId: clientId!, clientSecret: clientSecret!, refreshToken: tokens.refreshToken },
+      dataCenter,
+    );
+    console.log(`✓ signed in to Bigin (${fields.size} Contacts fields visible)`);
+    values = {
+      VITOPS_ZOHO_CLIENT_ID: clientId!,
+      VITOPS_ZOHO_CLIENT_SECRET: clientSecret!,
+      VITOPS_ZOHO_REFRESH_TOKEN: tokens.refreshToken,
+    };
+  } else if (provider === 'jobber') {
+    const [clientId, clientSecret] = needEnv(
+      'VITOPS_JOBBER_CLIENT_ID',
+      'VITOPS_JOBBER_CLIENT_SECRET',
+    );
+    const tokens = await signIn({
+      authorizeUrl: JOBBER_AUTHORIZE,
+      tokenUrl: JOBBER_TOKEN,
+      clientId: clientId!,
+      clientSecret: clientSecret!,
+      scopes: [],
+      port: a.opt('port'),
+    });
+    if (!tokens.refreshToken) fail('Jobber returned no refresh token');
+    values = {
+      VITOPS_JOBBER_CLIENT_ID: clientId!,
+      VITOPS_JOBBER_CLIENT_SECRET: clientSecret!,
+      VITOPS_JOBBER_REFRESH_TOKEN: tokens.refreshToken,
+    };
+    console.log(
+      '! Jobber: turn Refresh Token Rotation off for this app, or the stored token stops working after its first use.',
+    );
+  } else {
+    const token =
+      loadHubSpotToken() ??
+      (await promptSecret(
+        `HubSpot private-app access token (scopes: ${CRM_SCOPES.hubspot.join(', ')}): `,
+      ));
+    if (!token) fail('set VITOPS_HUBSPOT_ACCESS_TOKEN, or run on a terminal to paste it');
+    await hubspotContactProperties(token); // fails with HubSpot's own message on a bad token
+    console.log('✓ HubSpot token accepted');
+    values = { VITOPS_HUBSPOT_ACCESS_TOKEN: token };
+  }
+
+  let failed = false;
+  for (const [name, value] of Object.entries(values)) {
+    const out = await writeWorkerSecret(ctx, workers, name, value);
+    const bad = out.filter((o) => o.status === 'failed');
+    console.log(`${bad.length ? '✖' : '✓'} ${name} → ${describeOutcomes(out)}`);
+    if (bad.length) failed = true;
+  }
+
+  if (!crm) {
+    const patch: Record<string, unknown> = { provider };
+    if (provider === 'bigin') patch['bigin'] = { dataCenter };
+    const w = patchJsonConfig(input, (raw) => patchCrm(raw, patch));
+    console.log(
+      w.written
+        ? `✓ site.crm.provider = ${provider} written to ${input}`
+        : `! add site.crm = ${JSON.stringify(patch)} to ${input} yourself (${w.reason})`,
+    );
+  }
+  console.log(
+    'Next: map form fields with site.crm.fieldMap, then `vitops crm setup` / `vitops crm check`. ' +
+      'The secrets only reach a worker that exists — if one was not deployed yet, rerun after the first deploy.',
+  );
+  if (failed) process.exit(1);
+}
+
+async function signIn(
+  req: Omit<OAuthRequest, 'port'> & { port?: string | undefined },
+): Promise<OAuthTokens> {
+  try {
+    return await oauthLoopback({ ...req, port: req.port ? Number(req.port) : undefined });
+  } catch (err) {
+    fail(`sign-in failed: ${(err as Error).message}`);
+  }
+}
+
 export async function cmdCrm(argv: string[]) {
   const [sub, ...rest] = argv;
   switch (sub) {
@@ -226,12 +465,16 @@ export async function cmdCrm(argv: string[]) {
       return cmdCrmCheck(rest);
     case 'setup':
       return cmdCrmSetup(rest);
+    case 'connect':
+      return cmdCrmConnect(rest);
     case undefined:
     case '-h':
     case '--help':
       console.log(CRM_HELP);
       return;
     default:
-      fail(`unknown "crm" subcommand "${sub}" (expected: check | setup). Try: vitops --help`);
+      fail(
+        `unknown "crm" subcommand "${sub}" (expected: connect | check | setup). Try: vitops --help`,
+      );
   }
 }

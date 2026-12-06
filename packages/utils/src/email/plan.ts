@@ -21,7 +21,8 @@
 import type { EmailConfig, EmailProvider, FromCandidate, ZoneSendingState } from './types.ts';
 import { table } from '../plan-format.ts';
 
-export type StepAction = 'create' | 'skip' | 'blocked';
+/** `deferred`: the zone is not in the account yet, so nothing is wrong; a rerun after it is added resolves it. */
+export type StepAction = 'create' | 'skip' | 'blocked' | 'deferred';
 
 export interface StepPlan {
   action: StepAction;
@@ -47,9 +48,16 @@ export function planDomain(
   domain: string,
   provider: EmailProvider,
   state: ZoneSendingState | undefined,
+  zoneAbsent = false,
 ): StepPlan {
   if (provider !== 'cloudflare')
     return { action: 'skip', detail: `no onboarding check implemented for "${provider}"` };
+
+  if (!state && zoneAbsent)
+    return {
+      action: 'deferred',
+      detail: `the zone for "${domain}" is not in this Cloudflare account yet — add it, then rerun \`vitops setup all\` (or \`vitops email setup\`)`,
+    };
 
   if (!state)
     return {
@@ -89,6 +97,7 @@ export function planDomain(
 export function planSendingDomains(
   config: EmailConfig,
   states: Map<string, ZoneSendingState>,
+  absentZones: ReadonlySet<string> = new Set(),
 ): EmailPlan {
   const byDomain = new Map<string, FromCandidate['source'][]>();
   for (const c of config.candidates) {
@@ -98,7 +107,12 @@ export function planSendingDomains(
   }
 
   const domains: SendingDomainPlan[] = [...byDomain.entries()].map(([domain, sources]) => {
-    const onboard = planDomain(domain, config.provider, states.get(domain));
+    const onboard = planDomain(
+      domain,
+      config.provider,
+      states.get(domain),
+      absentZones.has(domain),
+    );
     const reminders =
       onboard.action === 'create' && config.provider === 'cloudflare'
         ? ['DNS takes minutes to propagate before mail sent from it will authenticate.']
@@ -119,9 +133,15 @@ export function blockedDomains(p: EmailPlan): SendingDomainPlan[] {
   return p.domains.filter((d) => d.onboard.action === 'blocked');
 }
 
+/** Every domain waiting on its zone, for `setup all`'s deferred list. */
+export function deferredDomains(p: EmailPlan): SendingDomainPlan[] {
+  return p.domains.filter((d) => d.onboard.action === 'deferred');
+}
+
 /** Render a plan as the block `--dry`/`--check`/`email check` print. */
 export function formatPlan(p: EmailPlan): string {
-  const glyph = (s: StepPlan) => (s.action === 'skip' ? '·' : s.action === 'blocked' ? '?' : '+');
+  const glyph = (s: StepPlan) =>
+    s.action === 'skip' ? '·' : s.action === 'blocked' ? '?' : s.action === 'deferred' ? '…' : '+';
   const lines: string[] = [];
   for (const d of p.domains) {
     lines.push(`${d.domain}  (${d.sources.join(', ')})`);
@@ -135,7 +155,7 @@ export function formatPlan(p: EmailPlan): string {
 /** The outcome of one domain's run, for the summary table. */
 export interface DomainResult {
   domain: string;
-  onboard: 'created' | 'present' | 'blocked' | 'failed';
+  onboard: 'created' | 'present' | 'blocked' | 'deferred' | 'failed';
   reminders: string[];
 }
 

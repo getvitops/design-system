@@ -416,7 +416,7 @@ export default defineConfig({
       // Formerly `apps/docs`; moved to root-level `site/` since it was the only
       // member of `apps/*` and that layer earned nothing. It also now deploys
       // via the same Cloudflare Workers static path client sites use (see
-      // deploy-dev.yml / deploy-prod.yml), so it dogfoods that path too.
+      // deploy-prod.yml), so it dogfoods that path too.
       'docs:sync': {
         command: 'node site/scripts/sync-reference.mjs',
         dependsOn: ['build:generator'],

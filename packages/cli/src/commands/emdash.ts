@@ -52,7 +52,7 @@ import {
   sitemapOrphans,
 } from '../prerender-check.ts';
 import { findFormBlocks, withTemplate } from '../form-template.ts';
-import { cmdEmdashDb, cmdEmdashSchema } from './emdash-env.ts';
+import { cmdEmdashDb, cmdEmdashSchema, cmdEmdashWrangler } from './emdash-env.ts';
 import { fail } from './shared.ts';
 import { EMDASH_HELP } from '../help.ts';
 
@@ -534,6 +534,8 @@ export async function cmdEmdash(argv: string[]) {
       return cmdEmdashSchema(rest);
     case 'db':
       return cmdEmdashDb(rest);
+    case 'wrangler':
+      return cmdEmdashWrangler(rest);
     case undefined:
     case '-h':
     case '--help':
@@ -541,7 +543,7 @@ export async function cmdEmdash(argv: string[]) {
       return;
     default:
       fail(
-        `unknown "emdash" subcommand "${sub}" (expected: prepare-db | check-prerender | build | form-template | check-seed | schema | db). Try: vitops --help`,
+        `unknown "emdash" subcommand "${sub}" (expected: prepare-db | check-prerender | build | form-template | check-seed | schema | db | wrangler). Try: vitops --help`,
       );
   }
 }

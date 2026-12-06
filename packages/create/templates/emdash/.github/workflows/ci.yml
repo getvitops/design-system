@@ -1,7 +1,6 @@
-# Runs on every PR: typecheck + design-lint + build. deploy-dev.yml /
-# deploy-prod.yml call the same reusable `site-ci.yml` themselves before they
-# deploy, so this is what gives a PR the identical signal before it's even
-# merged to `dev` — a broken build never reaches the dev worker.
+# Runs on every PR: typecheck + design-lint + build. deploy.yml calls the same reusable
+# `site-ci.yml` itself before it deploys, so this gives a PR the identical signal before it is
+# merged to `main` — a broken build never reaches production.
 name: CI
 
 on:

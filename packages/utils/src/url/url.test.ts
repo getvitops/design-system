@@ -36,3 +36,24 @@ describe('safeHref', () => {
     expect(safeHref(42)).toBeUndefined();
   });
 });
+
+describe('environment origin', () => {
+  it('serves from the worker hostname until the domain is live', async () => {
+    const { environmentOrigin, environmentRobots, isOnDefaultHost } = await import('./index.ts');
+    const env = { url: 'https://acme.ca', defaultUrl: 'https://acme.team.workers.dev' };
+    expect(environmentOrigin(env)).toBe('https://acme.team.workers.dev');
+    expect(isOnDefaultHost(env)).toBe(true);
+    expect(environmentRobots({ ...env, robots: 'index,follow' })).toBe('noindex,nofollow');
+    expect(environmentOrigin({ ...env, onDomain: true })).toBe('https://acme.ca');
+    expect(environmentRobots({ ...env, onDomain: true, robots: 'index,follow' })).toBe(
+      'index,follow',
+    );
+  });
+
+  it('leaves a config without defaultUrl exactly as it was', async () => {
+    const { environmentOrigin, environmentRobots } = await import('./index.ts');
+    expect(environmentOrigin({ url: 'https://acme.ca' })).toBe('https://acme.ca');
+    expect(environmentRobots({ url: 'https://acme.ca' }, 'index,follow')).toBe('index,follow');
+    expect(environmentOrigin(undefined)).toBeUndefined();
+  });
+});

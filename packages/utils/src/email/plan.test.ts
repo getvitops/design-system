@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vite-plus/test';
-import { dnsStatus, hasDrift, planDomain, planSendingDomains } from './plan.ts';
+import {
+  blockedDomains,
+  deferredDomains,
+  dnsStatus,
+  hasDrift,
+  planDomain,
+  planSendingDomains,
+} from './plan.ts';
+import { proposeSender } from './index.ts';
 import type { ZoneSendingState } from './types.ts';
 
 const zone = (subdomains: ZoneSendingState['subdomains'] = []): ZoneSendingState => ({
@@ -99,5 +107,45 @@ describe('email planner', () => {
     const status = dnsStatus(expected, resolved);
     expect(status[0]?.present).toBe(true);
     expect(status[1]?.present).toBe(false);
+  });
+});
+
+describe('deferred while the zone is absent', () => {
+  test('a domain whose zone is not in the account is deferred, not blocked', () => {
+    const p = planSendingDomains(
+      {
+        provider: 'cloudflare',
+        candidates: [{ address: 'noreply@send.acme.ca', domain: 'send.acme.ca', source: 'config' }],
+      },
+      new Map(),
+      new Set(['send.acme.ca']),
+    );
+    expect(p.domains[0]!.onboard.action).toBe('deferred');
+    expect(p.domains[0]!.onboard.detail).toContain('vitops setup all');
+    expect(deferredDomains(p)).toHaveLength(1);
+    expect(blockedDomains(p)).toHaveLength(0);
+  });
+
+  test('without the absent hint it stays blocked (a failed lookup is not an absent zone)', () => {
+    const p = planSendingDomains(
+      {
+        provider: 'cloudflare',
+        candidates: [{ address: 'a@x.ca', domain: 'x.ca', source: 'config' }],
+      },
+      new Map(),
+    );
+    expect(p.domains[0]!.onboard.action).toBe('blocked');
+  });
+});
+
+describe('proposeSender', () => {
+  test('puts noreply on a send. subdomain, never the apex', () => {
+    expect(proposeSender('https://www.acme.ca/')).toBe('noreply@send.acme.ca');
+    expect(proposeSender('acme.ca')).toBe('noreply@send.acme.ca');
+  });
+  test('does not stack send. prefixes, and refuses a bare label', () => {
+    expect(proposeSender('https://send.acme.ca')).toBe('noreply@send.acme.ca');
+    expect(proposeSender('localhost')).toBeUndefined();
+    expect(proposeSender(undefined)).toBeUndefined();
   });
 });

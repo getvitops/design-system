@@ -14,6 +14,14 @@ import config from './vitops.json' with { type: 'json' };
 // "EmDash plugin as the design-system editing surface".
 const organizationName = resolveOrganizationName(config) ?? 'My EmDash Site';
 
+// One sender for everything this site emails: form notifications read
+// site.notifications.email.from, and so do magic-link sign-in and invites below.
+// `vitops setup all` writes it (noreply@send.<your-domain>) and onboards that domain.
+const senderEmail =
+  typeof config.site?.notifications?.email === 'object'
+    ? config.site.notifications.email.from
+    : undefined;
+
 // Hosting seam: adapter + EmDash database/storage for the configured target.
 // Default 'cloudflare' (Workers + D1 + R2 — see wrangler.jsonc / src/worker.ts).
 // To move to a Node host (VPS / docker-compose / k8s) later:
@@ -70,6 +78,11 @@ export default defineConfig({
       // AGENTS.md's "EmDash plugin as the design-system editing surface".
       // Until then the live half still works; only the sync half is skipped.
       //
+      // legal: true adds the "Legal pages" admin page and dashboard notice for the privacy policy,
+      // terms, cookie notice and accessibility statement that src/pages/[...slug].astro renders
+      // from site.legal in vitops.json. Each shows a review notice until an admin marks it
+      // reviewed there; an EmDash page at the same slug overrides the generated one.
+      //
       // cloudflareEmail sends magic-link sign-in, invites and account recovery
       // through Cloudflare Email Sending (the EMAIL binding in wrangler.jsonc).
       // Magic link is how an editor gets into a site whose database was copied
@@ -77,14 +90,18 @@ export default defineConfig({
       // registered on, so a dev database refreshed from prod
       // (the sync-dev workflow) would otherwise lock everyone out of dev. The
       // cloned users already exist, so the same email signs in on both origins.
-      // `from` must be on a domain onboarded with Cloudflare Email Sending —
-      // `npx vitops email setup send.<your-domain>` — and is usually the
-      // subdomain, not the apex (see AGENTS.md's "Sender-domain onboarding").
-      // Without it, magic link answers "Email is not configured".
+      // `from` is site.notifications.email.from in vitops.json, and must be on a
+      // domain onboarded with Cloudflare Email Sending (`vitops setup all`, or
+      // `vitops email setup`) — usually the `send.` subdomain, not the apex (see
+      // AGENTS.md's "Sender-domain onboarding"). Without it, magic link answers
+      // "Email is not configured".
       plugins: [
-        vitopsEmdash({ designSystemEditor: { config } }),
+        vitopsEmdash({ designSystemEditor: { config }, legal: true }),
         cloudflareEmail({
-          from: { email: 'cms@send.my-emdash-site.example.com', name: organizationName },
+          from: {
+            email: senderEmail ?? 'cms@send.my-emdash-site.example.com',
+            name: organizationName,
+          },
         }),
       ],
       // 1.0's runtime migration mode defaults to 'auto' (apply pending core
@@ -123,7 +140,9 @@ export default defineConfig({
       // iframe; this writes it, with its manifest, editor.js and editor.css, without loading
       // the editor on public pages.
       editorManifest: true,
-      site: { input: 'vitops.json' },
+      // The environment this build is for: the deploy workflow sets VITOPS_SITE_ENV=stage for the
+      // stage worker, so its URL, robots, Turnstile key and analytics come from environments.stage.
+      site: { input: 'vitops.json', siteEnv: process.env.VITOPS_SITE_ENV ?? 'production' },
     }),
   ],
 });
