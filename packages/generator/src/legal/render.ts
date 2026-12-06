@@ -25,7 +25,7 @@
  * already solves escaping and void elements — this module maps to `ContentNode`
  * and stops there.
  */
-import { nodesToHtml, type ContentNode } from '@getvitops/utils';
+import { nodesToHtml, type ContentNode } from '@getvitops/utils/content';
 import { safeHref } from '@getvitops/utils/url';
 
 export interface Span {

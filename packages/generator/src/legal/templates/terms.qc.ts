@@ -16,7 +16,7 @@ import { bullets, QC_REVIEW_NOTICE, REVIEW_NOTICE, updatedLine } from './shared.
 
 export function termsQc(v: PolicyVars): string {
   return `# Terms of Use
-${updatedLine(v)}
+${updatedLine(v.termsLastUpdated)}
 ${REVIEW_NOTICE}
 ${QC_REVIEW_NOTICE}
 

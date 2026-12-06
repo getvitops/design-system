@@ -17,6 +17,10 @@ import {
   parseImpacts,
   pathsFromSeed,
   isSitemapIndex,
+  legalReviewFromHtml,
+  robotsDisagreements,
+  robotsMetaNoindex,
+  robotsTxtBlocks,
   pathsFromSitemapLocs,
   planPages,
   sitemapLocs,
@@ -366,5 +370,76 @@ describe('contrast toggle (G174)', () => {
       toggle: false,
     });
     expect(renderPageMarkdown(missing, budgets)).toMatch(/Contrast toggle: \*\*missing\*\*/);
+  });
+});
+
+describe('legal review state', () => {
+  const page = (state?: string | null) =>
+    auditedPage('/privacy', 'http://x/privacy', 200, ok, [], DEFAULT_BUDGETS, undefined, state);
+
+  it('is recorded from a generated legal page, and ignored for anything else', () => {
+    expect(page('pending').legalReview).toBe('pending');
+    expect(page('changed').legalReview).toBe('changed');
+    expect(page('reviewed').legalReview).toBe('reviewed');
+    expect(page(null)).not.toHaveProperty('legalReview');
+    expect(page('bogus')).not.toHaveProperty('legalReview');
+  });
+
+  it('warns in the report but never fails the page', () => {
+    for (const state of ['pending', 'changed']) {
+      const p = page(state);
+      expect(p.failures).toEqual([]);
+      expect(renderPageMarkdown(p, DEFAULT_BUDGETS)).toContain(`Legal review: **${state}**`);
+    }
+    expect(renderPageMarkdown(page('reviewed'), DEFAULT_BUDGETS)).toContain(
+      'Legal review: reviewed.',
+    );
+  });
+});
+
+describe('legalReviewFromHtml', () => {
+  it('reads the state a generated legal page declares', () => {
+    for (const s of ['pending', 'changed', 'reviewed'])
+      expect(
+        legalReviewFromHtml(
+          `<article class="legal" data-legal-doc="privacy" data-legal-review="${s}">`,
+        ),
+      ).toBe(s);
+  });
+  it('is undefined for any other page, and for an unknown value', () => {
+    expect(legalReviewFromHtml('<article class="legal">')).toBeUndefined();
+    expect(legalReviewFromHtml('<p data-legal-review="maybe">')).toBeUndefined();
+    expect(legalReviewFromHtml('<p>data-legal-review="reviewed"</p>')).toBeUndefined();
+  });
+});
+
+describe('robots agreement', () => {
+  it('reads a blocking robots.txt only under User-agent: *', () => {
+    expect(robotsTxtBlocks('User-agent: *\nDisallow: /\n')).toBe(true);
+    expect(robotsTxtBlocks('User-agent: *\nAllow: /\nDisallow: /admin\n')).toBe(false);
+    expect(robotsTxtBlocks('User-agent: Googlebot\nDisallow: /\n')).toBe(false);
+    expect(robotsTxtBlocks('# Disallow: /\nUser-agent: *\nAllow: /')).toBe(false);
+  });
+  it('reads noindex from the robots meta only', () => {
+    expect(robotsMetaNoindex('<meta name="robots" content="noindex, nofollow">')).toBe(true);
+    expect(robotsMetaNoindex('<meta content="noindex" name=robots>')).toBe(true);
+    expect(robotsMetaNoindex('<meta name="robots" content="index,follow">')).toBe(false);
+    expect(robotsMetaNoindex('<meta name="description" content="noindex">')).toBe(false);
+  });
+  it('is empty when the config, the file and the tag agree, and names each disagreement', () => {
+    const blocked = {
+      txt: 'User-agent: *\nDisallow: /',
+      html: '<meta name="robots" content="noindex">',
+    };
+    expect(robotsDisagreements({ expectBlocked: true, ...blocked })).toEqual([]);
+    expect(robotsDisagreements({ expectBlocked: true, txt: null, html: null })).toEqual([]);
+    const open = robotsDisagreements({
+      expectBlocked: true,
+      txt: 'User-agent: *\nAllow: /',
+      html: '<meta name="robots" content="noindex">',
+    });
+    expect(open).toHaveLength(2);
+    expect(open[0]).toContain('robots.txt allows crawling');
+    expect(open[1]).toContain('while');
   });
 });

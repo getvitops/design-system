@@ -14,8 +14,9 @@
 import { derivePolicyVars, type PolicyVars } from './derive.ts';
 import { parseMarkdown, toContentNodes, toHtmlFragment, toPortableText } from './render.ts';
 import { DOC_ORDER, DOC_SLUGS, TEMPLATES, type LegalDoc } from './templates/index.ts';
+import { QC_REVIEW_NOTICE, REVIEW_NOTICE } from './templates/shared.ts';
 import type { Config } from '../config.ts';
-import type { ContentNode } from '@getvitops/utils';
+import type { ContentNode } from '@getvitops/utils/content';
 
 export type LegalOutput = 'md' | 'html' | 'portable-text';
 
@@ -64,6 +65,26 @@ export function renderNodes(cfg: Config, doc: LegalDoc): ContentNode[] {
 }
 
 /**
+ * A document's markdown with the generator's review banners removed: what a person actually
+ * signs off on. The banners say "have this reviewed", so they are not part of the thing reviewed,
+ * and a review state bound to a hash of the body must not change because the banner is shown or
+ * hidden. Removal is by exact match on the two exported constants, so a template that rewords a
+ * banner without updating them fails `legal.test.ts` rather than leaving the banner in the hash.
+ */
+export function renderBody(cfg: Config, doc: LegalDoc, vars?: PolicyVars): string {
+  return renderMarkdown(cfg, doc, vars)
+    .split('\n')
+    .filter((line) => line !== REVIEW_NOTICE && line !== QC_REVIEW_NOTICE)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+/** {@link renderBody} as a `ContentNode` tree, ready for `nodesToHtml`. */
+export function renderBodyNodes(cfg: Config, doc: LegalDoc): ContentNode[] {
+  return toContentNodes(parseMarkdown(renderBody(cfg, doc)));
+}
+
+/**
  * Every enabled legal document, keyed by output path.
  *
  * Documents are keyed by filename (`privacy-policy.md`) rather than by document
@@ -105,4 +126,5 @@ export type { KnownProcessorKey, Processor, ProcessorStorage } from './providers
 export { parseMarkdown, toContentNodes, toHtmlFragment, toPortableText } from './render.ts';
 export type { Block, Span } from './render.ts';
 export { DOC_ORDER, DOC_SLUGS, LEGAL_PATHS, TEMPLATES } from './templates/index.ts';
+export { QC_REVIEW_NOTICE, REVIEW_NOTICE } from './templates/shared.ts';
 export type { DocSet, LegalDoc } from './templates/index.ts';

@@ -126,3 +126,6 @@ export function partAttrs(
   }
   return fromParts ?? {};
 }
+
+/** Re-exported so Worker code can render a ContentNode tree without the parse5-backed `html.ts`. */
+export { nodesToHtml } from './html-render.ts';

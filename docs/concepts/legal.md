@@ -110,11 +110,29 @@ jurisdiction.**
 | **any stack** | `vitops legal [--doc <name>] [--format md\|html\|portable-text] [--out <dir>]` — stdout without `--out`. Hugo, Eleventy or a hand-built WordPress theme need no integration code. |
 | **WordPress** | `generate({ site })` also emits `dist/legal/*.html`; `[vitops_legal doc="privacy"]` renders one. `doc` is matched against a fixed allowlist, because it lands in a filesystem read. |
 | **Astro** | `vitops({ legal: { input, out } })` — a sibling of `css`, not a widening of it. Regenerates on config change; writes markdown to a content collection. No route injection. |
-| **EmDash** | `--format portable-text`, pasted into the admin. |
+| **EmDash** | Nothing to paste. `<LegalPage>` renders each enabled document at its route (`/privacy`, `/terms`, `/cookies`, `/accessibility`) from `site.legal` on every request; a page created at the same slug in the admin replaces it. Review is tracked in the admin (below). |
 
 The CLI is the load-bearing one: it is the surface every consumer has regardless of stack.
 
 ## The review banner
 
-Every document opens with a **non-optional** review banner. These are rendered from a template
-by a build tool; the one failure mode with real consequences is a consumer publishing one as-is.
+Every generated file opens with a **non-optional** review banner. These are rendered from a
+template by a build tool; the one failure mode with real consequences is a consumer publishing one
+as-is.
+
+## Review on EmDash
+
+On EmDash the banner is replaced by a **review state**, kept per document by the plugin
+(`vitopsEmdash({ legal: true })`) and bound to the text, not to a click:
+
+| State | Public page | Admin |
+| --- | --- | --- |
+| **Not reviewed** | A warning notice above the text; `data-legal-review="pending"` | Dashboard notice; **Legal pages** lists it |
+| **Reviewed** | The notice goes; a quiet "Last reviewed {date}" line replaces it; `data-legal-review="reviewed"` | Reviewed {date} by {person} |
+| **Changed since review** | The notice returns; `data-legal-review="changed"` | Flagged until reviewed again |
+
+**Mark reviewed** (admin only) stores a SHA-256 of the document body, banners excluded. Change the
+config so the document reads differently and the hash no longer matches, so the page is not
+"reviewed" any more. The button sends the hash of the text it showed, and the server refuses (409) if
+the document changed in the meantime. `vitops audit` reports each page's state, and
+`vitops setup domain --check` reads it from the live site; both warn and neither fails.

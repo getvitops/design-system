@@ -48,12 +48,17 @@ export default defineConfig({
     // turns a design system into CSS, with the Node-only parts injected by `generate.ts`) so a
     // browser or Worker can regenerate the token layers from an edited config. Published as
     // `@getvitops/generator/preview`; `preview-worker-safe.test.ts` holds it to no `node:*`.
+    //
+    // `src/legal/index.ts` is a sixth: `generateLegal`/`renderNodes`-style rendering is pure (config in,
+    // document out) and the EmDash plugin renders the legal pages at request time in a Worker.
+    // Published as `@getvitops/generator/legal`; `legal-worker-safe.test.ts` holds it to no `node:*`.
     entry: [
       'src/index.ts',
       'src/config.ts',
       'src/tokens.ts',
       'src/icons-sprite.ts',
       'src/preview.ts',
+      'src/legal/index.ts',
     ],
     outDir: 'dist',
     format: ['es'],

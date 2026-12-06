@@ -22,28 +22,7 @@
  * law).
  */
 import { list, type PolicyVars } from '../derive.ts';
-import { bullets, link, REVIEW_NOTICE, updatedLine } from './shared.ts';
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/** `2026-11-12` → `November 12, 2026`. A reader should not have to parse ISO 8601. */
-function longDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return y && m && d ? `${MONTHS[m - 1]} ${d}, ${y}` : iso;
-}
+import { bullets, link, longDate, REVIEW_NOTICE, updatedLine } from './shared.ts';
 
 /**
  * Config text lands inside markdown that has no escaping, so strip what the renderer would read as
@@ -209,7 +188,7 @@ Our accessibility policies are available on request. Contact us in any of the wa
     .join(' ');
 
   return `# Accessibility Statement
-${updatedLine({ lastUpdated: a.lastUpdated ? longDate(a.lastUpdated) : undefined })}
+${updatedLine(a.lastUpdated)}
 ${REVIEW_NOTICE}
 
 ## Our commitment

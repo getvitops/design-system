@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { DESIGN_SAVE_PATH, DESIGN_TAG, designSavePurge } from './cache.ts';
+import { LEGAL_ROUTE_PATH, LEGAL_TAG } from './legal-constants.ts';
 
 interface Run {
   method?: string;
@@ -27,9 +28,17 @@ describe('designSavePurge', () => {
     expect(invalidate).toHaveBeenCalledWith({ tags: [DESIGN_TAG] });
   });
 
+  it('invalidates only the legal tag after a successful review', async () => {
+    const invalidate = vi.fn();
+    await run({ path: LEGAL_ROUTE_PATH, cache: { enabled: true, invalidate } });
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(invalidate).toHaveBeenCalledWith({ tags: [LEGAL_TAG] });
+  });
+
   it.each<[string, Run]>([
     ['a failed save', { status: 400 }],
     ['a read', { method: 'GET' }],
+    ['a failed review', { path: LEGAL_ROUTE_PATH, status: 409 }],
     ['another route', { path: '/_emdash/api/plugins/vitops/tones' }],
   ])('does not invalidate for %s', async (_name, opts) => {
     const invalidate = vi.fn();

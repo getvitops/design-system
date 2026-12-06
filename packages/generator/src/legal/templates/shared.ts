@@ -6,8 +6,6 @@
  * ends up asserting something that isn't true of the body of law it claims to
  * follow. Formatting helpers belong here; sentences almost never do.
  */
-import type { PolicyVars } from '../derive.ts';
-
 /**
  * The banner every generated document opens with.
  *
@@ -39,12 +37,35 @@ export function bullets(items: string[]): string {
   return items.map((item) => `- ${item}`).join('\n');
 }
 
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** `2026-11-12` → `November 12, 2026`. A reader should not have to parse ISO 8601. */
+export function longDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return y && m && d ? `${MONTHS[m - 1]} ${d}, ${y}` : iso;
+}
+
 /**
- * Taken from config rather than the clock, so a rebuild of an unchanged config
- * produces a byte-identical document.
+ * The "Last updated" line every document carries, in one format. Taken from config rather than the
+ * clock, so a rebuild of an unchanged config produces a byte-identical document. Each document
+ * passes its OWN date: the privacy policy's date on a terms page would say the terms changed when
+ * they had not.
  */
-export function updatedLine(v: Pick<PolicyVars, 'lastUpdated'>): string {
-  return v.lastUpdated ? `\nLast updated: ${v.lastUpdated}\n` : '';
+export function updatedLine(iso: string | null | undefined): string {
+  return iso ? `\nLast updated: ${longDate(iso)}\n` : '';
 }
 
 /**
@@ -59,4 +80,9 @@ export function link(label: string, url: string): string {
   const text = label.replace(/[[\]]/g, '').trim();
   const href = url.trim().replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29');
   return `[${text}](${href})`;
+}
+
+/** A bare URL as a link, labelled without its scheme (`example.com/privacy`). */
+export function urlLink(url: string): string {
+  return link(url.replace(/^https?:\/\//i, '').replace(/\/$/, ''), url);
 }

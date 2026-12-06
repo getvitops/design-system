@@ -11,11 +11,11 @@
  * cookie table does not.
  */
 import { list, type PolicyVars } from '../derive.ts';
-import { bullets, REVIEW_NOTICE, updatedLine } from './shared.ts';
+import { bullets, REVIEW_NOTICE, updatedLine, urlLink } from './shared.ts';
 
 export function cookiesCa(v: PolicyVars): string {
   return `# Cookie Notice
-${updatedLine(v)}
+${updatedLine(v.cookiesLastUpdated)}
 ${REVIEW_NOTICE}
 
 This notice explains how ${v.businessName} uses cookies and similar technologies on ${v.url} (the "Site"). It supplements our Privacy Policy.
@@ -92,7 +92,7 @@ ${bullets(
       // is a matched pair of underscores, which a downstream renderer turns into
       // emphasis and eats the names.
       `**${p.name}** (${p.purpose}) — ${(p.cookies ?? []).map((c) => `\`${c}\``).join(', ')}${
-        p.privacyUrl ? `. Privacy policy: ${p.privacyUrl}` : ''
+        p.privacyUrl ? `. Privacy policy: ${urlLink(p.privacyUrl)}` : ''
       }`,
   ),
 )}

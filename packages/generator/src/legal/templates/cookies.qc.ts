@@ -14,7 +14,7 @@ import { bullets, QC_REVIEW_NOTICE, REVIEW_NOTICE, updatedLine } from './shared.
 
 export function cookiesQc(v: PolicyVars): string {
   return `# Cookie Notice
-${updatedLine(v)}
+${updatedLine(v.cookiesLastUpdated)}
 ${REVIEW_NOTICE}
 ${QC_REVIEW_NOTICE}
 

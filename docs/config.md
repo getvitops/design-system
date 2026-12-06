@@ -292,7 +292,9 @@ Domains to onboard as Google Search Console *domain properties* via `vitops sear
 Deploy environments (production, dev, …): URL, API origin, analytics toggle, robots policy, active A/B variant.
 
 - `<name>` (object)
-  - `url` (string, required) — Public origin of this environment.
+  - `url` (string, required) — Target origin of this environment: the domain it is (or will be) served on. May name a domain the site does not control yet.
+  - `defaultUrl` (string) — The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops setup hosting`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.
+  - `onDomain` (boolean) — Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops setup domain` flips it at cutover.
   - `api` (string) — API origin, when different from `url`.
   - `analytics` (boolean) — Whether analytics fire in this environment.
   - `ads` (boolean) — Whether `site.ads` pixels fire in this environment. Defaults to `analytics`, then true — a preview deployment sending pageviews is survivable, one firing conversion pixels is not, so this can be turned off on its own.
@@ -663,6 +665,7 @@ Security integrations (bot protection).
 
 - `turnstile` (object)
   - `siteKey` (string) — Cloudflare Turnstile site key (public).
+  - `required` (boolean) — Whether a form post with no valid Turnstile token is refused (default `true`). The form then tells a visitor whose spam check cannot load that it cannot be sent right now, with a retry and the organization's phone and email, instead of promising a send the server will reject. `false` lets a visitor with no JavaScript (or a blocked check) still submit, at the price that a bot can omit the token and is held only by the honeypot, origin and rate checks.
 
 ### `legal` *(optional)*
 
@@ -736,6 +739,7 @@ Legal pages: which documents exist, where they live, and the facts the generated
   - `reviewCadence` (annually | semi-annually | quarterly) — How often the statement is reviewed.
 - `cookieConsent` (object)
   - `enabled` (boolean, required)
+  - `lastUpdated` (string) — When the cookie notice last changed, printed on that page. Its own date: the privacy policy and terms each carry theirs.
   - `type` (opt-in | opt-out) — Consent model.
   - `position` (top | bottom | center)
   - `categories` (array of string)
@@ -780,3 +784,10 @@ How the site is built and deployed (platform, commands, output directory) — in
 - `type` (string)
 - `repo` (string) — `owner/name` of this site's GitHub repository. Read by the EmDash design-system-editor plugin route to auto-commit a client's admin edit back to `branch` — see AGENTS.md's "EmDash plugin as the design-system editing surface" section. Absent means that sync is skipped (the live override still applies); nothing else in this toolchain reads it today.
 - `branch` (string) — Branch the design-system-editor sync commits to. Default `"dev"` — never `main`/production directly; a commit here still needs this repo's own `promote` PR + admin approval to reach production, the same gate every other change goes through.
+
+### `lint` *(optional)*
+
+Exemptions for `vitops lint`: file globs to skip and class names the site defines itself. A single deliberate exception belongs in an inline `vitops-lint-ignore` comment instead.
+
+- `ignore` (array of string) — File globs (relative to where `vitops lint` runs, e.g. `src/vendor/**`) that the linter skips entirely.
+- `allowClasses` (array of string) — Class names the site defines itself (hand-written CSS, a third-party library) that the linter must not report as unresolvable.

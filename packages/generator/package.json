@@ -37,6 +37,10 @@
       "types": "./dist/preview.d.mts",
       "import": "./dist/preview.mjs"
     },
+    "./legal": {
+      "types": "./dist/legal/index.d.mts",
+      "import": "./dist/legal/index.mjs"
+    },
     "./icons-sprite": {
       "types": "./dist/icons-sprite.d.mts",
       "import": "./dist/icons-sprite.mjs"

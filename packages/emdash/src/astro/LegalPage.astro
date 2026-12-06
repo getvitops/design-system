@@ -1,0 +1,58 @@
+---
+/**
+ * A generated legal document (`resolveLegalDoc()`), with its review state made visible.
+ *
+ * - **Not reviewed / changed since review:** a warning callout above the text says so, and
+ *   `data-legal-review` carries the same fact for `vitops audit` and `setup domain --check`.
+ * - **Reviewed:** the callout goes and a quiet "Last reviewed" line takes its place.
+ *
+ * The notice is deliberately public. A visitor reading a policy nobody has checked deserves to
+ * know, and so does the owner who has not looked at their own site since launch.
+ *
+ * `.legal` is a hook for a site's own styling; the framework attaches no CSS to it.
+ */
+import { nodesToHtml, t } from '@getvitops/utils/content';
+import type { LegalDocument } from './legal-core.ts';
+import { resolveTone } from './blocks/tone.ts';
+
+interface Props {
+  document: LegalDocument;
+  /** Heading level of the title is fixed by the template (`#`): the page needs no other `h1`. */
+  locale?: string;
+}
+
+const { document, locale = 'en' } = Astro.props;
+const html = nodesToHtml(document.nodes, (v) => t(v, locale, locale));
+const tone = resolveTone('warning');
+const reviewedOn =
+  document.reviewedAt &&
+  new Date(document.reviewedAt).toLocaleDateString('en-CA', { dateStyle: 'long' });
+const notice =
+  document.status === 'changed'
+    ? 'This document has changed since it was last reviewed. Treat it as a draft until it has been reviewed again.'
+    : 'This document was generated from this site’s configuration and has not been reviewed by a person. It is a starting point, not legal advice.';
+---
+
+<article
+  class="legal centered rhythm"
+  data-legal-doc={document.doc}
+  data-legal-review={
+    document.status === 'reviewed'
+      ? 'reviewed'
+      : document.status === 'changed'
+        ? 'changed'
+        : 'pending'
+  }
+>
+  {document.status !== 'reviewed' && (
+    <div class:list={['callout', tone.surface]} style={tone.style || undefined} role="note">
+      <div class="callout__body">
+        <p class="callout__text">{notice}</p>
+      </div>
+    </div>
+  )}
+  <Fragment set:html={html} />
+  {reviewedOn && document.status === 'reviewed' && (
+    <p class="legal__reviewed">Last reviewed {reviewedOn}.</p>
+  )}
+</article>

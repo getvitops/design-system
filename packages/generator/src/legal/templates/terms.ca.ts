@@ -19,7 +19,7 @@ import { bullets, REVIEW_NOTICE, updatedLine } from './shared.ts';
 
 export function termsCa(v: PolicyVars): string {
   return `# Terms of Service
-${updatedLine(v)}
+${updatedLine(v.termsLastUpdated)}
 ${REVIEW_NOTICE}
 
 These terms govern your use of ${v.url} (the "Site"), operated by ${v.businessName} ("we", "us"). By accessing or using the Site, you agree to these terms. If you do not agree to them, please do not use the Site.

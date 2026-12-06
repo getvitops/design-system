@@ -1,0 +1,40 @@
+/**
+ * Site-side lookup for the generated legal pages: which document (if any) is served at a slug,
+ * with its review state read from the plugin's stored records.
+ *
+ * Kept apart from `./legal-core.ts` so that module stays free of `emdash`'s database access (the plugin
+ * route gets its settings from the route context; a page has to ask for them).
+ */
+import { getPluginSetting } from 'emdash';
+import type { LegalDocument, LegalReviewRecords } from './legal-core.ts';
+import { docForPath, legalConfig, legalDocument } from './legal-core.ts';
+import { LEGAL_SETTINGS_KEY } from './legal-constants.ts';
+
+export { LEGAL_TAG } from './legal-constants.ts';
+
+/**
+ * The generated document for this URL slug, or `null` when the slug is not a legal route, the
+ * document is not enabled in `site.legal`, or `config` is a bare design-system.json.
+ *
+ * An EmDash entry at the same slug is the caller's to look up first: an editor-written page wins
+ * over the generated one, which is the escape hatch for a client whose lawyer supplied the text.
+ * A review lookup that cannot run (no database in a unit test or `astro build` prerender) reads as
+ * "nothing reviewed", never as reviewed.
+ */
+export async function resolveLegalDoc(
+  config: unknown,
+  slug: string,
+  options: { siteEnv?: string } = {},
+): Promise<LegalDocument | null> {
+  const cfg = legalConfig(config, options.siteEnv);
+  if (!cfg) return null;
+  const doc = docForPath(cfg, slug);
+  if (!doc) return null;
+  let records: LegalReviewRecords = {};
+  try {
+    records = (await getPluginSetting<LegalReviewRecords>('vitops', LEGAL_SETTINGS_KEY)) ?? {};
+  } catch {
+    // fall through with no records
+  }
+  return legalDocument(cfg, doc, records);
+}

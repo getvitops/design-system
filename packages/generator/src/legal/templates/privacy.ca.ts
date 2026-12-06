@@ -19,11 +19,11 @@
 // ("including", "in the case of") stay in the prose below, where they belong.
 import { list, type PolicyVars } from '../derive.ts';
 import { caslSection } from './casl.ts';
-import { bullets, REVIEW_NOTICE, updatedLine } from './shared.ts';
+import { bullets, REVIEW_NOTICE, updatedLine, urlLink } from './shared.ts';
 
 export function privacyCa(v: PolicyVars): string {
   return `# Privacy Policy
-${updatedLine(v)}
+${updatedLine(v.lastUpdated)}
 ${REVIEW_NOTICE}
 
 This is the privacy policy of ${v.businessName} ("Business"). It summarizes what personal information we collect and how we use and disclose this information.
@@ -122,7 +122,8 @@ function providersSection(v: PolicyVars): string {
 
 ${bullets(
   v.processors.map(
-    (p) => `${p.name}, for ${p.purpose}${p.privacyUrl ? ` (privacy policy: ${p.privacyUrl})` : ''}`,
+    (p) =>
+      `${p.name}, for ${p.purpose}${p.privacyUrl ? ` (privacy policy: ${urlLink(p.privacyUrl)})` : ''}`,
   ),
 )}
 

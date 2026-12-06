@@ -37,6 +37,8 @@ Read `AGENTS.md` in the toolchain repo (and `vitops docs`) for the detail; do no
 
 - **Config records facts; templates own prose.** `packages/generator/src/legal/` renders the privacy policy,
   terms and cookie notice (`vitops legal`). The fix for a wrong policy is a corrected config, not a hand edit.
+  On EmDash they are served at request time and carry a per-document review state (not reviewed, reviewed,
+  changed since review) that an admin sets; never mark one reviewed on the client's behalf.
 - **Jurisdictions:** only `ca` (PIPEDA-oriented) and `qc` (Quebec Law 25) exist today. Nothing for the EU, UK or
   other provinces.
 - **Consent gate:** `<wc-consent>`, `data-consent`, inert `type="text/plain"` tags, banner shown only when

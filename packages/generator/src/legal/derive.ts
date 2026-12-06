@@ -15,7 +15,7 @@
  * Pure: no I/O, no clock. `lastUpdated` comes from the config rather than
  * `Date.now()` so a rebuild produces a byte-identical document.
  */
-import { t } from '@getvitops/utils';
+import { t } from '@getvitops/utils/content';
 import {
   JURISDICTION_COUNTRIES,
   resolvePrivacyContact,
@@ -24,6 +24,7 @@ import {
 } from '../config.ts';
 import { deriveAccessibilityVars, type AccessibilityVars } from './accessibility.ts';
 import { resolveProcessors, type Processor } from './providers.ts';
+import { link } from './templates/shared.ts';
 
 /**
  * The facts every legal template renders from.
@@ -38,7 +39,10 @@ export interface PolicyVars {
   url: string;
   /** Reads after "at": "…contact our Privacy Officer at <this>." */
   mailingAddress: string;
+  /** The privacy policy's own date. Terms and the cookie notice carry theirs below. */
   lastUpdated: string | undefined;
+  termsLastUpdated: string | undefined;
+  cookiesLastUpdated: string | undefined;
   /** Extra retention sentence, when the consumer stated one. */
   retention: string | undefined;
   /** A consumer-supplied governing-law phrase, which wins over the two below. */
@@ -163,8 +167,9 @@ function formatContact(contact: ContactObject | undefined): string {
     ]
       .filter(Boolean)
       .join(', ');
-  if (contact.email && postal) return `${contact.email}, or by mail at ${postal}`;
-  return contact.email ?? postal ?? '';
+  const email = contact.email ? link(contact.email, `mailto:${contact.email}`) : undefined;
+  if (email && postal) return `${email}, or by mail at ${postal}`;
+  return email ?? postal ?? '';
 }
 
 /**
@@ -478,6 +483,8 @@ export function derivePolicyVars(cfg: Config): PolicyVars {
     url: site.domains?.canonical ?? '',
     mailingAddress: formatContact(contact),
     lastUpdated: privacy?.lastUpdated,
+    termsLastUpdated: legal?.termsOfService?.lastUpdated ?? undefined,
+    cookiesLastUpdated: legal?.cookieConsent?.lastUpdated,
     retention: privacy?.retention,
     governingLaw: legal?.termsOfService?.governingLaw,
     governingProvince: expandProvince(address?.addressRegion),

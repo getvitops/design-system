@@ -329,6 +329,7 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
       const page = await context.newPage();
       let violations: AxeViolation[];
       let more: { violations: AxeViolation[]; toggle: boolean } | undefined;
+      let legalReview: string | null = null;
       try {
         await page.goto(url, { waitUntil: 'load' });
         // Let the page settle before axe reads colours. At `load` Chromium can still be running
@@ -345,6 +346,10 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
             )
             .catch(() => undefined);
         await settle();
+        const declared = await page.evaluate(
+          "document.querySelector('[data-legal-review]')?.getAttribute('data-legal-review') ?? null",
+        );
+        legalReview = typeof declared === 'string' ? declared : null;
         const analyze = async () =>
           toViolations(
             await new axe.AxeBuilder({ page }).withTags(opts.axeTags ?? AXE_TAGS).analyze(),
@@ -393,7 +398,9 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
       };
       const run = await lh.default(url, flags);
       const metrics: PageMetrics = run ? toMetrics(run) : { scores: {} };
-      results.push(auditedPage(path, url, httpStatus!, metrics, violations, opts.budgets, more));
+      results.push(
+        auditedPage(path, url, httpStatus!, metrics, violations, opts.budgets, more, legalReview),
+      );
     }
   } finally {
     await browser.close();

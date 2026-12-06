@@ -1,8 +1,15 @@
 ---
-import { getEmDashEntry } from 'emdash';
 import { PortableText } from 'emdash/ui';
-import { VitopsContent, setPageCache } from '@getvitops/emdash/astro';
+import {
+  LEGAL_TAG,
+  LegalPage,
+  VitopsContent,
+  loadEntry,
+  resolveLegalDoc,
+  setPageCache,
+} from '@getvitops/emdash/astro';
 import type { ComponentProps } from 'astro/types';
+import config from '../../vitops.json';
 import Layout from '../layouts/Layout.astro';
 
 // Rendered on demand and cached at the edge: every published entry in `pages` is served at its slug,
@@ -13,22 +20,35 @@ const slug = Astro.params.slug;
 // `home` is served by index.astro at `/`.
 if (!slug || slug === 'home') return Astro.rewrite('/404');
 
-const { entry: page, error, cacheHint } = await getEmDashEntry('pages', slug);
-if (error) throw error;
-setPageCache(Astro, cacheHint);
-if (!page) return Astro.rewrite('/404');
+// `loadEntry` tags the response with the cache hint before returning, even for a missing entry, so
+// publishing that entry purges the cached 404.
+const { entry: page } = await loadEntry(Astro, 'pages', slug);
+
+// No entry at this slug: /privacy, /terms, /cookies and /accessibility are generated from
+// `site.legal` in vitops.json. An entry at the same slug wins, so a client's own text overrides
+// the generated one. Marking a document reviewed in the admin purges the `legal` tag.
+const legal = page ? null : await resolveLegalDoc(config, slug);
+if (legal) setPageCache(Astro, { tags: [LEGAL_TAG] });
+if (!page && !legal) return Astro.rewrite('/404');
 
 // `page.data` is typed `unknown` until `.emdash/types.ts` is generated from a
 // running site (`pnpm dev`, then `emdash types`), so a fresh scaffold would fail
 // `astro check`; the cast keeps it passing both before and after, where the
 // generated type is already `string`.
-const title = page.data.title as string | undefined;
+const title = (page?.data.title as string | undefined) ?? legal?.title;
 // Same reason for the body: truthiness narrows `unknown` to `{}`, which `<PortableText>`
 // rejects. The cast names the prop's own type, so it stays correct once types exist.
-const content = page.data.content as ComponentProps<typeof PortableText>['value'];
+const content = page?.data.content as ComponentProps<typeof PortableText>['value'];
 ---
 
 <Layout title={title}>
-  <h1 class="centered">{title}</h1>
-  {content && <VitopsContent value={content} />}
+  {legal ? (
+    // The generated document opens with its own <h1>.
+    <LegalPage document={legal} />
+  ) : (
+    <>
+      <h1 class="centered">{title}</h1>
+      {content && <VitopsContent value={content} />}
+    </>
+  )}
 </Layout>
