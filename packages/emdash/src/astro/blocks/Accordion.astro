@@ -1,12 +1,12 @@
 ---
 /**
- * A group of native `<details>` — no JS at any tier. `exclusive` gives every item the
- * same `name`, which the platform turns into "opening one closes the others". The name
- * comes from the block's `_key`, so two accordions on a page never close each other.
+ * Thin adapter over `@getvitops/astro`'s `<Accordion />`: native `<details>`, no JS. `exclusive`
+ * gives every item a `name` taken from the block's `_key`, so two accordions on a page never close
+ * each other. `schema` (opt-in) adds the `FAQPage` JSON-LD.
  */
-import FAQ from '@getvitops/astro/schemas/FAQ.astro';
-import RichBody from './RichBody.astro';
-import { bodyBlocks, bodyPlainText, resolveBlockValue, rows, text } from './value.ts';
+import Accordion from '@getvitops/astro/components/Accordion.astro';
+import { rootAttrs } from './attrs.ts';
+import { resolveBlockValue, rows, text } from './value.ts';
 
 interface Value {
   _key?: string;
@@ -16,43 +16,18 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
-const items = rows<Record<string, unknown>>(value.items)
-  .map((row) => ({
-    summary: text(row.summary),
-    body: row.body,
-    blocks: bodyBlocks(row.body),
-    open: Boolean(row.open),
-  }))
-  .filter((item) => item.summary);
-// Opt-in: Google limits FAQ rich results to government and health sites, so marking up every
-// accordion would be a promise most sites cannot use. The answer is the body as plain text.
-const faqItems = value.schema
-  ? items.map((item) => ({
-      question: item.summary,
-      answer: bodyPlainText(item.blocks),
-    }))
-  : [];
+const items = rows<Record<string, unknown>>(value.items).map((row) => ({
+  summary: text(row.summary),
+  body: text(row.body),
+  open: Boolean(row.open),
+}));
 const { spriteBase = '/vitops' } = Astro.props as { spriteBase?: string };
-const sprite = `${spriteBase}/icons.svg`;
-const group = value.exclusive ? `accordion-${value._key ?? 'group'}` : undefined;
-import { rootAttrs } from './attrs.ts';
 ---
 
-{faqItems.length > 0 && <FAQ items={faqItems} />}
-{items.length > 0 && (
-  <div {...rootAttrs(value, ['accordion'])}>
-    {items.map((item) => (
-      <details name={group} open={item.open}>
-        <summary>
-          <span>{item.summary}</span>
-          <span class="icon details-icon" aria-hidden="true">
-            <svg>
-              <use href={`${sprite}#icon-chevron-down`} />
-            </svg>
-          </span>
-        </summary>
-        <RichBody text={item.body} />
-      </details>
-    ))}
-  </div>
-)}
+<Accordion
+  items={items}
+  name={value.exclusive ? `accordion-${value._key ?? 'group'}` : undefined}
+  schema={Boolean(value.schema)}
+  spriteBase={spriteBase}
+  {...rootAttrs(value)}
+/>

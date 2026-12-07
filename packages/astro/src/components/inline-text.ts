@@ -4,7 +4,8 @@
  * A repeater sub-field or a block's text field is a plain string, so it cannot hold a link node;
  * this is the least syntax that lets an editor write one. Every `href` goes through `safeHref`, and
  * an unsafe one degrades to its label as plain text. Anything else, HTML included, stays literal
- * text, which the template escapes. `<InlineText>` renders the runs.
+ * text, which the template escapes. `<InlineText>` renders the runs, and `<TextBody>` a multiline
+ * field as paragraphs and lists of them (`bodyBlocks()`).
  */
 import { safeHref } from '@getvitops/utils/url';
 
@@ -41,4 +42,41 @@ function strongRuns(source: string): Run[] {
   }
   if (last < source.length) runs.push({ text: source.slice(last) });
   return runs;
+}
+
+/** One block of a multiline body: a paragraph, or a list whose items are lines. */
+export type BodyBlock = { kind: 'p'; text: string } | { kind: 'ul' | 'ol'; items: string[] };
+
+/**
+ * A multiline field as paragraphs and lists. Blank lines separate blocks; a block whose every line
+ * starts `- ` or `* ` is a bullet list, one whose every line starts `1. ` (any number) is a
+ * numbered list, and anything else is a paragraph (its lines joined by a space). Each text is for
+ * `linkRuns()`, so links and `**bold**` work in all of them and nothing is HTML.
+ */
+export function bodyBlocks(input: unknown): BodyBlock[] {
+  const source = typeof input === 'string' ? input.trim() : '';
+  return source
+    .split(/\n\s*\n/)
+    .map((chunk) => chunk.trim())
+    .filter(Boolean)
+    .map((chunk): BodyBlock => {
+      const lines = chunk
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.every((l) => /^[-*] +\S/.test(l)))
+        return { kind: 'ul', items: lines.map((l) => l.replace(/^[-*] +/, '')) };
+      if (lines.every((l) => /^\d+[.)] +\S/.test(l)))
+        return { kind: 'ol', items: lines.map((l) => l.replace(/^\d+[.)] +/, '')) };
+      return { kind: 'p', text: lines.join(' ') };
+    });
+}
+
+/** A body as plain text, for structured data: links and bold flattened, list items joined. */
+export function bodyPlainText(blocks: BodyBlock[]): string {
+  const flat = (t: string) =>
+    linkRuns(t)
+      .map((r) => r.text)
+      .join('');
+  return blocks.map((b) => (b.kind === 'p' ? flat(b.text) : b.items.map(flat).join(' '))).join(' ');
 }

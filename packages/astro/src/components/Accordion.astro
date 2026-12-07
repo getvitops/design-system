@@ -1,0 +1,69 @@
+---
+/**
+ * `<Accordion items={[{ summary: 'Do you work weekends?', body: 'Yes, by appointment.' }]} />`
+ *
+ * A group of native `<details>` on the framework's `.accordion` pattern: no JS at any tier. Each
+ * `body` is a multiline string (`<TextBody>`: paragraphs, `- ` lists, links, bold); `open` starts an
+ * item open. `name` gives every item the same `name`, which the platform turns into "opening one
+ * closes the others"; make it unique per page, or two accordions close each other.
+ *
+ * `schema` emits `FAQPage` JSON-LD from the same items, the answer as plain text. Off by default:
+ * Google limits FAQ rich results to government and health sites. The chevron is the sprite's
+ * `chevron-down`, read from `<spriteBase>/icons.svg` (default `/vitops`).
+ */
+import type { HTMLAttributes } from 'astro/types';
+import FAQ from '../schemas/FAQ.astro';
+import { bodyBlocks, bodyPlainText } from './inline-text.ts';
+import TextBody from './TextBody.astro';
+
+export interface AccordionItem {
+  summary: string;
+  body?: string;
+  open?: boolean;
+}
+
+export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
+  items: AccordionItem[];
+  /** Shared `<details name>`: opening one item closes the others. */
+  name?: string | undefined;
+  schema?: boolean;
+  spriteBase?: string;
+  class?: string;
+}
+
+const {
+  items,
+  name,
+  schema = false,
+  spriteBase = '/vitops',
+  class: className,
+  ...rest
+} = Astro.props;
+const shown = items.filter((item) => item.summary);
+const faqItems = schema
+  ? shown.map((item) => ({
+      question: item.summary,
+      answer: bodyPlainText(bodyBlocks(item.body)),
+    }))
+  : [];
+const sprite = `${spriteBase}/icons.svg`;
+---
+
+{faqItems.length > 0 && <FAQ items={faqItems} />}
+{shown.length > 0 && (
+  <div {...rest} class:list={['accordion', className]}>
+    {shown.map((item) => (
+      <details name={name} open={item.open}>
+        <summary>
+          <span>{item.summary}</span>
+          <span class="icon details-icon" aria-hidden="true">
+            <svg>
+              <use href={`${sprite}#icon-chevron-down`} />
+            </svg>
+          </span>
+        </summary>
+        <TextBody text={item.body} />
+      </details>
+    ))}
+  </div>
+)}

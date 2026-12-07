@@ -1,0 +1,42 @@
+---
+/**
+ * `<TextBody text={"First paragraph.\n\n- one\n- two"} />`
+ *
+ * A multiline string as paragraphs and lists (`bodyBlocks()`): blank lines separate blocks, `- `
+ * lines make a bullet list and `1. ` lines a numbered one, with `[label](url)` links and `**bold**`
+ * inside each (`<InlineText>`). No `set:html`, so text from an editor or a config cannot inject
+ * markup. Block output: put it where paragraphs may go.
+ */
+import InlineText from './InlineText.astro';
+import { bodyBlocks } from './inline-text.ts';
+
+export interface Props {
+  text: unknown;
+}
+
+const blocks = bodyBlocks(Astro.props.text);
+---
+
+{blocks.map((block) =>
+  block.kind === 'p' ? (
+    <p>
+      <InlineText text={block.text} />
+    </p>
+  ) : block.kind === 'ul' ? (
+    <ul>
+      {block.items.map((item) => (
+        <li>
+          <InlineText text={item} />
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <ol>
+      {block.items.map((item) => (
+        <li>
+          <InlineText text={item} />
+        </li>
+      ))}
+    </ol>
+  ),
+)}

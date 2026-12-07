@@ -100,44 +100,14 @@ export function outlineTag(
 
 // The inline-markup runs live in `@getvitops/astro` (`<InlineText>`), so a component outside EmDash
 // renders an editor's text the same way; re-exported for the block adapters.
-import { linkRuns, type Run } from '@getvitops/astro/components/inline-text.ts';
-export { linkRuns, type Run };
-
-/** One block of a rich body: a paragraph, or a list whose items are lines. */
-export type BodyBlock = { kind: 'p'; text: string } | { kind: 'ul' | 'ol'; items: string[] };
-
-/**
- * A multiline editor field as paragraphs and lists. Blank lines separate blocks; a block whose
- * every line starts `- ` or `* ` is a bullet list, one whose every line starts `1. ` (any
- * number) is a numbered list, and anything else is a paragraph (its lines joined by a space).
- * Each text is for `linkRuns()`, so links and `**bold**` work in all of them and nothing is HTML.
- */
-export function bodyBlocks(input: unknown): BodyBlock[] {
-  return text(input)
-    .split(/\n\s*\n/)
-    .map((chunk) => chunk.trim())
-    .filter(Boolean)
-    .map((chunk): BodyBlock => {
-      const lines = chunk
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
-      if (lines.every((l) => /^[-*] +\S/.test(l)))
-        return { kind: 'ul', items: lines.map((l) => l.replace(/^[-*] +/, '')) };
-      if (lines.every((l) => /^\d+[.)] +\S/.test(l)))
-        return { kind: 'ol', items: lines.map((l) => l.replace(/^\d+[.)] +/, '')) };
-      return { kind: 'p', text: lines.join(' ') };
-    });
-}
-
-/** A rich body as plain text, for structured data: links and bold flattened, list items joined. */
-export function bodyPlainText(blocks: BodyBlock[]): string {
-  const flat = (t: string) =>
-    linkRuns(t)
-      .map((r) => r.text)
-      .join('');
-  return blocks.map((b) => (b.kind === 'p' ? flat(b.text) : b.items.map(flat).join(' '))).join(' ');
-}
+import {
+  bodyBlocks,
+  bodyPlainText,
+  linkRuns,
+  type BodyBlock,
+  type Run,
+} from '@getvitops/astro/components/inline-text.ts';
+export { bodyBlocks, bodyPlainText, linkRuns, type BodyBlock, type Run };
 
 /**
  * A heading with accent marks: `Two services. *One team.*` → the starred run is `accent`.

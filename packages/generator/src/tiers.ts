@@ -538,8 +538,8 @@ export const TIERS: Record<string, TierEntry> = {
   details: {
     emdash: ['vitops_details', 'vitops_accordion'],
     css: c(['details', 'details-trigger', 'details-icon'], 'patterns/details.css', true),
-    astro: a('Details', 'css'),
-    use: '`<Details>` — or hand-write `<details>`. No JS at either tier; `::details-content` animates in CSS.',
+    astro: [...a('Details', 'css'), ...a('Accordion', 'css')],
+    use: '`<Details>` — or hand-write `<details>`. No JS at either tier; `::details-content` animates in CSS. `<Accordion items={[{ summary, body, open }]} name schema />` is a `.accordion` group of them: `name` makes opening one close the others, `schema` adds `FAQPage` JSON-LD.',
   },
   drawer: {
     css: c(['drawer', 'drawer--start', 'drawer--end'], 'patterns/drawer.css', true),
@@ -636,8 +636,8 @@ export const TIERS: Record<string, TierEntry> = {
   link: {
     emdash: ['vitops_actionLink'],
     css: c(['link', 'skip-link', 'stretched-link', 'raised'], 'patterns/anchor-link.css', true),
-    astro: a('InlineText', 'css'),
-    use: '`<a>` gets it at zero specificity; `.link` for other tags. `<InlineText text="See the [guide](/guide), **today**." />` turns a plain string (an editor field, a config value) into inline text with safe `.link` links and bold, with no `set:html`. `.stretched-link` makes one link cover its positioned ancestor (whole-card click, no JS — but the card text stops being selectable); `.raised` lifts content back above that overlay.',
+    astro: [...a('InlineText', 'css'), ...a('TextBody', 'css')],
+    use: '`<a>` gets it at zero specificity; `.link` for other tags. `<InlineText text="See the [guide](/guide), **today**." />` turns a plain string (an editor field, a config value) into inline text with safe `.link` links and bold, with no `set:html`; `<TextBody text>` does the same for a multiline string, as paragraphs and `- ` / `1. ` lists. `.stretched-link` makes one link cover its positioned ancestor (whole-card click, no JS — but the card text stops being selectable); `.raised` lifts content back above that overlay.',
   },
   badge: {
     emdash: ['vitops_badges'],
@@ -785,7 +785,8 @@ export const TIERS: Record<string, TierEntry> = {
   'pull-quote': {
     css: c(['pull-quote', 'pull-quote__attribution'], 'patterns/pull-quote.css', true),
     emdash: ['vitops_testimonial'],
-    use: '`.pull-quote`. Note the type role `quote` is separate. In EmDash, `vitops_testimonial` is a quote with attribution and optional stars; its `Review` JSON-LD is opt-in, because Google ignores reviews a business writes about itself.',
+    astro: a('Testimonial', 'css'),
+    use: '`.pull-quote`. Note the type role `quote` is separate. `<Testimonial quote author role rating date schema itemName />` is a quote with attribution and optional stars. In EmDash, `vitops_testimonial` is a quote with attribution and optional stars; its `Review` JSON-LD is opt-in, because Google ignores reviews a business writes about itself.',
   },
   breadcrumbs: {
     css: c(['breadcrumbs'], 'patterns/breadcrumbs.css'),

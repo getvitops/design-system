@@ -34,6 +34,7 @@ export default getViteConfig({
       'src/components/steps.container-test.ts',
       'src/components/pricing-badges.container-test.ts',
       'src/components/logos-banner.container-test.ts',
+      'src/components/accordion-testimonial.container-test.ts',
     ],
     environment: 'node',
   },
