@@ -69,6 +69,12 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
   heading level defaults to `h1`, so set a hero's level to `2` on those pages (or let the hero own
   the `h1`). Use `p` for a display heading that is not part of the outline. `vitops emdash build`
   warns on any page without exactly one `<h1>`.
+- **Tables.** EmDash's own table block is for plain data. `vitops_comparison` compares options: the
+  column headings go one per line (the first is the heading over the features, and may be blank), and
+  each row is a feature with its values separated by `|`. A `yes` / `no` (`✓`, `-`, `oui`, `non`)
+  value becomes a mark with "Included" / "Not included" spoken. `highlight` is the recommended
+  option's number. Plan cards with prices and buttons are `vitops_pricing`. A page often uses both:
+  the cards, then the comparison under them.
 - Labels: `badge` is static (status, count, category); `tag` may be editable or dismissable. Don't
   invent `chip` or `pill`. The button class is `btn`.
 

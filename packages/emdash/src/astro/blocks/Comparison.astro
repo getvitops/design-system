@@ -1,0 +1,39 @@
+---
+/**
+ * Thin adapter over `@getvitops/astro`'s `<ComparisonTable />`: the editor's column headings are
+ * one per line, and each row's values are separated by `|`.
+ */
+import ComparisonTable from '@getvitops/astro/components/ComparisonTable.astro';
+import { rootAttrs } from './attrs.ts';
+import { resolveBlockValue, rows, text } from './value.ts';
+
+interface Value {
+  columns?: unknown;
+  rows?: unknown;
+  caption?: string;
+  highlight?: number | string;
+  look?: string;
+}
+
+const value = resolveBlockValue<Value>(Astro.props);
+// `lines()` drops blank lines, but a blank first heading (over the feature column) is meaningful.
+const columns = text(value.columns)
+  .split(/\r?\n/)
+  .map((c) => c.trim());
+while (columns.length && columns.at(-1) === '') columns.pop();
+const body = rows<Record<string, unknown>>(value.rows).map((row) => ({
+  label: text(row.label),
+  cells: text(row.values).split('|'),
+}));
+const highlight = Math.max(0, Math.trunc(Number(value.highlight) || 0));
+---
+
+<ComparisonTable
+  columns={columns}
+  rows={body}
+  caption={text(value.caption) || undefined}
+  highlight={highlight}
+  bordered={value.look === 'bordered'}
+  striped={value.look === 'striped'}
+  {...rootAttrs(value)}
+/>

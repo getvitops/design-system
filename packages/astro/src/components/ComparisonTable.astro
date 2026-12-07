@@ -1,0 +1,102 @@
+---
+/**
+ * `<ComparisonTable caption="Plans" columns={['Feature', 'Basic', 'Pro']} rows={[{ label: 'Support', cells: ['no', 'yes'] }]} highlight={2} />`
+ *
+ * Options as columns, features as rows, on the framework's `.table` pattern inside a
+ * `.table-wrapper`, so a wide table scrolls sideways instead of overflowing the page. The first
+ * column holds the row headers (`<th scope="row">`), so a screen reader announces "Support, Pro" for
+ * a cell rather than a bare value. `columns[0]` heads that column and may be empty.
+ *
+ * A cell of yes / no (`✓`, `-`, `oui`, `non`, see `comparison.ts`) becomes a decorative mark with
+ * "Included" / "Not included" in the page's language beside it, visually hidden. Anything else is
+ * shown as written. `highlight` is the 1-based option column to emphasise (the recommended plan);
+ * its heading also carries "(recommended)" for screen readers, because a background is not
+ * announced. Tier 1: no JS.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+import { comparisonCell, normalizeRows, type ComparisonRow } from './comparison.ts';
+
+export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
+  /** The corner heading, then one heading per option. */
+  columns: string[];
+  rows: ComparisonRow[];
+  /** Shown under the table, and the table's accessible name. */
+  caption?: string;
+  /** 1-based option column to highlight. 0 or unset: none. */
+  highlight?: number;
+  bordered?: boolean;
+  striped?: boolean;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  columns,
+  rows,
+  caption,
+  highlight = 0,
+  bordered = false,
+  striped = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const [corner = '', ...options] = columns.map((c) => c.trim());
+const body = normalizeRows(rows, options.length);
+const highlighted = (i: number) => (highlight === i + 1 ? '' : undefined);
+---
+
+{options.length > 0 && body.length > 0 && (
+  <div {...rest} class:list={['table-wrapper', className]}>
+    <table
+      class:list={[
+        'table',
+        'table--comparison',
+        bordered && 'table--bordered',
+        striped && 'table--striped',
+      ]}
+    >
+      {caption && <caption>{caption}</caption>}
+      <thead>
+        <tr>
+          <th scope="col">{corner}</th>
+          {options.map((option, i) => (
+            <th scope="col" data-highlight={highlighted(i)}>
+              {option}
+              {highlight === i + 1 && <span class="sr-only"> ({ui(locale, 'recommended')})</span>}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {body.map((row) => (
+          <tr>
+            <th scope="row">{row.label}</th>
+            {row.cells.map((raw, i) => {
+              const cell = comparisonCell(raw);
+              return (
+                <td data-highlight={highlighted(i)}>
+                  {cell.kind === 'text' ? (
+                    cell.text
+                  ) : (
+                    <>
+                      <span
+                        class:list={['table__mark', `table__mark--${cell.kind}`]}
+                        aria-hidden="true"
+                      >
+                        {cell.kind === 'yes' ? '✓' : '—'}
+                      </span>
+                      <span class="sr-only">
+                        {ui(locale, cell.kind === 'yes' ? 'included' : 'notIncluded')}
+                      </span>
+                    </>
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}

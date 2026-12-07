@@ -1381,6 +1381,61 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     ],
   },
   {
+    /**
+     * Options as columns, features as rows (plans, packages, "us vs them"). Block Kit has no grid
+     * input, so the columns are one text field (one heading per line) and each row is a repeater
+     * item with its values separated by `|`. EmDash's own table block covers a plain data table.
+     */
+    type: 'vitops_comparison',
+    label: 'Comparison table',
+    placeholder: 'Plans or options side by side, with yes/no per feature',
+    category: 'Sections',
+    fields: [
+      {
+        type: 'text_input',
+        action_id: 'columns',
+        label:
+          'Column headings, one per line: first the heading over the features (may be blank), then one per option',
+        multiline: true,
+      },
+      {
+        type: 'repeater',
+        action_id: 'rows',
+        label: 'Rows',
+        item_label: 'row',
+        min_items: 1,
+        fields: [
+          { type: 'text_input', action_id: 'label', label: 'Feature' },
+          {
+            type: 'text_input',
+            action_id: 'values',
+            label:
+              'One value per option, separated by | (yes, no, or any text: yes | no | Up to 5)',
+          },
+        ],
+      },
+      { type: 'text_input', action_id: 'caption', label: 'Caption under the table (optional)' },
+      {
+        type: 'number_input',
+        action_id: 'highlight',
+        label: 'Highlight option number (1 is the first option, 0 for none)',
+        initial_value: 0,
+        min: 0,
+      },
+      {
+        type: 'select',
+        action_id: 'look',
+        label: 'Look',
+        initial_value: 'plain',
+        options: [
+          { label: 'Lines between rows', value: 'plain' },
+          { label: 'Bordered', value: 'bordered' },
+          { label: 'Striped rows', value: 'striped' },
+        ],
+      },
+    ],
+  },
+  {
     type: 'vitops_embed',
     label: 'Embed (video or map)',
     placeholder: 'A video or map that loads only after the visitor allows it',

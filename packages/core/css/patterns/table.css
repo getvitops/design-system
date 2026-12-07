@@ -36,13 +36,19 @@ table,
     }
   }
 
-  > tbody > tr > td {
+  /* A row header (`<th scope="row">`) is laid out like the cells beside it. */
+  > tbody > tr > :is(td, th) {
     padding: var(--_cell);
     border-block-end: var(--_b);
     vertical-align: baseline;
   }
 
-  > tbody > tr:last-child > td {
+  > tbody > tr > th {
+    font-weight: 600;
+    text-align: start;
+  }
+
+  > tbody > tr:last-child > :is(td, th) {
     border-block-end: none;
   }
 
@@ -104,6 +110,32 @@ table,
 
   &.table--compact {
     --_cell: var(--table-compact-padding, 0.375em 0.75em);
+  }
+
+  /* Comparison: options as columns, features as rows. The option columns are centred, so a short
+     mark lines up under its heading, and one column can be highlighted (the recommended plan). */
+  &.table--comparison {
+    > thead > tr > th:not(:first-child),
+    > tbody > tr > td {
+      text-align: center;
+    }
+
+    [data-highlight] {
+      background: var(--table-highlight-bg, var(--color-bg-surface-muted));
+    }
+  }
+
+  /* An included / not-included mark. The words are in a `.sr-only` sibling; the mark is decorative. */
+  .table__mark {
+    font-weight: 700;
+  }
+
+  .table__mark--yes {
+    color: var(--table-yes-color, var(--color-text-success, currentColor));
+  }
+
+  .table__mark--no {
+    opacity: 0.55;
   }
 
   [data-numeric] {

@@ -102,6 +102,9 @@ export const uiEn = {
   thisPage: '{label} (this page)',
   customerReviews: 'Customer reviews',
   language: 'Language',
+  included: 'Included',
+  notIncluded: 'Not included',
+  recommended: 'recommended',
   skipToContent: 'Skip to content',
   homeNamed: '{label} home',
   legalChanged:
@@ -211,6 +214,9 @@ export const uiFr: Record<UiKey, string> = {
   thisPage: '{label} (cette page)',
   customerReviews: 'Avis de clients',
   language: 'Langue',
+  included: 'Inclus',
+  notIncluded: 'Non inclus',
+  recommended: 'recommandé',
   skipToContent: 'Passer au contenu',
   homeNamed: '{label}, accueil',
   legalChanged:

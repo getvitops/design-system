@@ -27,6 +27,7 @@ export default getViteConfig({
       'src/components/chrome-organization.container-test.ts',
       'src/components/logo.container-test.ts',
       'src/components/language-switcher.container-test.ts',
+      'src/components/comparison-table.container-test.ts',
     ],
     environment: 'node',
   },

@@ -760,7 +760,9 @@ export const TIERS: Record<string, TierEntry> = {
   },
   table: {
     css: c(['table', 'table-wrapper'], 'patterns/table.css', true),
-    use: '`.table` inside `.table-wrapper`. See `entries` for the responsive-to-table pattern.',
+    astro: a('ComparisonTable', 'css'),
+    emdash: ['vitops_comparison'],
+    use: '`.table` inside `.table-wrapper`. See `entries` for the responsive-to-table pattern. `<ComparisonTable columns={[corner, …options]} rows={[{ label, cells }]} highlight={n} />` is `.table--comparison`: options as columns, features as row headers, yes/no cells as a decorative `.table__mark` with "Included"/"Not included" in `.sr-only`, one column `data-highlight`. In EmDash, `vitops_comparison`; EmDash\'s own table block covers a plain table.',
   },
   list: {
     css: c(['facet-list', 'filtered-list'], 'patterns/list.css', true),

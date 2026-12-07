@@ -216,6 +216,17 @@ export const FIXTURES: Record<string, BlockFixture> = {
     fill: false,
     size: 'md',
   },
+  vitops_comparison: {
+    columns: 'Feature\nBasic\nPro',
+    rows: [
+      { label: 'Pages', values: '5 | Unlimited' },
+      { label: 'Contact form', values: 'yes | yes' },
+      { label: 'Bilingual', values: 'no | yes' },
+    ],
+    caption: 'Plans compared',
+    highlight: 2,
+    look: 'plain',
+  },
   vitops_flow: {
     nodes: [{ label: 'Website form', sub: 'Example Co.' }, { label: 'CRM' }, { label: 'Invoice' }],
     links: 'Built by Vitops\n',

@@ -37,6 +37,7 @@ import Logos from './blocks/Logos.astro';
 import Marquee from './blocks/Marquee.astro';
 import Nav from './blocks/Nav.astro';
 import Pricing from './blocks/Pricing.astro';
+import Comparison from './blocks/Comparison.astro';
 import Reviews from './blocks/Reviews.astro';
 import Section from './blocks/Section.astro';
 import Stats from './blocks/Stats.astro';
@@ -75,6 +76,7 @@ export const blockComponents = {
   vitops_callout: Callout,
   vitops_entries: Entries,
   vitops_pricing: Pricing,
+  vitops_comparison: Comparison,
   vitops_embed: Embed,
   vitops_flow: Flow,
   vitops_form: Form,
