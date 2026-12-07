@@ -396,25 +396,32 @@ describe('emdash template landing pages', () => {
 describe('emdash template rendering mode', () => {
   const read = (file: string) => readFileSync(join(TEMPLATES, 'emdash', file), 'utf8');
 
-  it.each(['index', '[...slug]', 'landings/[slug]', '404'])(
-    'src/pages/%s.astro does not prerender',
-    (page) => {
-      const route = read(`src/pages/${page}.astro`);
-      expect(route).not.toMatch(/prerender\s*=\s*true/);
-      expect(route).not.toContain('getStaticPaths');
-    },
-  );
+  it.each([
+    'index',
+    '[...slug]',
+    'landings/[slug]',
+    '[...lang]/posts/index',
+    '[...lang]/posts/[slug]',
+    '404',
+  ])('src/pages/%s.astro does not prerender', (page) => {
+    const route = read(`src/pages/${page}.astro`);
+    expect(route).not.toMatch(/prerender\s*=\s*true/);
+    expect(route).not.toContain('getStaticPaths');
+  });
 
-  it.each(['index', '[...slug]', 'landings/[slug]'])(
-    'src/pages/%s.astro tags its response with the entry’s cache hint',
-    (page) => {
-      // `loadEntry`/`loadEntryPage` query, tag and handle a miss in the one correct order, so a route
-      // that uses either cannot forget the hint; a hand-rolled route must still call `setPageCache`.
-      expect(read(`src/pages/${page}.astro`)).toMatch(
-        /loadEntry(Page)?\(Astro, |setPageCache\(Astro, cacheHint\)/,
-      );
-    },
-  );
+  it.each([
+    'index',
+    '[...slug]',
+    'landings/[slug]',
+    '[...lang]/posts/index',
+    '[...lang]/posts/[slug]',
+  ])('src/pages/%s.astro tags its response with the entry’s cache hint', (page) => {
+    // `loadEntry`/`loadEntryPage`/`loadPosts` query and tag in the one correct order, so a route
+    // that uses one cannot forget the hint; a hand-rolled route must still call `setPageCache`.
+    expect(read(`src/pages/${page}.astro`)).toMatch(
+      /(loadEntry(Page)?|loadPosts)\(Astro, |setPageCache\(Astro, cacheHint\)/,
+    );
+  });
 
   it('wires the route cache and rules from vitopsHosting()', () => {
     const config = read('astro.config.mjs');

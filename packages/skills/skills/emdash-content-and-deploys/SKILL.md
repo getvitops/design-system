@@ -141,6 +141,22 @@ search engines to 404s while the site serves `/<slug>`. The check that used to w
 - **Checks.** The French legal text and component strings were written by the toolkit. Have a fluent
   reader check them before launch, and review each legal document per language under Legal pages.
 
+## Posts
+
+- **Where they live.** The `posts` collection (title, excerpt, featured image, content; a
+  `category` taxonomy; bylines from the editor's side panel). A post is served at
+  `/posts/<slug>`, and the archive of the newest 48 at `/posts`. On a bilingual site the French
+  ones are at `/fr/posts/…`, from each post's translation.
+- **A list on a page.** Place a `vitops_posts` block ("Latest posts") rather than linking to the
+  archive. It can narrow to one category.
+- **What the post page emits.** `og:type` article and a `BlogPosting` with `datePublished`,
+  `dateModified` and `author` (the bylines), from `postDetails()`. The header shows the category,
+  the excerpt as a lead, the bylines and the date; an edit on a later day adds "Updated".
+- **A site scaffolded before posts.** Copy `src/pages/[...lang]/posts/` and
+  `src/layouts/Layout.astro` from a fresh scaffold, then add the `posts` collection and the
+  `category` taxonomy in the admin (or from the template's `seed/seed.json`). Seeding a live
+  database again is not needed.
+
 ## Legal pages and the audit
 
 - `/privacy`, `/terms`, `/cookies` and `/accessibility` are generated from `vitops.json`'s

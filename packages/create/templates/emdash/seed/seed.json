@@ -511,6 +511,55 @@
           }
         }
       ]
+    },
+    {
+      "slug": "posts",
+      "label": "Posts",
+      "labelSingular": "Post",
+      "urlPattern": "/posts/{slug}",
+      "supports": ["drafts", "revisions", "search", "seo"],
+      "dateField": "publishedAt",
+      "fields": [
+        {
+          "slug": "title",
+          "label": "Title",
+          "type": "string",
+          "required": true,
+          "searchable": true
+        },
+        {
+          "slug": "excerpt",
+          "label": "Excerpt",
+          "type": "text",
+          "searchable": true
+        },
+        {
+          "slug": "featured_image",
+          "label": "Featured image",
+          "type": "image"
+        },
+        {
+          "slug": "content",
+          "label": "Content",
+          "type": "portableText",
+          "searchable": true
+        }
+      ]
+    }
+  ],
+  "taxonomies": [
+    {
+      "name": "category",
+      "label": "Categories",
+      "labelSingular": "Category",
+      "hierarchical": true,
+      "collections": ["posts"],
+      "terms": [
+        {
+          "slug": "news",
+          "label": "News"
+        }
+      ]
     }
   ],
   "menus": [
@@ -828,6 +877,112 @@
               ],
               "submitLabel": "Send message",
               "successMessage": "Thanks. Your message has been sent and we will reply soon."
+            }
+          ]
+        }
+      }
+    ],
+    "posts": [
+      {
+        "id": "post-welcome",
+        "slug": "welcome",
+        "status": "published",
+        "taxonomies": {
+          "category": ["news"]
+        },
+        "data": {
+          "title": "Welcome to the new site",
+          "excerpt": "A sample post: edit or delete it under Posts in the admin.",
+          "content": [
+            {
+              "_type": "block",
+              "_key": "p1",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "p1-1",
+                  "text": "Posts are listed at /posts and by the Latest posts block, newest first.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "h1",
+              "style": "h2",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "h1-1",
+                  "text": "What a post can hold",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "p2",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "p2-1",
+                  "text": "A post body is Portable Text, like a page: headings, lists, images and every Vitops block.",
+                  "marks": []
+                }
+              ]
+            },
+            {
+              "_type": "block",
+              "_key": "l1",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "l1-1",
+                  "text": "An excerpt, shown on the cards and as the page description",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "l2",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "l2-1",
+                  "text": "A featured image",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
+            },
+            {
+              "_type": "block",
+              "_key": "l3",
+              "style": "normal",
+              "markDefs": [],
+              "children": [
+                {
+                  "_type": "span",
+                  "_key": "l3-1",
+                  "text": "A category and a byline, set in the editor's side panel",
+                  "marks": []
+                }
+              ],
+              "listItem": "bullet",
+              "level": 1
             }
           ]
         }

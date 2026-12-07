@@ -9,6 +9,7 @@
  * invert. A route that calls these cannot do either wrong.
  */
 import { getEmDashEntry, getTranslations } from 'emdash';
+import { entryHref } from './blocks/posts.ts';
 import { setPageCache, type CacheContext } from './cache.ts';
 
 // Instantiated per collection: `ReturnType<typeof getEmDashEntry>` alone resolves the collection to
@@ -92,16 +93,17 @@ export function entrySlug(
  * Where an entry's published translations live, for a language switcher: `{ locale, href }` per
  * published sibling with a slug, this entry included. The default language is served at `/<slug>`
  * and every other at `/<locale>/<slug>`, the routing `astroI18nFromSite()` sets up; `homeSlug`
- * (default `home`) is served at `/` and `/<locale>`. Drafts never appear, so a switcher cannot link to
+ * (default `home`) is served at `/` and `/<locale>`. `urlPattern` (default `/{slug}`) is the
+ * collection's, for one served elsewhere (`/posts/{slug}`). Drafts never appear, so a switcher cannot link to
  * a page that answers 404. A lookup that fails gives `[]`: the switcher then links each language's
  * home page, which is a worse link and not a broken page.
  */
 export async function entryTranslations(
   collection: string,
   id: string,
-  options: { defaultLocale: string; homeSlug?: string },
+  options: { defaultLocale: string; homeSlug?: string; urlPattern?: string },
 ): Promise<{ locale: string; href: string }[]> {
-  const { defaultLocale, homeSlug = 'home' } = options;
+  const { defaultLocale, homeSlug = 'home', urlPattern = '/{slug}' } = options;
   try {
     const { translations } = await getTranslations(collection, id);
     return translations
@@ -110,7 +112,16 @@ export async function entryTranslations(
         const prefix = t.locale === defaultLocale ? '' : `/${t.locale}`;
         return {
           locale: t.locale,
-          href: t.slug === homeSlug ? prefix || '/' : `${prefix}/${t.slug}`,
+          href:
+            t.slug === homeSlug
+              ? prefix || '/'
+              : entryHref({
+                  collection,
+                  urlPattern,
+                  slug: t.slug!,
+                  locale: t.locale,
+                  defaultLocale,
+                }),
         };
       });
   } catch {

@@ -132,6 +132,25 @@ describe('entryTranslations', () => {
     ]);
   });
 
+  it('follows the collection URL pattern', async () => {
+    getTranslations.mockResolvedValueOnce({
+      translations: [
+        { locale: 'en', slug: 'launch', status: 'published' },
+        { locale: 'fr', slug: 'lancement', status: 'published' },
+      ],
+    });
+    expect(
+      await entryTranslations('posts', 'x', {
+        defaultLocale: 'en',
+        urlPattern: '/posts/{slug}',
+        homeSlug: '',
+      }),
+    ).toEqual([
+      { locale: 'en', href: '/posts/launch' },
+      { locale: 'fr', href: '/fr/posts/lancement' },
+    ]);
+  });
+
   it('gives nothing when the lookup fails', async () => {
     getTranslations.mockRejectedValueOnce(new Error('no db'));
     expect(await entryTranslations('pages', 'x', { defaultLocale: 'en' })).toEqual([]);

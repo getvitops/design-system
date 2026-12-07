@@ -1,0 +1,103 @@
+---
+import type { ComponentProps } from 'astro/types';
+import { Image, PortableText } from 'emdash/ui';
+import { VitopsContent, entryTranslations, loadEntry, postDetails } from '@getvitops/emdash/astro';
+import { postDate } from '@getvitops/astro/components/posts.ts';
+import { ui } from '@getvitops/astro/ui-strings';
+import config from '../../../../vitops.json';
+import Layout from '../../../layouts/Layout.astro';
+
+// One post, at /posts/<slug> and, on a bilingual site, /<locale>/posts/<slug>. `[...lang]` is empty
+// for the default language; any other value must be one of the site's other languages, so
+// /anything/posts/x is a 404 rather than a copy of the post.
+//
+// Rendered on demand and cached like `pages`: `loadEntry` tags the response with the entry's cache
+// hint (a missing entry's 404 included), so publishing in the admin purges it.
+const locales = Object.keys(config.site?.locales ?? {});
+const defaultLocale = config.site?.defaultLocale ?? locales[0] ?? 'en';
+const { lang: prefix, slug } = Astro.params;
+if (prefix && (prefix === defaultLocale || !locales.includes(prefix))) return Astro.rewrite('/404');
+if (!slug) return Astro.rewrite('/404');
+
+const { entry: post, fallbackLocale } = await loadEntry(Astro, 'posts', slug);
+if (!post) return Astro.rewrite('/404');
+
+// `post.data` is `unknown` until `.emdash/types.ts` is generated; the casts keep a fresh scaffold
+// passing `astro check` (see [...slug].astro).
+const data = post.data as Record<string, unknown>;
+const title = data.title as string;
+const excerpt = (data.excerpt as string | undefined) || undefined;
+const content = data.content as ComponentProps<typeof PortableText>['value'];
+const image = data.featured_image as ComponentProps<typeof Image>['image'] | undefined;
+const id = data.id as string;
+
+// Dates, the byline and the categories, plus `articleMeta` for the `BlogPosting` EmDash emits.
+const details = postDetails(data);
+const lang = Astro.currentLocale ?? defaultLocale;
+const published = postDate(details.published, lang);
+const modified = postDate(details.modified, lang);
+const translations = await entryTranslations('posts', id, {
+  defaultLocale,
+  urlPattern: '/posts/{slug}',
+  homeSlug: '',
+});
+const canonical = fallbackLocale
+  ? translations.find((t) => t.locale === fallbackLocale)?.href
+  : undefined;
+---
+
+<Layout
+  title={title}
+  description={excerpt}
+  entry={{ collection: 'posts', id, slug: data.slug as string }}
+  translations={translations}
+  canonical={canonical}
+  pageType="article"
+  articleMeta={details.articleMeta}
+>
+  <article class="post" lang={fallbackLocale}>
+    <header class="post__header centered">
+      {details.categories[0] && <p class="font-eyebrow">{details.categories[0].label}</p>}
+      <h1>{title}</h1>
+      {excerpt && <p class="font-lead">{excerpt}</p>}
+      {(published || details.authors.length > 0) && (
+        <p class="post__meta font-caption">
+          {details.authors.length > 0 && (
+            <span>{ui(lang, 'byline', { names: details.authors.join(', ') })}</span>
+          )}
+          {published && <time datetime={published.iso}>{published.label}</time>}
+          {modified && (
+            <span>
+              {ui(lang, 'updated')} <time datetime={modified.iso}>{modified.label}</time>
+            </span>
+          )}
+        </p>
+      )}
+    </header>
+    {image && (
+      <figure class="post__image centered">
+        <Image image={image} priority />
+      </figure>
+    )}
+    {content && <VitopsContent value={content} />}
+  </article>
+</Layout>
+
+<style>
+  /* The header's parts sit close together (not the rhythm's heading spacing), with room before the
+     body. */
+  .post__header > * {
+    margin-block: 0 0.5rem;
+  }
+  .post__header {
+    margin-block-end: var(--space-l, 2rem);
+  }
+  .post__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+  .post__image {
+    margin-block: var(--space-l, 2rem);
+  }
+</style>

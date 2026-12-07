@@ -1,0 +1,39 @@
+---
+import { Image } from 'emdash/ui';
+import { loadPosts } from '@getvitops/emdash/astro';
+import PostList from '@getvitops/astro/components/PostList.astro';
+import { ui } from '@getvitops/astro/ui-strings';
+import config from '../../../../vitops.json';
+import Layout from '../../../layouts/Layout.astro';
+
+// The post archive, at /posts and, on a bilingual site, /<locale>/posts: the newest 48 posts in the
+// page's language. `loadPosts` tags the response with the collection, so publishing a post purges it.
+// To place a list on any page instead, use the `vitops_posts` block in the editor. The archive takes
+// the wide `spotlight` track of `.centered`, so three cards fit beside each other.
+const locales = Object.keys(config.site?.locales ?? {});
+const defaultLocale = config.site?.defaultLocale ?? locales[0] ?? 'en';
+const prefix = Astro.params.lang;
+if (prefix && (prefix === defaultLocale || !locales.includes(prefix))) return Astro.rewrite('/404');
+
+const lang = Astro.currentLocale ?? defaultLocale;
+const posts = await loadPosts(Astro, { collection: 'posts', limit: 48 });
+const title = ui(lang, 'posts');
+// The archive exists in every language; the switcher links each language's own archive.
+const translations = (locales.length ? locales : [defaultLocale]).map((locale) => ({
+  locale,
+  href: locale === defaultLocale ? '/posts' : `/${locale}/posts`,
+}));
+---
+
+<Layout title={title} translations={translations}>
+  <div class="centered">
+    <div class="spotlight rhythm">
+      <h1>{title}</h1>
+      {posts.length > 0 ? (
+        <PostList posts={posts} level={2} image={Image} />
+      ) : (
+        <p>{ui(lang, 'noPosts')}</p>
+      )}
+    </div>
+  </div>
+</Layout>

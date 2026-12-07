@@ -107,6 +107,10 @@ export const uiEn = {
   recommended: 'recommended',
   skipToContent: 'Skip to content',
   homeNamed: '{label} home',
+  posts: 'Posts',
+  noPosts: 'No posts yet.',
+  byline: 'By {names}',
+  updated: 'Updated',
   legalChanged:
     'This document has changed since it was last reviewed. Treat it as a draft until it has been reviewed again.',
   legalUnreviewed:
@@ -219,6 +223,10 @@ export const uiFr: Record<UiKey, string> = {
   recommended: 'recommandé',
   skipToContent: 'Passer au contenu',
   homeNamed: '{label}, accueil',
+  posts: 'Articles',
+  noPosts: 'Aucun article pour l’instant.',
+  byline: 'Par {names}',
+  updated: 'Mis à jour le',
   legalChanged:
     'Ce document a changé depuis sa dernière révision. Considérez-le comme une ébauche jusqu’à ce qu’il soit révisé de nouveau.',
   legalUnreviewed:

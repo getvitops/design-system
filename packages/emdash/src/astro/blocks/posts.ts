@@ -28,10 +28,10 @@ export function postLimit(input: unknown): number {
  */
 export function entryHref(input: {
   collection: string;
-  urlPattern?: string | null;
+  urlPattern?: string | null | undefined;
   slug: string;
-  locale?: string | null;
-  defaultLocale?: string;
+  locale?: string | null | undefined;
+  defaultLocale?: string | undefined;
 }): string {
   const pattern = input.urlPattern || `/${input.collection}/{slug}`;
   const path = pattern.replace('{slug}', encodeURIComponent(input.slug));
