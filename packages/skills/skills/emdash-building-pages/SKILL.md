@@ -27,7 +27,10 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
 - **Page opener.** Use `vitops_section` at heading level 1 with its button fields (`cta_label`,
   `secondary_label`) and `stack: rhythm`; don't nest a `vitops_hero` or another section wrapper in a
   section body, which renders two layers of `section > .centered`. `vitops_hero` is for a hero
-  that stands alone (it carries option cards).
+  that stands alone (it carries option cards). When a section exists only for its band (tone,
+  backdrop, attach) around blocks that set their own width, set `layout: flat`. That drops the
+  `.centered` column and `.section__inner`, keeps the head in the reading column, and ignores
+  `width` and `stack`.
 - **`<main>` is a landmark, not a layout.** The layout's `<main id="main">` carries no `centered` class: a band owns its own width, so a `.centered` main would hold every band's background to the text column. Plain content takes its own `<div class="centered">` (`<VitopsContent>` wraps the text between bands for you); hand-written page content needs the wrapper added. A site scaffolded before 9.0 that still has `<main class="centered">` gets an error from `vitops lint`, and `vitops lint --fix` removes the class.
 - **Width and layout: pick them on purpose.** `width: measure` (about 65ch) and `layout: stack`
   suit running, blog-like text, and they are the defaults, so a section keeps them unless

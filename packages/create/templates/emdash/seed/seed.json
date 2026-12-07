@@ -69,11 +69,11 @@
             },
             {
               "slug": "layout",
-              "label": "Layout",
+              "label": "Layout (flat: no centred column or inner wrapper, so the body blocks set their own width)",
               "type": "select",
               "defaultValue": "stack",
               "validation": {
-                "options": ["stack", "center", "split"]
+                "options": ["stack", "center", "split", "flat"]
               }
             },
             {
@@ -208,11 +208,11 @@
             },
             {
               "slug": "layout",
-              "label": "Layout",
+              "label": "Layout (flat: no centred column or inner wrapper, so the body blocks set their own width)",
               "type": "select",
               "defaultValue": "stack",
               "validation": {
-                "options": ["stack", "center", "split"]
+                "options": ["stack", "center", "split", "flat"]
               }
             },
             {
@@ -352,11 +352,11 @@
             },
             {
               "slug": "layout",
-              "label": "Layout",
+              "label": "Layout (flat: no centred column or inner wrapper, so the body blocks set their own width)",
               "type": "select",
               "defaultValue": "stack",
               "validation": {
-                "options": ["stack", "center", "split"]
+                "options": ["stack", "center", "split", "flat"]
               }
             },
             {

@@ -820,6 +820,26 @@ describe('vitops_section', () => {
     expect(html).toContain('alt="Acme"');
   }, 60_000);
 
+  it('flat drops the centred column and inner wrapper, keeping the head in the column', async () => {
+    const { default: Section } = await import('./Section.astro');
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(Section as unknown as Component, {
+      props: {
+        value: {
+          heading: 'Flat',
+          layout: 'flat',
+          width: 'spotlight',
+          body: [{ _type: 'vitops_logos', _key: 'c', logos: [{ image: '/x.svg', alt: 'Acme' }] }],
+        },
+      },
+    });
+    expect(html).not.toContain('section__inner');
+    expect(html).not.toContain('section__body');
+    expect(html).not.toContain('spotlight');
+    expect(html).toMatch(/<div class="centered">\s*<header class="section__head">/);
+    expect(html).toContain('class="logos"');
+  }, 60_000);
+
   it('accents the lead-in like the heading, and attaches or aligns only on request', async () => {
     const { default: Section } = await import('./Section.astro');
     const container = await AstroContainer.create();

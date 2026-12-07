@@ -10,7 +10,9 @@
  * the head and the heading-left `split` layout, `.tone` for the backdrop. The heading is a
  * real heading at the editor's `level`, with `*accent*` runs. Level 1 plus `cta_label`/`secondary_label`
  * make it the page opener, so a hero is not nested in a section. `stack: rhythm` puts `.rhythm` on the
- * inner element so head and body are spaced by the vertical-rhythm scale.
+ * inner element so head and body are spaced by the vertical-rhythm scale. `layout: flat` drops the
+ * `.centered` column and `.section__inner`, so the body's blocks are the section's own children and
+ * set their own width (`width` and `stack` then do nothing).
  *
  * `backdrop` is a decorative image behind the whole band (`.section__backdrop`, with the tone's
  * solid as a scrim and its computed foreground as the text colour), so heading and body stay
@@ -27,6 +29,7 @@
 // an empty plugin block map and drops every `vitops_*` block in a section body.
 const { PortableText } = await import('emdash/ui');
 import BlockImage from './BlockImage.astro';
+import SectionHead from './SectionHead.astro';
 import { unrenderedTypes } from './unrendered.ts';
 import { joinStyle, resolveTone } from './tone.ts';
 import { accentRuns, outlineTag, resolveBlockValue, safeHref, text } from './value.ts';
@@ -105,6 +108,18 @@ const backdrop = safeHref(
         (backdropRaw as { url?: unknown } | undefined)?.url),
 );
 const hasHead = Boolean(kicker || heading || sub || hasActions);
+const headProps = {
+  kicker,
+  heading: headingRuns,
+  tag: Heading,
+  sub: subRuns,
+  cta: ctaLabel && ctaHref ? { label: ctaLabel, href: ctaHref } : undefined,
+  secondary:
+    secondaryLabel && secondaryHref ? { label: secondaryLabel, href: secondaryHref } : undefined,
+};
+// `flat`: the section is only the band (tone, backdrop, spacing, attach); no `.centered` column and
+// no `.section__inner`, so a hero or cards in the body are not wrapped twice.
+const flat = layout === 'flat';
 import { rootAttrs } from './attrs.ts';
 ---
 
@@ -137,49 +152,35 @@ import { rootAttrs } from './attrs.ts';
         decoding="async"
       />
     )}
-    <div class="centered">
-      <div class:list={['section__inner', width, stacked && 'rhythm']}>
-        {alignTitle && kicker && <p class="section__kicker font-eyebrow">{kicker}</p>}
+    {flat ? (
+      // No centred column and no inner wrapper: the body's blocks set their own width. The head,
+      // when there is one, still sits in the reading column.
+      <Fragment>
         {hasHead && (
-          <header class="section__head">
-            {!alignTitle && kicker && <p class="section__kicker font-eyebrow">{kicker}</p>}
-            {heading && (
-              <Heading class="section__title font-title">
-                {headingRuns.map((run) =>
-                  run.accent ? <em class="accent">{run.text}</em> : run.text,
-                )}
-              </Heading>
-            )}
-            {sub && (
-              <p class="section__sub font-lead">
-                {subRuns.map((run) => (run.accent ? <em class="accent">{run.text}</em> : run.text))}
-              </p>
-            )}
-            {hasActions && (
-              <p class="section__actions cluster">
-                {ctaLabel && ctaHref && (
-                  <a class="cta" href={ctaHref}>
-                    {ctaLabel}
-                  </a>
-                )}
-                {secondaryLabel && secondaryHref && (
-                  <a class="link" href={secondaryHref}>
-                    {secondaryLabel}
-                  </a>
-                )}
-              </p>
-            )}
-          </header>
-        )}
-        {body.length > 0 && (
-          <div class="section__body">
-            <PortableText value={body} components={components as never} />
-            {missing.map((type) => (
-              <template data-vitops-unrendered={type} />
-            ))}
+          <div class="centered">
+            <SectionHead {...headProps} />
           </div>
         )}
+        {body.length > 0 && <PortableText value={body} components={components as never} />}
+        {missing.map((type) => (
+          <template data-vitops-unrendered={type} />
+        ))}
+      </Fragment>
+    ) : (
+      <div class="centered">
+        <div class:list={['section__inner', width, stacked && 'rhythm']}>
+          {alignTitle && kicker && <p class="section__kicker font-eyebrow">{kicker}</p>}
+          {hasHead && <SectionHead {...headProps} hideKicker={alignTitle} />}
+          {body.length > 0 && (
+            <div class="section__body">
+              <PortableText value={body} components={components as never} />
+              {missing.map((type) => (
+                <template data-vitops-unrendered={type} />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    )}
   </section>
 )}
