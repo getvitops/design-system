@@ -350,7 +350,8 @@ export const TIERS: Record<string, TierEntry> = {
       ],
       'patterns/callout.css',
     ),
-    use: '`.callout.tone` with a `.callout__body` and `.callout__actions`. A call-to-action band that stays on the page — NOT `banner`, which is a dismissible announcement.',
+    astro: a('Callout', 'css'),
+    use: '`<Callout heading level primary={{ label, href }} secondary={{ label, href }} center class="tone tone--tint">Body</Callout>`, or by hand `.callout.tone` with a `.callout__body` and `.callout__actions`. A call-to-action band that stays on the page — NOT `banner`, which is a dismissible announcement.',
   },
   logos: {
     emdash: ['vitops_logos'],

@@ -1,11 +1,13 @@
 ---
 /**
- * A call-to-action band on the framework's `.callout` pattern. Not `vitops_banner`: that is
- * a dismissible announcement, this is content that stays. The heading is a real heading at
- * the editor's `level`; colour is the shared tone convention, tinted by default and filled
- * with the role's solid when `solid` is on.
+ * Thin adapter over `@getvitops/astro`'s `<Callout />`: a call-to-action band on the `.callout`
+ * pattern. Not `vitops_banner`: that is a dismissible announcement, this is content that stays.
+ * Colour is the shared tone convention, tinted by default and filled with the role's solid when
+ * `solid` is on; the size fields become the pattern's custom properties.
  */
+import Callout from '@getvitops/astro/components/Callout.astro';
 import RichText from './RichText.astro';
+import { rootAttrs } from './attrs.ts';
 import { SIZE_STEPS, TEXT_MEASURES, sizeDecl } from './sizing.ts';
 import { resolveTone, joinStyle } from './tone.ts';
 import { headingTag, resolveBlockValue, safeHref, text } from './value.ts';
@@ -27,56 +29,31 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
-const heading = text(value.heading);
 const body = text(value.body);
-const primaryLabel = text(value.primaryLabel);
-const primaryHref = safeHref(value.primaryHref);
-const secondaryLabel = text(value.secondaryLabel);
-const secondaryHref = safeHref(value.secondaryHref);
-const hasActions = Boolean((primaryLabel && primaryHref) || (secondaryLabel && secondaryHref));
-const Heading = headingTag(value.level, 2);
+const link = (label: unknown, href: unknown) => {
+  const l = text(label);
+  const h = safeHref(href);
+  return l && h ? { label: l, href: h } : undefined;
+};
+const level = Number(headingTag(value.level, 2).slice(1)) as 2 | 3 | 4 | 5 | 6;
 const tone = resolveTone(value.tone, value.color);
-import { rootAttrs } from './attrs.ts';
 ---
 
-{(heading || body) && (
-  <div
-    {...rootAttrs(
-      value,
-      [
-        'callout',
-        value.solid ? tone.className : tone.surface,
-        value.solid && 'tone--solid',
-        value.align === 'center' && 'callout--center',
-      ],
-      joinStyle(
-        tone.style,
-        sizeDecl('--callout-text-measure', TEXT_MEASURES, value.measure),
-        sizeDecl('--callout-title-size', SIZE_STEPS, value.titleSize),
-      ),
-    )}
-  >
-    <div class="callout__body">
-      {heading && <Heading class="callout__title font-title">{heading}</Heading>}
-      {body && (
-        <p class="callout__text">
-          <RichText text={body} />
-        </p>
-      )}
-    </div>
-    {hasActions && (
-      <p class="callout__actions cluster">
-        {primaryLabel && primaryHref && (
-          <a class="cta" href={primaryHref}>
-            {primaryLabel}
-          </a>
-        )}
-        {secondaryLabel && secondaryHref && (
-          <a class="link" href={secondaryHref}>
-            {secondaryLabel}
-          </a>
-        )}
-      </p>
-    )}
-  </div>
-)}
+<Callout
+  heading={text(value.heading) || undefined}
+  level={level}
+  primary={link(value.primaryLabel, value.primaryHref)}
+  secondary={link(value.secondaryLabel, value.secondaryHref)}
+  center={value.align === 'center'}
+  {...rootAttrs(
+    value,
+    [value.solid ? tone.className : tone.surface, value.solid && 'tone--solid'],
+    joinStyle(
+      tone.style,
+      sizeDecl('--callout-text-measure', TEXT_MEASURES, value.measure),
+      sizeDecl('--callout-title-size', SIZE_STEPS, value.titleSize),
+    ),
+  )}
+>
+  {body && <RichText text={body} />}
+</Callout>
