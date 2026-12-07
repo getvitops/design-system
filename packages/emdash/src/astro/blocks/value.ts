@@ -98,48 +98,10 @@ export function outlineTag(
   return `h${clamped}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 }
 
-/** One run of inline text, optionally a link. */
-export interface Run {
-  text: string;
-  href?: string;
-  /** Written `**like this**`. */
-  strong?: boolean;
-}
-
-/**
- * Plain text with `[label](url)` links, as runs a template renders with no `set:html`.
- *
- * Repeater sub-fields are scalar strings, so a card's body cannot hold a link node; this is
- * the smallest syntax that lets an editor write one. Every `href` goes through
- * {@link safeHref}, and an unsafe one degrades to its label as plain text. Anything else —
- * including HTML — stays literal text, which the template escapes.
- */
-export function linkRuns(input: unknown): Run[] {
-  const source = text(input);
-  const runs: Run[] = [];
-  let last = 0;
-  for (const m of source.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
-    if (m.index > last) runs.push(...strongRuns(source.slice(last, m.index)));
-    const href = safeHref(m[2]);
-    runs.push(href ? { text: m[1]!, href } : { text: m[1]! });
-    last = m.index + m[0].length;
-  }
-  if (last < source.length) runs.push(...strongRuns(source.slice(last)));
-  return runs;
-}
-
-/** `**bold**` spans as `strong` runs. Unbalanced stars stay literal. */
-function strongRuns(source: string): Run[] {
-  const runs: Run[] = [];
-  let last = 0;
-  for (const m of source.matchAll(/\*\*([^*]+)\*\*/g)) {
-    if (m.index > last) runs.push({ text: source.slice(last, m.index) });
-    runs.push({ text: m[1]!, strong: true });
-    last = m.index + m[0].length;
-  }
-  if (last < source.length) runs.push({ text: source.slice(last) });
-  return runs;
-}
+// The inline-markup runs live in `@getvitops/astro` (`<InlineText>`), so a component outside EmDash
+// renders an editor's text the same way; re-exported for the block adapters.
+import { linkRuns, type Run } from '@getvitops/astro/components/inline-text.ts';
+export { linkRuns, type Run };
 
 /** One block of a rich body: a paragraph, or a list whose items are lines. */
 export type BodyBlock = { kind: 'p'; text: string } | { kind: 'ul' | 'ol'; items: string[] };

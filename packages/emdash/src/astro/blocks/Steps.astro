@@ -1,11 +1,10 @@
 ---
 /**
- * A numbered sequence on the framework's `.steps` pattern: an `<ol>` (so the order is
- * semantic with no CSS), a CSS-counter marker and a connector line. Each step's title is a
- * real heading at the editor's `level`, so the outline survives. Colour is the shared tone
- * convention — see `tone.ts`.
+ * Thin adapter over `@getvitops/astro`'s `<Steps />`: a numbered sequence or a timeline on the
+ * `.steps` pattern. Colour is the shared tone convention (see `tone.ts`), on the list and per row.
  */
-import RichText from './RichText.astro';
+import Steps from '@getvitops/astro/components/Steps.astro';
+import { rootAttrs } from './attrs.ts';
 import { reveal } from './reveal.ts';
 import { resolveTone, joinStyle, rowTone } from './tone.ts';
 import { headingTag, resolveBlockValue, rows, text } from './value.ts';
@@ -24,62 +23,26 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
-const steps = rows<Record<string, unknown>>(value.steps)
-  .map((row) => ({
-    date: text(row.date),
-    title: text(row.title),
-    text: text(row.text),
-    style: rowTone(row),
-  }))
-  .filter((step) => step.title || step.text);
-// A date typed as ISO (2019, 2024-03, 2024-03-15) is a `<time datetime>`; anything else
-// ("Spring 2024") is shown as written in a plain span, since `<time>` needs a machine-readable date.
-const isoDate = (date: string) => (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(date) ? date : undefined);
-const Heading = headingTag(value.level, 3);
+const steps = rows<Record<string, unknown>>(value.steps).map((row) => ({
+  date: text(row.date),
+  title: text(row.title),
+  text: text(row.text),
+  style: rowTone(row),
+}));
+const level = Number(headingTag(value.level, 3).slice(1)) as 2 | 3 | 4 | 5 | 6;
 const tone = resolveTone(value.tone, value.color);
 const entrance = reveal(value.reveal);
-import { rootAttrs } from './attrs.ts';
+const layout = value.layout === 'row' || value.layout === 'grid' ? value.layout : 'column';
 ---
 
-{steps.length > 0 && (
-  <ol
-    {...rootAttrs(
-      value,
-      [
-        'steps',
-        tone.className,
-        value.layout === 'row' && 'steps--row',
-        value.layout === 'grid' && 'steps--grid',
-        value.variant === 'cards' && 'steps--cards',
-        value.marker === 'dot' && 'steps--timeline',
-        value.size === 'compact' && 'steps--compact',
-        // Drawn as each step scrolls in; static where scroll-driven animation is unsupported or
-        // motion is reduced (steps.css).
-        value.fill === 'scroll' && 'steps--animated',
-        entrance.root,
-      ],
-      joinStyle(tone.style),
-    )}
-  >
-    {steps.map((step) => (
-      <li class:list={['steps__item', entrance.item]} style={step.style}>
-        <div class="steps__body">
-          {step.date &&
-            (isoDate(step.date) ? (
-              <time class="steps__date" datetime={isoDate(step.date)}>
-                {step.date}
-              </time>
-            ) : (
-              <span class="steps__date">{step.date}</span>
-            ))}
-          {step.title && <Heading class="steps__title font-heading">{step.title}</Heading>}
-          {step.text && (
-            <p class="steps__text">
-              <RichText text={step.text} />
-            </p>
-          )}
-        </div>
-      </li>
-    ))}
-  </ol>
-)}
+<Steps
+  steps={steps}
+  level={level}
+  layout={layout}
+  cards={value.variant === 'cards'}
+  timeline={value.marker === 'dot'}
+  compact={value.size === 'compact'}
+  animated={value.fill === 'scroll'}
+  itemClass={entrance.item || undefined}
+  {...rootAttrs(value, [tone.className, entrance.root], joinStyle(tone.style))}
+/>

@@ -31,6 +31,7 @@ export default getViteConfig({
       'src/components/post-list.container-test.ts',
       'src/components/tag-select.container-test.ts',
       'src/components/callout.container-test.ts',
+      'src/components/steps.container-test.ts',
     ],
     environment: 'node',
   },

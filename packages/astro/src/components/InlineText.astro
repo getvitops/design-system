@@ -1,0 +1,28 @@
+---
+/**
+ * `<InlineText text="Read the [guide](/guide), **today**." />`
+ *
+ * Inline text with `[label](url)` links (`.link`) and `**bold**`, from `linkRuns()`: no `set:html`,
+ * so text from an editor or a config can never inject markup, and an unsafe URL is left as its label.
+ * Inline output, so put it inside a `<p>` or a heading.
+ */
+import { linkRuns } from './inline-text.ts';
+
+export interface Props {
+  text: unknown;
+}
+
+const runs = linkRuns(Astro.props.text);
+---
+
+{runs.map((run) =>
+  run.href ? (
+    <a class="link" href={run.href}>
+      {run.text}
+    </a>
+  ) : run.strong ? (
+    <strong>{run.text}</strong>
+  ) : (
+    run.text
+  ),
+)}

@@ -319,7 +319,8 @@ export const TIERS: Record<string, TierEntry> = {
       'patterns/steps.css',
       true,
     ),
-    use: '`<ol class="steps tone">` of `<li class="steps__item">` each holding a `.steps__body` with a real heading. The number is a CSS counter and the connector line a pseudo-element; `.steps--row` runs it sideways when wide; `.steps--cards` puts each step in a card and `.steps--animated` draws the connector on scroll. `.steps--timeline` swaps the number for a dot, and a `<time class="steps__date">` first in the body dates an item (a history, a project schedule). The marker size and card geometry are the `steps` entry of `patterns.items` (`--steps-marker-size`, the `content` group tokens).',
+    astro: a('Steps', 'css'),
+    use: '`<Steps steps={[{ title, text, date }]} level layout="column|row|grid" cards timeline compact animated />` (not `<Stepper>`, a one-step-at-a-time form), or by hand: `<ol class="steps tone">` of `<li class="steps__item">` each holding a `.steps__body` with a real heading. The number is a CSS counter and the connector line a pseudo-element; `.steps--row` runs it sideways when wide; `.steps--cards` puts each step in a card and `.steps--animated` draws the connector on scroll. `.steps--timeline` swaps the number for a dot, and a `<time class="steps__date">` first in the body dates an item (a history, a project schedule). The marker size and card geometry are the `steps` entry of `patterns.items` (`--steps-marker-size`, the `content` group tokens).',
   },
   stats: {
     emdash: ['vitops_stats'],
