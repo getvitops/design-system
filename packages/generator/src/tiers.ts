@@ -229,7 +229,8 @@ export const TIERS: Record<string, TierEntry> = {
       adds: 'fade-out + removal, optional auto-dismiss',
     },
     bricks: 'vitops-dismissable',
-    use: '`<wc-dismissable>` around any banner/notification containing a `[data-dismiss]` control.',
+    astro: a('Banner', 'wc'),
+    use: '`<wc-dismissable>` around any banner/notification containing a `[data-dismiss]` control. `<Banner message tone dismissible />` emits it around a `.banner` (do NOT wrap it again).',
   },
   'split-panel': {
     css: c(['splitter', 'splitter__panel', 'splitter__handle'], 'patterns/splitter.css'),
@@ -357,7 +358,8 @@ export const TIERS: Record<string, TierEntry> = {
   logos: {
     emdash: ['vitops_logos'],
     css: c(['logos', 'logos__item', 'logos__name', 'logos--grayscale'], 'patterns/logos.css'),
-    use: '`<ul class="logos">` of `.logos__item`, each holding a `.logo` (see `logo`); `--logos-height` sizes them. A bare image (alt = the name) or `.logos__name` text still works. A still grid; `marquee` is the scrolling version.',
+    astro: a('Logos', 'css'),
+    use: '`<Logos logos={[{ name, image, href, nameDisplay }]} label grayscale height kicker note link />`, or by hand `<ul class="logos">` of `.logos__item`, each holding a `.logo` (see `logo`); `--logos-height` sizes them. A bare image (alt = the name) or `.logos__name` text still works. A still grid; `marquee` is the scrolling version.',
   },
   // NOT generated, same reasoning as `counter`: a logo is a bare mark with no box, so none of the
   // token-cascade groups fit it. A primitive: placed in `logos`, `marquee`, a banner or a tile.
@@ -764,7 +766,7 @@ export const TIERS: Record<string, TierEntry> = {
   banner: {
     emdash: ['vitops_banner'],
     css: c(['banner', 'banner__content', 'banner__action'], 'patterns/banner.css', true),
-    use: '`.banner`; wrap in `<wc-dismissable>` for a close button that works.',
+    use: '`.banner`; wrap in `<wc-dismissable>` for a close button that works. `<Banner>` (see `dismissable`) does both.',
   },
   table: {
     css: c(['table', 'table-wrapper'], 'patterns/table.css', true),

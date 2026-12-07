@@ -26,6 +26,7 @@
     "src/components/Subgrid.astro",
     "src/components/Callout.astro",
     "src/components/Badges.astro",
+    "src/components/Banner.astro",
     "src/components/Cards.astro",
     "src/components/Carousel.astro",
     "src/components/Gallery.astro",
@@ -92,6 +93,7 @@
     "src/components/ReviewCardBody.astro",
     "src/components/Marquee.astro",
     "src/components/Logo.astro",
+    "src/components/Logos.astro",
     "src/components/ContactForm.astro",
     "src/components/footer.ts"
   ],
@@ -125,6 +127,7 @@
     "./components/Subgrid.astro": "./src/components/Subgrid.astro",
     "./components/Callout.astro": "./src/components/Callout.astro",
     "./components/Badges.astro": "./src/components/Badges.astro",
+    "./components/Banner.astro": "./src/components/Banner.astro",
     "./components/Cards.astro": "./src/components/Cards.astro",
     "./components/Carousel.astro": "./src/components/Carousel.astro",
     "./components/Gallery.astro": "./src/components/Gallery.astro",
@@ -178,6 +181,7 @@
     "./components/ReviewCard.astro": "./src/components/ReviewCard.astro",
     "./components/Marquee.astro": "./src/components/Marquee.astro",
     "./components/Logo.astro": "./src/components/Logo.astro",
+    "./components/Logos.astro": "./src/components/Logos.astro",
     "./schemas/*": "./src/schemas/*",
     "./package.json": "./package.json"
   },

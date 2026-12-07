@@ -1,6 +1,10 @@
 ---
-import { pageLocale, ui } from '@getvitops/astro/ui-strings';
-import { resolveBlockValue } from './value.ts';
+/**
+ * Thin adapter over `@getvitops/astro`'s `<Banner />`: a dismissible (or fixed) announcement.
+ */
+import Banner from '@getvitops/astro/components/Banner.astro';
+import { rootAttrs } from './attrs.ts';
+import { resolveBlockValue, text } from './value.ts';
 
 interface Value {
   message?: string;
@@ -9,24 +13,11 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
-const locale = pageLocale(Astro);
-const { message, tone = 'info', dismissible = true } = value;
-const bannerClass = `banner bg-${tone}${dismissible ? ' banner--dismissible' : ''}`;
-import { rootAttrs } from './attrs.ts';
 ---
 
-{message && dismissible && (
-  <wc-dismissable {...rootAttrs(value)}>
-    <div class={bannerClass}>
-      <div class="banner__content">{message}</div>
-      <button class="banner__close" data-dismiss aria-label={ui(locale, 'dismiss')}>
-        ✕
-      </button>
-    </div>
-  </wc-dismissable>
-)}
-{message && !dismissible && (
-  <div {...rootAttrs(value, [bannerClass])}>
-    <div class="banner__content">{message}</div>
-  </div>
-)}
+<Banner
+  message={text(value.message) || undefined}
+  tone={value.tone ?? 'info'}
+  dismissible={value.dismissible !== false}
+  {...rootAttrs(value)}
+/>

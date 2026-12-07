@@ -1,13 +1,10 @@
 ---
 /**
- * A still row of partner/client marks on the framework's `.logos` pattern. `vitops_marquee`
- * is the scrolling version; this one holds still. A list, so the count is announced, and
- * each entry is a `<Logo>` (the `.logo` primitive) whose name is the alt text, visible text or a
- * tooltip per the entry's `nameDisplay` — a logo with no name is a link or a fact the page silently
- * drops. An entry with a name and no image shows the name as text, for partners with no wordmark.
+ * Thin adapter over `@getvitops/astro`'s `<Logos />`: a still row of partner or client marks
+ * (`vitops_marquee` is the scrolling version). The size field picks a height from a closed table.
  */
-import { pageLocale, ui } from '@getvitops/astro/ui-strings';
-import Logo from '@getvitops/astro/components/Logo.astro';
+import Logos from '@getvitops/astro/components/Logos.astro';
+import { rootAttrs } from './attrs.ts';
 import { resolveBlockValue, rows, safeHref, text } from './value.ts';
 
 interface Value {
@@ -28,65 +25,26 @@ const NAME_DISPLAY = ['visible', 'hidden', 'tooltip'] as const;
 const BREAKPOINTS = ['sm', 'md', 'lg'] as const;
 
 const value = resolveBlockValue<Value>(Astro.props);
-const locale = pageLocale(Astro);
-const label = text(value.label) || ui(locale, 'partners');
-const layout = value.layout === 'row' ? 'row' : 'stack';
-const rowFrom = BREAKPOINTS.find((bp) => bp === value.rowFrom);
-const logos = rows<Record<string, unknown>>(value.logos)
-  .map((row) => ({
-    image: safeHref(row.image),
-    name: text(row.alt),
-    href: safeHref(row.href),
-    // An image row defaults to `hidden`: the editor's name is its alt, as before this field existed.
-    nameDisplay: NAME_DISPLAY.find((d) => d === row.nameDisplay) ?? 'hidden',
-  }))
-  .filter((logo) => logo.image || logo.name);
-const height = HEIGHTS[text(value.size)];
-const kicker = text(value.kicker);
-const note = text(value.note);
+const logos = rows<Record<string, unknown>>(value.logos).map((row) => ({
+  image: safeHref(row.image),
+  name: text(row.alt),
+  href: safeHref(row.href),
+  // An image row defaults to `hidden`: the editor's name is its alt, as before this field existed.
+  nameDisplay: NAME_DISPLAY.find((d) => d === row.nameDisplay) ?? 'hidden',
+}));
 const linkLabel = text(value.linkLabel);
 const linkHref = safeHref(value.linkHref);
-const hasLink = Boolean(linkLabel && linkHref);
-// A wrapper exists only when there is a kicker, note or link to hold. The attributes stay on the
-// list in both cases, as they do on `vitops_cards`, so a selector on the list works either way.
-const framed = Boolean(kicker || note || hasLink);
-const Wrap = framed ? 'div' : Fragment;
-const wrapProps = framed ? { class: 'logos-block' } : {};
-import { rootAttrs } from './attrs.ts';
 ---
 
-{logos.length > 0 && (
-  <Wrap {...wrapProps}>
-    {kicker && <p class="logos__kicker font-eyebrow">{kicker}</p>}
-    <ul
-      {...rootAttrs(
-        value,
-        ['logos', value.grayscale && 'logos--grayscale'],
-        height ? `--logos-height: ${height}` : undefined,
-      )}
-      role="list"
-      aria-label={label}
-    >
-      {logos.map((logo) => (
-        <li class="logos__item">
-          <Logo
-            name={logo.name}
-            image={logo.image}
-            href={logo.href}
-            nameDisplay={logo.nameDisplay}
-            layout={layout}
-            rowFrom={rowFrom}
-          />
-        </li>
-      ))}
-    </ul>
-    {note && <p class="logos__note font-caption">{note}</p>}
-    {hasLink && (
-      <p class="logos__link">
-        <a class="link" href={linkHref}>
-          {linkLabel}
-        </a>
-      </p>
-    )}
-  </Wrap>
-)}
+<Logos
+  logos={logos}
+  label={text(value.label) || undefined}
+  grayscale={Boolean(value.grayscale)}
+  height={HEIGHTS[text(value.size)]}
+  layout={value.layout === 'row' ? 'row' : 'stack'}
+  rowFrom={BREAKPOINTS.find((bp) => bp === value.rowFrom)}
+  kicker={text(value.kicker) || undefined}
+  note={text(value.note) || undefined}
+  link={linkLabel && linkHref ? { label: linkLabel, href: linkHref } : undefined}
+  {...rootAttrs(value)}
+/>
