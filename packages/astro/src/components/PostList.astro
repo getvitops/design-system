@@ -1,0 +1,89 @@
+---
+/**
+ * `<PostList posts={[{ title, href, excerpt, date, eyebrow, image }]} />`
+ *
+ * A list of posts as cards on the `subgrid` pattern, so each card's image, label, title, excerpt and
+ * date line up across the row whatever each holds. It is `<Cards>`, so with JS a whole card is
+ * clickable and its text stays selectable; without JS the title link does the job. The title is a
+ * real heading at `level` (default 3) holding the link, and the date is a `<time datetime>` written
+ * in the page's language.
+ *
+ * `image` takes a component for a post's image, the way `<SiteNav megaPanel>` takes one: it is
+ * rendered as `<Image image={post.image} />`. EmDash passes its own `Image` from `emdash/ui`, which
+ * knows every media provider. Without it, a post image with a `src` is a plain lazy `<img>`.
+ *
+ * `timeZone` (default UTC) decides which calendar day a timestamp falls on: a post published at
+ * 21:00 in Ottawa is the next day in UTC. Tier 1 for the list, tier 2 for the whole-card click.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale } from '../ui-strings.ts';
+import Cards from './Cards.astro';
+import { plainImage, postDate, postRows, type PostSummary } from './posts.ts';
+
+export interface Props extends Omit<HTMLAttributes<'ul'>, 'slot'> {
+  posts: PostSummary[];
+  /** Heading level of each title. Default 3. */
+  level?: 2 | 3 | 4 | 5 | 6;
+  /** Columns when wide. Default 3. */
+  columns?: number;
+  /** Renders a post's image: `<Image image={post.image} />`. */
+  image?: any;
+  timeZone?: string;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  posts,
+  level = 3,
+  columns = 3,
+  image: Image,
+  timeZone,
+  class: className,
+  ...rest
+} = Astro.props;
+const Heading = `h${level}` as const;
+const shown = posts.filter((p) => p.title && p.href);
+const hasImage = (p: PostSummary) => Boolean(p.image && (Image || plainImage(p.image)));
+const rows = postRows(shown, hasImage);
+const cols = Math.min(4, Math.max(1, Math.trunc(columns)));
+---
+
+{shown.length > 0 && (
+  <Cards
+    {...rest}
+    class:list={['subgrid-responsive', 'post-list', className]}
+    style={`--subgrid-cols: ${cols}; --subgrid-card-rows: ${rows}`}
+    role="list"
+  >
+    {shown.map((post) => {
+      const date = postDate(post.date, locale, timeZone);
+      const img = Image ? undefined : plainImage(post.image);
+      return (
+        <li class="card subgrid-card">
+          {hasImage(post) && (
+            <div class="subgrid-card__media">
+              {Image ? (
+                <Image image={post.image} />
+              ) : (
+                img && <img src={img.src} alt={img.alt} loading="lazy" decoding="async" />
+              )}
+            </div>
+          )}
+          {post.eyebrow && <p class="card__eyebrow font-eyebrow">{post.eyebrow}</p>}
+          <Heading class="card__title font-heading">
+            <a class="link" href={post.href}>
+              {post.title}
+            </a>
+          </Heading>
+          {post.excerpt && <p class="card__body">{post.excerpt}</p>}
+          {date && (
+            <p class="subgrid-card__footer font-caption">
+              <time datetime={date.iso}>{date.label}</time>
+            </p>
+          )}
+        </li>
+      );
+    })}
+  </Cards>
+)}

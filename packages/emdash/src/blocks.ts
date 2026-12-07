@@ -1451,6 +1451,52 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     ],
   },
   {
+    /**
+     * The newest entries of a collection as cards: a resources page, "latest news" on the home
+     * page. Rendered on demand like the rest of the page, and tagged with the collection's cache
+     * hint, so publishing a post refreshes every page that lists it.
+     */
+    type: 'vitops_posts',
+    label: 'Posts list',
+    placeholder: 'The newest posts as cards, optionally from one category',
+    category: 'Sections',
+    fields: [
+      {
+        type: 'text_input',
+        action_id: 'collection',
+        label: 'Collection (its slug, e.g. posts)',
+        initial_value: 'posts',
+      },
+      {
+        type: 'text_input',
+        action_id: 'category',
+        label: 'Only this category (its slug, optional)',
+      },
+      {
+        type: 'number_input',
+        action_id: 'limit',
+        label: 'How many posts (1 to 24)',
+        initial_value: 6,
+        min: 1,
+        max: 24,
+      },
+      {
+        type: 'select',
+        action_id: 'columns',
+        label: 'Columns when wide',
+        initial_value: '3',
+        options: ['1', '2', '3', '4'].map((n) => ({ label: n, value: n })),
+      },
+      {
+        type: 'toggle',
+        action_id: 'showCategory',
+        label: 'Show each post category above its title',
+        initial_value: true,
+      },
+      levelField('3'),
+    ],
+  },
+  {
     type: 'vitops_embed',
     label: 'Embed (video or map)',
     placeholder: 'A video or map that loads only after the visitor allows it',

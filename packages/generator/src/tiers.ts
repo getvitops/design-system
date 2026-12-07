@@ -562,7 +562,6 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`<Subgrid>` — emits `<ul class="subgrid" role="list">`; author `<li class="card subgrid-card">` items yourself, so tranches align across the set.',
   },
   card: {
-    emdash: ['vitops_cards'],
     css: c(['card', 'card__title'], 'patterns/card.css', true),
     wc: {
       tag: 'wc-cards',
@@ -570,8 +569,9 @@ export const TIERS: Record<string, TierEntry> = {
       registered: true,
       adds: 'whole-card click that keeps the card text selectable',
     },
-    astro: a('Cards', 'wc'),
-    use: '`<Cards>` — it emits `<wc-cards>` itself, so do NOT add your own wrapper. `<Subgrid>` is the same grid without the click enhancement.',
+    astro: [...a('Cards', 'wc'), ...a('PostList', 'wc')],
+    emdash: ['vitops_cards', 'vitops_posts'],
+    use: '`<Cards>` — it emits `<wc-cards>` itself, so do NOT add your own wrapper. `<Subgrid>` is the same grid without the click enhancement. `<PostList posts={[{ title, href, excerpt, date, eyebrow, image }]} image={Image} />` is `<Cards>` for a list of posts: a linked heading, an excerpt and a `<time>` in the page language on shared rows; `image` is a component rendered as `<Image image={post.image} />` (EmDash passes `Image` from `emdash/ui`). In EmDash, `vitops_posts` lists a collection.',
   },
   icon: {
     css: c(['icon', 'icon-button', 'icon-mask'], 'patterns/icon.css'),

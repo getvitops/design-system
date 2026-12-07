@@ -227,6 +227,13 @@ export const FIXTURES: Record<string, BlockFixture> = {
     highlight: 2,
     look: 'plain',
   },
+  vitops_posts: {
+    collection: 'posts',
+    limit: 3,
+    columns: '3',
+    showCategory: true,
+    level: '3',
+  },
   vitops_flow: {
     nodes: [{ label: 'Website form', sub: 'Example Co.' }, { label: 'CRM' }, { label: 'Invoice' }],
     links: 'Built by Vitops\n',

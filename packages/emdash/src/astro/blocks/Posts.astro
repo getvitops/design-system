@@ -1,0 +1,88 @@
+---
+/**
+ * Thin adapter over `@getvitops/astro`'s `<PostList />`: queries the newest published entries of a
+ * collection (optionally one category) and maps them to post summaries. EmDash's own `Image` renders
+ * each featured image, so every media provider works; it is imported only when a post has one.
+ *
+ * The query's cache hint is added to the page's (Astro merges the tags of every `cache.set()`), so
+ * publishing a post purges each cached page that lists it. A collection that does not exist, a
+ * failed query or an empty result renders nothing: a list must not take the page down.
+ */
+import { getCollectionInfo, getEmDashCollection, getTermsForEntries } from 'emdash';
+import PostList from '@getvitops/astro/components/PostList.astro';
+import type { PostSummary } from '@getvitops/astro/components/posts.ts';
+import { DEFAULT_LOCALE_GLOBAL } from '@getvitops/astro/ui-strings';
+import { rootAttrs } from './attrs.ts';
+import { collectionName, entryHref, postLimit, termSlug } from './posts.ts';
+import { headingTag, resolveBlockValue, text } from './value.ts';
+
+interface Value {
+  collection?: string;
+  category?: string;
+  limit?: number | string;
+  columns?: string | number;
+  showCategory?: boolean;
+  level?: string | number;
+}
+
+const value = resolveBlockValue<Value>(Astro.props);
+const collection = collectionName(value.collection ?? 'posts');
+const category = termSlug(value.category);
+const locale = Astro.currentLocale;
+const defaultLocale = (globalThis as Record<string, unknown>)[DEFAULT_LOCALE_GLOBAL];
+
+let posts: PostSummary[] = [];
+if (collection) {
+  try {
+    const [info, result] = await Promise.all([
+      getCollectionInfo(collection),
+      getEmDashCollection(collection, {
+        limit: postLimit(value.limit),
+        orderBy: { published_at: 'desc' },
+        ...(category ? { where: { category } } : {}),
+        ...(locale ? { locale } : {}),
+      }),
+    ]);
+    if (Astro.cache?.enabled && result.cacheHint) Astro.cache.set(result.cacheHint);
+    const entries = info && !result.error ? result.entries : [];
+    const ids = entries.map((e) => String((e.data as Record<string, unknown>).id ?? ''));
+    const categories =
+      value.showCategory === false || entries.length === 0
+        ? new Map()
+        : await getTermsForEntries(collection, ids, 'category').catch(() => new Map());
+    posts = entries.map((entry, i) => {
+      const data = entry.data as Record<string, unknown>;
+      const slug = typeof data.slug === 'string' && data.slug ? data.slug : String(entry.id);
+      return {
+        title: text(data.title),
+        href: entryHref({
+          collection,
+          urlPattern: info?.urlPattern,
+          slug,
+          locale: typeof data.locale === 'string' ? data.locale : undefined,
+          defaultLocale: typeof defaultLocale === 'string' ? defaultLocale : undefined,
+        }),
+        excerpt: text(data.excerpt) || undefined,
+        date: (data.publishedAt as Date | string | null | undefined) ?? undefined,
+        eyebrow: categories.get(ids[i]!)?.[0]?.label,
+        image: data.featured_image ?? undefined,
+      };
+    });
+  } catch {
+    // No database or request context (a unit test, a prerender): the same quiet nothing.
+    posts = [];
+  }
+}
+const level = Number(headingTag(value.level, 3).slice(1)) as 2 | 3 | 4 | 5 | 6;
+// Lazily: `emdash/ui` imports the block-component map this file is part of, and a static import
+// would make a cycle that empties it (see blocks.test.ts).
+const Image = posts.some((p) => p.image) ? (await import('emdash/ui')).Image : undefined;
+---
+
+<PostList
+  posts={posts}
+  level={level}
+  columns={Number(value.columns) || 3}
+  image={Image}
+  {...rootAttrs(value)}
+/>

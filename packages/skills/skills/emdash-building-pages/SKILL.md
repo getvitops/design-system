@@ -83,6 +83,11 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
   name inside the bar, not a heading, so repeating the bar on each page adds nothing to the outline.
   "Last link at the far end" pushes a call to action right. Make one EmDash menu per section and place
   the block at the top of each of its pages, or in a widget area that those pages share.
+- **Latest posts.** `vitops_posts` lists the newest published entries of a collection (default
+  `posts`) as cards: featured image, title link, excerpt and date. Category narrows it to one
+  term's slug, and "Show category" puts the first category above the title. It reads the page's
+  language, so a French page lists French posts. Each card links through the collection's URL
+  pattern, so set one (`/posts/{slug}`) or the links fall back to `/<collection>/<slug>`.
 - Labels: `badge` is static (status, count, category); `tag` may be editable or dismissable. Don't
   invent `chip` or `pill`. The button class is `btn`.
 
