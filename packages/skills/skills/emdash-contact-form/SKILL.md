@@ -33,6 +33,10 @@ also answers the conversion beacons.
   is invisible to it. When you add or change form fields, mirror them in a `site.templates` form
   entry in `vitops.json`, or the generated policy under-reports.
 - A field named `phone` submits as `tel` (the route reserves `phone` and `event`).
+- **Choices as tags.** A "Choose one (buttons)" or "Tick any number" row with "Show choices as:
+  Tags" (`look: 'tags'` in `<ContactForm fields>`) draws its options as outlined tags that show a
+  tick when chosen. The inputs, names and values are unchanged, so the route, the notification
+  and the CRM see the same submission. Outside a form, `<TagSelect>` renders the same group.
 - **A form written in code, not edited in the CMS** (a static `.astro` page): use
   `<ContactForm />` from `@getvitops/astro/components/ContactForm.astro`, not a hand-written
   `<form>`. It is the same form the `vitops_form` block renders: name, email, phone and message by

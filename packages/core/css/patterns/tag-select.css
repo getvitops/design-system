@@ -1,0 +1,106 @@
+/**
+ * Tag select — a question answered by picking tags: a `<fieldset>` of real checkboxes (pick any) or
+ * radios (pick one), each label drawn as an outlined tag. It submits exactly like the checkbox or
+ * radio group it is, with no JavaScript.
+ *
+ *     <fieldset class="tag-select">
+ *       <legend class="form-group__label">Topics</legend>
+ *       <div class="tag-select__options">
+ *         <label class="tag-select__option"><input type="checkbox" name="topics" value="Web" /><span>Web</span></label>
+ *       </div>
+ *     </fieldset>
+ *
+ * The native input stays in the label and keeps focus, the keyboard and the checked state; only
+ * its box is hidden, and only where `:has()` can show the state on the label instead. Elsewhere the
+ * box stays visible beside the text, which is plain but still says what is chosen. A chosen tag is
+ * marked by a tick as well as by colour (WCAG 1.4.1), and the tick survives forced colours.
+ */
+.tag-select {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+
+  > legend {
+    padding: 0;
+    margin-block-end: var(--tag-select-legend-gap, 0.5rem);
+  }
+}
+
+.tag-select__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tag-select-gap, 0.5rem);
+}
+
+.tag-select__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  /* At least 24px tall (WCAG 2.5.8) at any font size. */
+  min-block-size: max(1.5rem, 2.25em);
+  padding: var(--tag-select-padding, 0.25em 0.9em);
+  border: var(--tag-select-border-width, 1px) solid
+    var(--tag-select-border-color, var(--color-border-neutral-bold));
+  border-radius: var(--tag-select-radius, 999px);
+  background: var(--tag-select-bg, var(--color-bg-surface));
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--tag-select-hover-border-color, currentColor);
+  }
+}
+
+@supports selector(:has(*)) {
+  .tag-select__option {
+    position: relative;
+
+    /* Visually hidden, still focusable and still submitted. */
+    > input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: inherit;
+    }
+
+    &:has(:checked) {
+      border-color: var(--tag-select-checked-border-color, var(--color-text-brand-primary-bold));
+      background: var(--tag-select-checked-bg, var(--color-bg-brand-primary-muted));
+      color: var(--tag-select-checked-color, var(--color-text-brand-primary-bold));
+
+      /* The tick: drawn with borders, so forced colours keep it. */
+      &::before {
+        content: '';
+        flex-shrink: 0;
+        inline-size: 0.32em;
+        block-size: 0.62em;
+        margin-block-start: -0.15em;
+        border: solid currentColor;
+        border-width: 0 0.14em 0.14em 0;
+        rotate: 45deg;
+      }
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--color-border-focus);
+      outline-offset: 2px;
+    }
+
+    &:has(:disabled) {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .tag-select__option:has(:checked) {
+    border-width: 2px;
+  }
+}

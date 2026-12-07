@@ -21,7 +21,8 @@
  * that names its input `phone` loses the number with nothing logged.
  *
  * `fields` takes rows (`label`, `type`: text | email | tel | textarea | select | radio | checkbox |
- * checkboxes, `required`, `name`, `placeholder`, `help`, `options` one per line); with none given,
+ * checkboxes, `required`, `name`, `placeholder`, `help`, `options` one per line, `look: 'tags'` to
+ * draw a radio or checkboxes group as tags with `.tag-select`); with none given,
  * the four fields above. A `name` you give is kept unless it is reserved, in which case it is
  * renamed rather than silently dropped.
  *
@@ -204,6 +205,34 @@ const contact = head?.turnstileContact;
             </p>
           )}
         </div>
+      ) : f.look === 'tags' ? (
+        // A radio or checkbox group drawn as tags (`.tag-select`): the same inputs, names and values.
+        <fieldset class="form-group tag-select" aria-describedby={describedby}>
+          <legend class="form-group__label">
+            {f.label}
+            {f.type === 'radio' && !f.required && (
+              <span class="form-group__optional">{ui(locale, 'formOptional')}</span>
+            )}
+          </legend>
+          <div class="tag-select__options">
+            {f.options.map((o) => (
+              <label class="tag-select__option">
+                <input
+                  type={f.type === 'radio' ? 'radio' : 'checkbox'}
+                  name={f.name}
+                  value={o}
+                  {...(f.type === 'radio' ? requiredMark : {})}
+                />
+                <span>{o}</span>
+              </label>
+            ))}
+          </div>
+          {f.help && (
+            <p id={`${f.id}-help`} class="form-group__helper">
+              {f.help}
+            </p>
+          )}
+        </fieldset>
       ) : f.type === 'radio' ? (
         <fieldset class="form-group" aria-describedby={describedby}>
           <legend class="form-group__label">

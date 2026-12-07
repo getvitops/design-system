@@ -853,6 +853,13 @@ export const TIERS: Record<string, TierEntry> = {
       'a form control wrapper, composed inside a form (vitops_form) rather than placed as page content',
     use: '`<Field label help error optional><input name … /></Field>`: the label nests the control, so no `id`/`for` is needed. With no JS it is a labelled control and a server `error` is already under it. It is not form-associated: the native control still submits, validates and takes focus. Do NOT wrap it in `<wc-field>`: it emits its own. By hand: `<wc-field class="field"><label class="field__control"><span class="field__label">Name</span><input name="n"></label><small class="field__help">…</small></wc-field>`. Use `.form-group` for a field whose label and control are siblings.',
   },
+  'tag-select': {
+    css: c(['tag-select', 'tag-select__options', 'tag-select__option'], 'patterns/tag-select.css'),
+    astro: a('TagSelect', 'css'),
+    emdashExempt:
+      'a form control, chosen per field inside vitops_form (a choice row shown as Tags) rather than placed as page content',
+    use: '`<TagSelect legend name options={[…]} multiple={false} selected={[…]} />`: a question answered by picking tags, as real checkboxes (default, pick any) or radios (`multiple={false}`). Submits like that group, no JS; a chosen tag shows a tick as well as a colour, and where `:has()` is missing the native box stays visible. By hand: `<fieldset class="tag-select"><legend>…</legend><div class="tag-select__options"><label class="tag-select__option"><input type="checkbox" name value><span>…</span></label></div></fieldset>`. Not `chip`. In `<ContactForm>` and `vitops_form`, a radio or checkboxes row with `look: \'tags\'`.',
+  },
   'config-form': {
     css: c([]),
     wc: {

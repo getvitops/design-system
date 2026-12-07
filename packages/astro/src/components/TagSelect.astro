@@ -1,0 +1,87 @@
+---
+/**
+ * `<TagSelect legend="Topics" name="topics" options={['Web', 'SEO', { value: 'ads', label: 'Ads' }]} />`
+ *
+ * A question answered by picking tags, on the `.tag-select` pattern: a `<fieldset>` and `<legend>`
+ * around real checkboxes (`multiple`, the default: pick any) or radios (`multiple={false}`: pick
+ * one), each drawn as an outlined tag. It submits like the checkbox or radio group it is (`topics=Web&topics=SEO`)
+ * and needs no JavaScript; a chosen tag shows a tick as well as a colour.
+ *
+ * `selected` pre-checks values (a form shown again after a failed submit). `required` applies to a
+ * radio group; HTML has no "at least one" for checkboxes, so check that on the server. `help` sits
+ * under the tags and is linked with `aria-describedby` when the fieldset has an `id`. Tier 1.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+
+type Option = string | { value: string; label?: string; disabled?: boolean };
+
+export interface Props extends Omit<HTMLAttributes<'fieldset'>, 'slot'> {
+  legend: string;
+  name: string;
+  options: Option[];
+  /** Pick any (checkboxes, default) or pick one (radios). */
+  multiple?: boolean;
+  selected?: string[];
+  required?: boolean;
+  help?: string;
+  /** Add an "(optional)" suffix to the legend. */
+  optional?: boolean;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  legend,
+  name,
+  options,
+  multiple = true,
+  selected = [],
+  required = false,
+  help,
+  optional = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const items = options
+  .map((o) =>
+    typeof o === 'string' ? { value: o, label: o } : { ...o, label: o.label ?? o.value },
+  )
+  .filter((o) => o.value);
+const id = typeof rest.id === 'string' && rest.id ? rest.id : undefined;
+const helpId = id && help ? `${id}-help` : undefined;
+const type = multiple ? 'checkbox' : 'radio';
+---
+
+{items.length > 0 && (
+  <fieldset
+    class:list={['form-group', 'tag-select', className]}
+    aria-describedby={helpId}
+    {...rest}
+  >
+    <legend class="form-group__label">
+      {legend}
+      {optional && <span class="form-group__optional">{ui(locale, 'formOptional')}</span>}
+    </legend>
+    <div class="tag-select__options">
+      {items.map((o) => (
+        <label class="tag-select__option">
+          <input
+            type={type}
+            name={name}
+            value={o.value}
+            checked={selected.includes(o.value)}
+            disabled={o.disabled}
+            required={!multiple && required}
+          />
+          <span>{o.label}</span>
+        </label>
+      ))}
+    </div>
+    {help && (
+      <p id={helpId} class="form-group__helper">
+        {help}
+      </p>
+    )}
+  </fieldset>
+)}

@@ -50,6 +50,7 @@
 @import './patterns/overlay.css';
 /* was forms.css */
 @import './patterns/forms.css';
+@import './patterns/tag-select.css';
 @import './patterns/combobox.css';
 @import './patterns/range.css';
 /* was content.css */

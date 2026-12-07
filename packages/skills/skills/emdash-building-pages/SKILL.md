@@ -88,8 +88,8 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
   term's slug, and "Show category" puts the first category above the title. It reads the page's
   language, so a French page lists French posts. Each card links through the collection's URL
   pattern, so set one (`/posts/{slug}`) or the links fall back to `/<collection>/<slug>`.
-- Labels: `badge` is static (status, count, category); `tag` may be editable or dismissable. Don't
-  invent `chip` or `pill`. The button class is `btn`.
+- Labels: `badge` is static (status, count, category); `tag` may be editable or dismissable, and a
+  question answered by picking tags is `.tag-select`. Don't invent `chip` or `pill`. The button class is `btn`.
 
 ## Block options and recipes
 

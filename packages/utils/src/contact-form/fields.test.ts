@@ -43,6 +43,17 @@ describe('resolveFields', () => {
     ]);
     expect(f[2]!.options).toEqual(['x', 'y']);
   });
+  it('draws a radio or checkboxes group as tags only when asked, and nothing else', () => {
+    const f = resolveFields([
+      { label: 'Topics', type: 'checkboxes', options: 'Web\nSEO', look: 'tags' },
+      { label: 'Budget', type: 'radio', options: 'Small\nLarge', look: 'tags' },
+      { label: 'Plan', type: 'select', options: 'A\nB', look: 'tags' },
+      { label: 'Notes', type: 'radio', look: 'tags' },
+      { label: 'When', type: 'radio', options: 'Now', look: 'boxes' },
+    ]);
+    expect(f.map((x) => x.look)).toEqual(['tags', 'tags', undefined, undefined, undefined]);
+  });
+
   it('keeps a radio group with options, and turns one with none into text', () => {
     const f = resolveFields([
       { label: 'Plan', type: 'radio', options: 'Basic\n Pro ', placeholder: 'ignored' },

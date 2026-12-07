@@ -64,6 +64,8 @@ export interface FormField {
   help: string;
   options: string[];
   autocomplete: string | undefined;
+  /** `tags`: a radio or checkbox group drawn as tags (`.tag-select`) instead of boxes. */
+  look?: 'tags';
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -166,6 +168,9 @@ export function resolveFields(
       help: str(row['help']),
       options,
       autocomplete: autocompleteFor(name, effective),
+      ...(row['look'] === 'tags' && (effective === 'radio' || effective === 'checkboxes')
+        ? { look: 'tags' as const }
+        : {}),
     });
   }
   return out;

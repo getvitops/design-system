@@ -1581,6 +1581,16 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
             label: 'Choices (one per line; for "Choose one" and "Tick any number")',
             multiline: true,
           },
+          {
+            type: 'select',
+            action_id: 'look',
+            label: 'Show choices as (for "Choose one (buttons)" and "Tick any number")',
+            initial_value: 'boxes',
+            options: [
+              { label: 'Tick boxes', value: 'boxes' },
+              { label: 'Tags', value: 'tags' },
+            ],
+          },
         ],
       },
       { type: 'text_input', action_id: 'submitLabel', label: 'Button text', initial_value: 'Send' },
