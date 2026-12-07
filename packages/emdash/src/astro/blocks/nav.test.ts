@@ -21,8 +21,9 @@ describe('navVariant / navDepth', () => {
     expect(navDepth('abc')).toBe(1);
   });
 
-  it('keeps the four variants and clamps depth to 1-3', () => {
-    for (const v of ['list', 'inline', 'columns', 'sitenav']) expect(navVariant(v)).toBe(v);
+  it('keeps the five variants and clamps depth to 1-3', () => {
+    for (const v of ['list', 'inline', 'columns', 'subnav', 'sitenav'])
+      expect(navVariant(v)).toBe(v);
     expect([navDepth('2'), navDepth(3), navDepth('9'), navDepth(0)]).toEqual([2, 3, 3, 1]);
   });
 });

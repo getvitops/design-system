@@ -1704,8 +1704,18 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           { label: 'Vertical list', value: 'list' },
           { label: 'Inline row', value: 'inline' },
           { label: 'Columns (each top-level item with its sub-links)', value: 'columns' },
+          {
+            label: 'Sub-navigation bar (the heading as the section name, then its pages in a row)',
+            value: 'subnav',
+          },
           { label: 'Navbar (the header pattern, in the page)', value: 'sitenav' },
         ],
+      },
+      {
+        type: 'toggle',
+        action_id: 'lastAtEnd',
+        label: 'Sub-navigation bar: put the last link at the far end (a call to action)',
+        initial_value: false,
       },
       {
         type: 'select',

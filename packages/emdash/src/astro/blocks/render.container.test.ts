@@ -748,6 +748,26 @@ describe('vitops_nav', () => {
     expect(html).toContain('navblock-k1');
   });
 
+  it('the subnav variant puts the section name inside the bar and the links in a row', async () => {
+    fixtures.menus = { 'footer-sitemap': menu };
+    const { default: Nav } = await import('./Nav.astro');
+    const html = await render(Nav, {
+      menu: 'footer-sitemap',
+      variant: 'subnav',
+      heading: 'Software',
+      depth: '3',
+      lastAtEnd: true,
+    });
+    expect(html).toContain('<nav class="subnav subnav--end" aria-label="Software">');
+    expect(html).toContain('<span class="subnav__label">Software</span>');
+    expect(html).toContain('navlist navlist--inline');
+    expect(html).not.toMatch(/<h\d/);
+    // One level only, whatever depth says: a bar has no room for sub-links.
+    expect(html).not.toContain('/services/web');
+    const plain = await render(Nav, { menu: 'footer-sitemap', variant: 'subnav' });
+    expect(plain).toContain('<nav class="subnav" aria-label="Footer site map">');
+  });
+
   it('a missing menu, an empty one or a non-slug name renders nothing', async () => {
     fixtures.menus = { empty: { label: 'E', items: [] } };
     const { default: Nav } = await import('./Nav.astro');

@@ -78,6 +78,11 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
 - **Timeline.** A history or a schedule is `vitops_steps` with Marker set to Dots and a date on each
   step. `2019`, `2024-03` and `2024-03-15` are also written as a machine-readable `<time datetime>`;
   any other date ("Spring 2024") is shown as written. Not a separate block.
+- **Sub-navigation bar.** A section's own row of pages (Software: Overview, Websites, Integrations,
+  Book a demo) is a `vitops_nav` block with layout "Sub-navigation bar". Its heading becomes the section
+  name inside the bar, not a heading, so repeating the bar on each page adds nothing to the outline.
+  "Last link at the far end" pushes a call to action right. Make one EmDash menu per section and place
+  the block at the top of each of its pages, or in a widget area that those pages share.
 - Labels: `badge` is static (status, count, category); `tag` may be editable or dismissable. Don't
   invent `chip` or `pill`. The button class is `btn`.
 

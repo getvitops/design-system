@@ -35,6 +35,7 @@ interface Value {
   level?: string | number;
   variant?: string;
   depth?: string | number;
+  lastAtEnd?: boolean;
   tone?: string;
   color?: string;
 }
@@ -44,7 +45,10 @@ const name = menuName(value.menu);
 let menu: Awaited<ReturnType<typeof getMenu>> = null;
 if (name) {
   try {
-    menu = await getMenu(name);
+    // The page's language, once i18n routing sets one; a language without its own copy of the menu
+    // shows the default language's (`getMenu` with no locale).
+    const locale = Astro.currentLocale;
+    menu = (locale ? await getMenu(name, { locale }) : null) ?? (await getMenu(name));
   } catch {
     // No database or request context: the same quiet nothing as a missing menu.
     menu = null;
@@ -72,8 +76,15 @@ import { rootAttrs } from './attrs.ts';
       toned ? joinStyle(tone.style) : undefined,
     )}
   >
-    {heading && <Heading class="font-heading">{heading}</Heading>}
-    {variant === 'sitenav' ? (
+    {heading && variant !== 'subnav' && <Heading class="font-heading">{heading}</Heading>}
+    {variant === 'subnav' ? (
+      // The section name is a label inside the bar, not a heading: the bar repeats on every page of
+      // the section, and a heading there would add the same outline entry to each.
+      <nav class:list={['subnav', value.lastAtEnd === true && 'subnav--end']} aria-label={label}>
+        {heading && <span class="subnav__label">{heading}</span>}
+        <NavTree items={trimDepth(items, 1)} current={current} modifiers={['navlist--inline']} />
+      </nav>
+    ) : variant === 'sitenav' ? (
       <SiteNav primary={trimmed} label={label} depth={depth} id={navId(value._key, name ?? '')} />
     ) : (
       <nav aria-label={label}>

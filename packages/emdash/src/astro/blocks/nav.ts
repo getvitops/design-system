@@ -6,7 +6,7 @@
 
 import { ui } from '@getvitops/astro/ui-strings';
 
-export const NAV_VARIANTS = ['list', 'inline', 'columns', 'sitenav'] as const;
+export const NAV_VARIANTS = ['list', 'inline', 'columns', 'subnav', 'sitenav'] as const;
 export type NavVariant = (typeof NAV_VARIANTS)[number];
 
 /**
