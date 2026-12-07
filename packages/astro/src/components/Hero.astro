@@ -1,0 +1,167 @@
+---
+/**
+ * `<Hero heading="Two services. *One team.*" body="…" primary={{ label: 'Book', href: '/book' }} />`
+ *
+ * A page opener built from the layout primitives: `.centered` for one column, or `.split` for the
+ * text beside the `media` slot when `split` is set (an image there is the page's likely LCP
+ * element, so load it eagerly with `fetchpriority="high"`). The heading is the display role at
+ * `level` (default 1; `p` keeps it out of the outline), and words wrapped in `*stars*` render as
+ * `<em class="accent">`. `body` is the lead paragraph, `primary` a `.cta` and `secondary` a plain
+ * link (`secondaryVariant="btn"` makes it a `.btn`).
+ *
+ * Split only: `alignStart` left-aligns the text column, `spotlight` keeps the hero on the page
+ * column (the image gets the card radius) instead of running it to the viewport edges.
+ *
+ * `cards` is an optional row of option cards under the buttons, a `.subgrid` of `.card`s (up to
+ * four columns). Each card's title is one level below the hero's (`h2` under an `h1`, else `h3`),
+ * its `body` takes `[label](url)` links and `**bold**`, and it ends with either a `cta` button or a
+ * whole-card `href` link labelled `linkLabel` ("Learn more"). A card's `style` and `class` carry
+ * its own tone.
+ *
+ * `scrollCue` adds a `<ScrollCue>` as the last child. Colour comes from a tone class on `class`
+ * and its properties on `style`. Renders nothing with neither a heading nor a body. No JS.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+import InlineText from './InlineText.astro';
+import ScrollCue from './ScrollCue.astro';
+import { accentRuns } from './inline-text.ts';
+
+type Link = { label: string; href: string };
+
+export interface HeroCard {
+  title?: string;
+  body?: string;
+  eyebrow?: string;
+  href?: string | undefined;
+  linkLabel?: string | undefined;
+  cta?: Link | undefined;
+  style?: string | undefined;
+  class?: string | undefined;
+}
+
+export interface Props extends Omit<HTMLAttributes<'section'>, 'slot'> {
+  heading?: string;
+  level?: 1 | 2 | 3 | 4 | 5 | 6 | 'p';
+  eyebrow?: string;
+  body?: string;
+  primary?: Link | undefined;
+  secondary?: Link | undefined;
+  secondaryVariant?: 'link' | 'btn';
+  split?: boolean;
+  alignStart?: boolean;
+  spotlight?: boolean;
+  cards?: HeroCard[];
+  scrollCue?: boolean;
+  scrollCueLabel?: string | undefined;
+  class?: string;
+}
+
+const {
+  heading = '',
+  level = 1,
+  eyebrow,
+  body,
+  primary,
+  secondary,
+  secondaryVariant = 'link',
+  split: wantsSplit = false,
+  alignStart: wantsStart = false,
+  spotlight: wantsSpotlight = false,
+  cards = [],
+  scrollCue = false,
+  scrollCueLabel,
+  class: className,
+  style,
+  ...rest
+} = Astro.props;
+const locale = pageLocale(Astro);
+const Heading = level === 'p' ? 'p' : (`h${level}` as const);
+// A hero titled `h1` puts its option cards one level down, at `h2`.
+const CardHeading = Heading === 'h1' ? 'h2' : 'h3';
+const headingRuns = accentRuns(heading);
+const split = wantsSplit && Astro.slots.has('media');
+const alignStart = split && wantsStart;
+const spotlight = split && wantsSpotlight;
+const cta = primary?.label && primary.href ? primary : undefined;
+const link = secondary?.label && secondary.href ? secondary : undefined;
+const shownCards = cards.filter((card) => card.title || card.body);
+const rootStyle =
+  [scrollCue && 'position: relative', typeof style === 'string' && style]
+    .filter(Boolean)
+    .join('; ') || undefined;
+---
+
+{(heading || body) && (
+  <section
+    {...rest}
+    class:list={[
+      split && (spotlight ? 'spotlight hero--spotlight' : 'fullbleed'),
+      alignStart && 'hero--start',
+      className,
+    ]}
+    style={rootStyle}
+  >
+    <div class={split ? 'split split-responsive' : 'centered'}>
+      <div class:list={['rhythm', split && 'hero__text']}>
+        {eyebrow && <p class="font-eyebrow">{eyebrow}</p>}
+        {heading && (
+          <Heading class="font-display">
+            {headingRuns.map((run) => (run.accent ? <em class="accent">{run.text}</em> : run.text))}
+          </Heading>
+        )}
+        {body && <p class="font-lead">{body}</p>}
+        {(cta || link) && (
+          <p class="cluster">
+            {cta && (
+              <a class="cta" href={cta.href}>
+                {cta.label}
+              </a>
+            )}
+            {link && (
+              <a class={secondaryVariant === 'btn' ? 'btn' : 'link'} href={link.href}>
+                {link.label}
+              </a>
+            )}
+          </p>
+        )}
+      </div>
+      {split && <slot name="media" />}
+    </div>
+    {shownCards.length > 0 && (
+      <ul
+        class="subgrid subgrid-responsive centered"
+        role="list"
+        style={`--subgrid-cols: ${Math.min(4, shownCards.length)}`}
+      >
+        {shownCards.map((card) => (
+          <li class:list={['card', 'subgrid-card', card.class]} style={card.style}>
+            {card.eyebrow && <p class="font-eyebrow">{card.eyebrow}</p>}
+            {card.title && <CardHeading class="font-heading">{card.title}</CardHeading>}
+            {card.body && (
+              <p>
+                <InlineText text={card.body} />
+              </p>
+            )}
+            {card.cta?.label && card.cta.href ? (
+              <p class="subgrid-card__footer">
+                <a class="cta" href={card.cta.href}>
+                  {card.cta.label}
+                </a>
+              </p>
+            ) : (
+              card.href && (
+                <a class="link stretched-link" href={card.href}>
+                  {card.linkLabel || ui(locale, 'learnMore')}
+                  {card.title && <span class="sr-only">: {card.title}</span>}
+                </a>
+              )
+            )}
+          </li>
+        ))}
+      </ul>
+    )}
+    {/* Last child: the cue's sentinel marks the end of this section. */}
+    {scrollCue && <ScrollCue label={scrollCueLabel} />}
+  </section>
+)}

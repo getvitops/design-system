@@ -1,0 +1,92 @@
+---
+/**
+ * `<Embed provider="youtube" url="https://youtu.be/…" title="Our shop tour" />`
+ *
+ * A video or map that loads only after the visitor allows it, on the framework's `.embed` pattern.
+ * The iframe is emitted with NO `src`: the address rides on `data-consent-src`, which the consent
+ * runtime (`@getvitops/core/consent`) assigns once `category` is granted, and raises the banner for
+ * that category when the frame reaches its loading strategy. Until then the page makes no request
+ * to the provider. With no JS the placeholder's plain link to the same content is what the visitor
+ * gets.
+ *
+ * `provider` is `youtube`, `vimeo`, `map` or `custom`; `resolveEmbed()` (`embed.ts`) refuses any
+ * address that is not that provider's own `https:` host, and a refused address or a missing
+ * `title` (WCAG 4.1.2 names the frame) renders nothing. `category` is `marketing` (default),
+ * `preferences` or `analytics`; `ratio` (`16 / 9`) sets `--embed-ratio`.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui, type UiKey } from '../ui-strings.ts';
+import { resolveEmbed } from './embed.ts';
+
+export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
+  provider?: string | undefined;
+  url: string | undefined;
+  title: string | undefined;
+  category?: string | undefined;
+  ratio?: string | undefined;
+  class?: string;
+}
+
+const CATEGORIES = new Set(['marketing', 'preferences', 'analytics']);
+/** The category's word in the consent sentence; in English each is the category's own name. */
+const CATEGORY_KEYS: Record<string, UiKey> = {
+  analytics: 'consentCategoryAnalytics',
+  marketing: 'consentCategoryMarketing',
+  preferences: 'consentCategoryPreferences',
+};
+
+const {
+  provider,
+  url,
+  title,
+  category: requested,
+  ratio: requestedRatio,
+  class: className,
+  style,
+  ...rest
+} = Astro.props;
+const locale = pageLocale(Astro);
+const embed = resolveEmbed(provider, url, locale);
+const category = requested && CATEGORIES.has(requested) ? requested : 'marketing';
+// A ratio lands in a style attribute: digits, slash and spaces only.
+const ratio =
+  requestedRatio && /^\d+(\.\d+)?\s*\/\s*\d+(\.\d+)?$/.test(requestedRatio.trim())
+    ? requestedRatio.trim()
+    : null;
+const rootStyle =
+  [ratio && `--embed-ratio: ${ratio}`, typeof style === 'string' && style]
+    .filter(Boolean)
+    .join('; ') || undefined;
+---
+
+{title && embed && (
+  <div {...rest} class:list={['embed', className]} style={rootStyle}>
+    <iframe
+      class="embed__frame"
+      title={title}
+      data-consent={category}
+      data-consent-src={embed.src}
+      loading="lazy"
+      referrerpolicy="strict-origin-when-cross-origin"
+      allow="fullscreen; picture-in-picture"
+    />
+    <div class="embed__placeholder">
+      <p class="font-heading">{title}</p>
+      <p>
+        {ui(locale, 'embedConsent', {
+          provider: embed.provider,
+          category: ui(locale, CATEGORY_KEYS[category] ?? 'consentCategoryMarketing'),
+        })}
+      </p>
+      <p class="cluster">
+        <button type="button" class="btn" data-consent-open>
+          {ui(locale, 'embedSettings')}
+        </button>
+        <a class="link" href={embed.openUrl} rel="noopener noreferrer">
+          {ui(locale, 'embedOpenOn', { provider: embed.provider })}
+          <span class="sr-only">: {title}</span>
+        </a>
+      </p>
+    </div>
+  </div>
+)}

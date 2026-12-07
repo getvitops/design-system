@@ -35,6 +35,7 @@ export default getViteConfig({
       'src/components/pricing-badges.container-test.ts',
       'src/components/logos-banner.container-test.ts',
       'src/components/accordion-testimonial.container-test.ts',
+      'src/components/hero-flow-embed.container-test.ts',
     ],
     environment: 'node',
   },

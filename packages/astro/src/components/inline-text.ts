@@ -80,3 +80,20 @@ export function bodyPlainText(blocks: BodyBlock[]): string {
       .join('');
   return blocks.map((b) => (b.kind === 'p' ? flat(b.text) : b.items.map(flat).join(' '))).join(' ');
 }
+
+/**
+ * A heading with accent marks: `Two services. *One team.*` makes the starred run `accent`
+ * (`<em class="accent">` in `<Hero>`). Unbalanced stars stay literal.
+ */
+export function accentRuns(input: unknown): { text: string; accent: boolean }[] {
+  const source = typeof input === 'string' ? input.trim() : '';
+  const runs: { text: string; accent: boolean }[] = [];
+  let last = 0;
+  for (const m of source.matchAll(/\*([^*]+)\*/g)) {
+    if (m.index > last) runs.push({ text: source.slice(last, m.index), accent: false });
+    runs.push({ text: m[1]!, accent: true });
+    last = m.index + m[0].length;
+  }
+  if (last < source.length) runs.push({ text: source.slice(last), accent: false });
+  return runs;
+}

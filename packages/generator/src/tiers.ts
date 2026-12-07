@@ -396,12 +396,14 @@ export const TIERS: Record<string, TierEntry> = {
       ],
       'patterns/flow.css',
     ),
-    use: '`<ol class="flow">` of `<li class="flow__item">`, each a `.flow__node` (`.flow__label`, optional `.flow__sub`) and, except the last, a `.flow__link` whose text is the arrow label. It wraps by itself (no container query), so the connector is a direction-neutral line; `flow--column` forces one node per row and draws a down arrow.',
+    astro: a('Flow', 'css'),
+    use: '`<Flow nodes={[{ label, sub }]} links={[…]} column />`, or by hand: `<ol class="flow">` of `<li class="flow__item">`, each a `.flow__node` (`.flow__label`, optional `.flow__sub`) and, except the last, a `.flow__link` whose text is the arrow label. It wraps by itself (no container query), so the connector is a direction-neutral line; `flow--column` forces one node per row and draws a down arrow.',
   },
   embed: {
     emdash: ['vitops_embed'],
     css: c(['embed', 'embed__frame', 'embed__placeholder'], 'patterns/embed.css'),
-    use: '`.embed` around an `<iframe class="embed__frame" data-consent="marketing" data-consent-src="…">` with NO `src`, and a `.embed__placeholder`. The consent runtime assigns the address after the grant; the placeholder holds a real link. Never give the iframe a live `src`.',
+    astro: a('Embed', 'css'),
+    use: '`<Embed provider url title category ratio />` resolves the address through the provider rules and renders all of it. By hand: `.embed` around an `<iframe class="embed__frame" data-consent="marketing" data-consent-src="…">` with NO `src`, and a `.embed__placeholder`. The consent runtime assigns the address after the grant; the placeholder holds a real link. Never give the iframe a live `src`.',
   },
   // NOT generated: a counter is a bare text figure, not a bordered/padded box —
   // none of the token-cascade groups (label/control/panel/area/content/pull)
@@ -588,8 +590,9 @@ export const TIERS: Record<string, TierEntry> = {
   split: {
     emdash: ['vitops_hero'],
     css: c(['split', 'split-1-2', 'split-reverse'], 'layout.css'),
+    astro: a('Hero', 'css'),
     bricks: 'vitops-split',
-    use: '`.split` plus a ratio class. Pure CSS; `md-split-1-2` for the responsive form.',
+    use: '`.split` plus a ratio class. Pure CSS; `md-split-1-2` for the responsive form. `<Hero heading level body primary secondary split cards scrollCue>` is a page opener on it, with the image in the `media` slot (`.centered` when not split).',
   },
   centered: {
     css: c(['centered', 'spotlight', 'breakout', 'fullbleed'], 'layout.css'),
@@ -631,7 +634,8 @@ export const TIERS: Record<string, TierEntry> = {
   cta: {
     emdash: ['vitops_actionLink'],
     css: c(['cta', 'cta-danger'], undefined, true),
-    use: '`.cta` on any element — usually `<a>`, since a CTA navigates. Filled, with role variants.',
+    astro: a('ActionLink', 'css'),
+    use: '`.cta` on any element — usually `<a>`, since a CTA navigates. Filled, with role variants. `<ActionLink label href variant="link|btn|cta" role startIcon endIcon newTab />` renders any of the three with sprite icons at either end.',
   },
   link: {
     emdash: ['vitops_actionLink'],

@@ -1,0 +1,68 @@
+---
+/**
+ * `<ActionLink label="Book a call" href="/contact" variant="cta" endIcon="arrow-right" />`
+ *
+ * A link styled as `.link` (default), `.btn` or `.cta`, with an optional icon at either end.
+ * `role` adds the role variant (`cta-danger`); `newTab` opens it in a new tab with
+ * `rel="noopener noreferrer"` and the `.link--external` marker.
+ *
+ * Icons are the generated sprite's set-independent `icon-<name>` aliases, as plain
+ * `<use href="…/icons.svg#icon-menu">` markup that inherits `currentColor`, so content survives the
+ * site changing icon sets. `spriteBase` is where the integration puts the sprite (default
+ * `/vitops`). No new CSS: `.cta` and `.btn` are already `inline-flex` with a gap, so an icon is
+ * child order. Renders nothing without both a label and an href (a bare icon would be an unlabelled
+ * link). The href is used as given: pass a checked one. No JS.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+export interface Props extends Omit<HTMLAttributes<'a'>, 'slot' | 'role'> {
+  label: string | undefined;
+  href: string | undefined;
+  variant?: 'link' | 'btn' | 'cta';
+  role?: string | undefined;
+  startIcon?: string | undefined;
+  endIcon?: string | undefined;
+  newTab?: boolean;
+  spriteBase?: string;
+  class?: string;
+}
+
+const {
+  label,
+  href,
+  variant = 'link',
+  role,
+  startIcon,
+  endIcon,
+  newTab = false,
+  spriteBase = '/vitops',
+  class: className,
+  ...rest
+} = Astro.props;
+const sprite = `${spriteBase}/icons.svg`;
+---
+
+{label && href && (
+  <a
+    {...rest}
+    class:list={[variant, role && `${variant}-${role}`, newTab && 'link--external', className]}
+    href={href}
+    {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+  >
+    {startIcon && (
+      <span class="icon" aria-hidden="true">
+        <svg>
+          <use href={`${sprite}#icon-${startIcon}`} />
+        </svg>
+      </span>
+    )}
+    <span>{label}</span>
+    {endIcon && (
+      <span class="icon" aria-hidden="true">
+        <svg>
+          <use href={`${sprite}#icon-${endIcon}`} />
+        </svg>
+      </span>
+    )}
+  </a>
+)}

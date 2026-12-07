@@ -101,30 +101,14 @@ export function outlineTag(
 // The inline-markup runs live in `@getvitops/astro` (`<InlineText>`), so a component outside EmDash
 // renders an editor's text the same way; re-exported for the block adapters.
 import {
+  accentRuns,
   bodyBlocks,
   bodyPlainText,
   linkRuns,
   type BodyBlock,
   type Run,
 } from '@getvitops/astro/components/inline-text.ts';
-export { bodyBlocks, bodyPlainText, linkRuns, type BodyBlock, type Run };
-
-/**
- * A heading with accent marks: `Two services. *One team.*` → the starred run is `accent`.
- * Unbalanced stars stay literal.
- */
-export function accentRuns(input: unknown): { text: string; accent: boolean }[] {
-  const source = text(input);
-  const runs: { text: string; accent: boolean }[] = [];
-  let last = 0;
-  for (const m of source.matchAll(/\*([^*]+)\*/g)) {
-    if (m.index > last) runs.push({ text: source.slice(last, m.index), accent: false });
-    runs.push({ text: m[1]!, accent: true });
-    last = m.index + m[0].length;
-  }
-  if (last < source.length) runs.push({ text: source.slice(last), accent: false });
-  return runs;
-}
+export { accentRuns, bodyBlocks, bodyPlainText, linkRuns, type BodyBlock, type Run };
 
 /** Non-empty trimmed lines of a multiline field (a checklist, a feature list). */
 export function lines(input: unknown): string[] {
