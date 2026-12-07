@@ -263,6 +263,22 @@ describe('vitops_steps', () => {
       expect(all).toContain(cls);
     expect(await render(Steps, { steps, fill: 'x" onload="y' })).not.toContain('onload');
   });
+
+  it('is a timeline with dot markers and dates, machine-readable when ISO', async () => {
+    const html = await render(Steps, {
+      marker: 'dot',
+      steps: [
+        { date: '2019', title: 'Founded' },
+        { date: 'Spring 2024', title: 'Second location' },
+        { title: 'Undated' },
+      ],
+    });
+    expect(html).toContain('steps--timeline');
+    expect(html).toMatch(/<time class="steps__date" datetime="2019">2019<\/time>/);
+    expect(html).toContain('<span class="steps__date">Spring 2024</span>');
+    expect(html.match(/steps__date/g)).toHaveLength(2);
+    expect(await render(Steps, { steps: [{ title: 'A' }] })).not.toContain('steps--timeline');
+  });
 });
 
 describe('vitops_flow', () => {

@@ -1048,8 +1048,8 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
   },
   {
     type: 'vitops_steps',
-    label: 'Steps',
-    placeholder: 'A numbered sequence joined by a connector line',
+    label: 'Steps or timeline',
+    placeholder: 'A numbered sequence, or a dated timeline, joined by a connector line',
     category: 'Sections',
     fields: [
       {
@@ -1059,6 +1059,11 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         item_label: 'step',
         min_items: 1,
         fields: [
+          {
+            type: 'text_input',
+            action_id: 'date',
+            label: 'Date (optional, shown above the title: 2019, March 2024)',
+          },
           { type: 'text_input', action_id: 'title', label: 'Title' },
           {
             type: 'text_input',
@@ -1088,6 +1093,16 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Plain', value: 'plain' },
           { label: 'Each step in a card', value: 'cards' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'marker',
+        label: 'Marker',
+        initial_value: 'number',
+        options: [
+          { label: 'Numbers', value: 'number' },
+          { label: 'Dots (a timeline: give each step a date)', value: 'dot' },
         ],
       },
       {

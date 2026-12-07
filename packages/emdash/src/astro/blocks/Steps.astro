@@ -15,6 +15,7 @@ interface Value {
   level?: string | number;
   layout?: string;
   variant?: string;
+  marker?: string;
   size?: string;
   fill?: string;
   tone?: string;
@@ -24,8 +25,16 @@ interface Value {
 
 const value = resolveBlockValue<Value>(Astro.props);
 const steps = rows<Record<string, unknown>>(value.steps)
-  .map((row) => ({ title: text(row.title), text: text(row.text), style: rowTone(row) }))
+  .map((row) => ({
+    date: text(row.date),
+    title: text(row.title),
+    text: text(row.text),
+    style: rowTone(row),
+  }))
   .filter((step) => step.title || step.text);
+// A date typed as ISO (2019, 2024-03, 2024-03-15) is a `<time datetime>`; anything else
+// ("Spring 2024") is shown as written in a plain span, since `<time>` needs a machine-readable date.
+const isoDate = (date: string) => (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(date) ? date : undefined);
 const Heading = headingTag(value.level, 3);
 const tone = resolveTone(value.tone, value.color);
 const entrance = reveal(value.reveal);
@@ -42,6 +51,7 @@ import { rootAttrs } from './attrs.ts';
         value.layout === 'row' && 'steps--row',
         value.layout === 'grid' && 'steps--grid',
         value.variant === 'cards' && 'steps--cards',
+        value.marker === 'dot' && 'steps--timeline',
         value.size === 'compact' && 'steps--compact',
         // Drawn as each step scrolls in; static where scroll-driven animation is unsupported or
         // motion is reduced (steps.css).
@@ -54,6 +64,14 @@ import { rootAttrs } from './attrs.ts';
     {steps.map((step) => (
       <li class:list={['steps__item', entrance.item]} style={step.style}>
         <div class="steps__body">
+          {step.date &&
+            (isoDate(step.date) ? (
+              <time class="steps__date" datetime={isoDate(step.date)}>
+                {step.date}
+              </time>
+            ) : (
+              <span class="steps__date">{step.date}</span>
+            ))}
           {step.title && <Heading class="steps__title font-heading">{step.title}</Heading>}
           {step.text && (
             <p class="steps__text">

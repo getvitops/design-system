@@ -75,6 +75,9 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
   value becomes a mark with "Included" / "Not included" spoken. `highlight` is the recommended
   option's number. Plan cards with prices and buttons are `vitops_pricing`. A page often uses both:
   the cards, then the comparison under them.
+- **Timeline.** A history or a schedule is `vitops_steps` with Marker set to Dots and a date on each
+  step. `2019`, `2024-03` and `2024-03-15` are also written as a machine-readable `<time datetime>`;
+  any other date ("Spring 2024") is shown as written. Not a separate block.
 - Labels: `badge` is static (status, count, category); `tag` may be editable or dismissable. Don't
   invent `chip` or `pill`. The button class is `btn`.
 
