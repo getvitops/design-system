@@ -768,6 +768,10 @@ export const TIERS: Record<string, TierEntry> = {
     emdash: ['vitops_comparison'],
     use: '`.table` inside `.table-wrapper`. See `entries` for the responsive-to-table pattern. `<ComparisonTable columns={[corner, …options]} rows={[{ label, cells }]} highlight={n} />` is `.table--comparison`: options as columns, features as row headers, yes/no cells as a decorative `.table__mark` with "Included"/"Not included" in `.sr-only`, one column `data-highlight`. In EmDash, `vitops_comparison`; EmDash\'s own table block covers a plain table.',
   },
+  longform: {
+    css: c(['longform'], 'patterns/longform.css'),
+    use: "`.longform` on the wrapper of text an editor wrote (a post body, a Portable Text field): its direct `h2` children take a section-heading size instead of the page-title size of the `title` role, and lists with no class get their markers back (Tailwind's preflight removes them). A block inside keeps its own type and lists. In EmDash, `<VitopsContent>` adds it to every plain run of blocks.",
+  },
   list: {
     css: c(['facet-list', 'filtered-list'], 'patterns/list.css', true),
     use: '`.facet-list` / `.filtered-list`.',

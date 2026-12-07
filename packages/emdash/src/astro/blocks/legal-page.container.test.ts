@@ -53,7 +53,7 @@ describe('<LegalPage>', () => {
 
   it('renders the document itself, escaped, under one wrapper', async () => {
     const html = await render(base);
-    expect(html).toContain('class="legal centered rhythm"');
+    expect(html).toContain('class="legal centered rhythm longform"');
     expect(html).toContain('data-legal-doc="privacy"');
     expect(html).toContain('<h1>Privacy Policy</h1>');
     expect(html).toContain('&lt;b&gt;nothing&lt;/b&gt;');
