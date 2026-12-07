@@ -1,0 +1,60 @@
+---
+/**
+ * `<Badges items={[{ label: 'New' }, { label: 'Ottawa', icon: 'map-pin', href: '/ottawa' }]} />`
+ *
+ * A row of short labels on the framework's `.badge` (static) or `.tag` (`kind="tag"`) pattern, in
+ * a `.cluster` list. An item's `class` and `style` carry its own tone (`tone tone--tint` and its
+ * `--tone-*` properties), so one row can show a pine label beside an amber one. An `icon` is a
+ * sprite glyph drawn before the label (child order, not a modifier), read from
+ * `<spriteBase>/icons.svg` (default `/vitops`, where the integration puts the sprite). An item with
+ * an `href` is a link. No JS.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+export interface BadgeItem {
+  label: string;
+  /** A sprite icon name (`map-pin`); only `a-z`, digits and `-`. */
+  icon?: string;
+  href?: string | undefined;
+  class?: string | undefined;
+  style?: string | undefined;
+}
+
+export interface Props extends Omit<HTMLAttributes<'ul'>, 'slot'> {
+  items: BadgeItem[];
+  kind?: 'badge' | 'tag';
+  spriteBase?: string;
+  class?: string;
+}
+
+const { items, kind = 'badge', spriteBase = '/vitops', class: className, ...rest } = Astro.props;
+const shown = items
+  .filter((item) => item.label)
+  .map((item) => ({ ...item, icon: /^[a-z0-9-]+$/.test(item.icon ?? '') ? item.icon : '' }));
+---
+
+{shown.length > 0 && (
+  <ul {...rest} class:list={['cluster', className]} role="list">
+    {shown.map((item) => {
+      const Tag = item.href ? 'a' : 'span';
+      return (
+        <li>
+          <Tag
+            class:list={[kind, item.class, item.href && 'link']}
+            href={item.href || undefined}
+            style={item.style || undefined}
+          >
+            {item.icon && (
+              <span class="icon" aria-hidden="true">
+                <svg>
+                  <use href={`${spriteBase}/icons.svg#icon-${item.icon}`} />
+                </svg>
+              </span>
+            )}
+            {item.label}
+          </Tag>
+        </li>
+      );
+    })}
+  </ul>
+)}

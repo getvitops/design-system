@@ -560,8 +560,8 @@ export const TIERS: Record<string, TierEntry> = {
   subgrid: {
     emdash: ['vitops_pricing'],
     css: c(['subgrid', 'subgrid-card', 'pricing-grid'], 'patterns/subgrid.css'),
-    astro: a('Subgrid', 'css'),
-    use: '`<Subgrid>` — emits `<ul class="subgrid" role="list">`; author `<li class="card subgrid-card">` items yourself, so tranches align across the set.',
+    astro: [...a('Subgrid', 'css'), ...a('Pricing', 'css')],
+    use: '`<Subgrid>` — emits `<ul class="subgrid" role="list">`; author `<li class="card subgrid-card">` items yourself, so tranches align across the set. `<Pricing plans={[{ name, price, period, yearly, note, features, cta: { label, href }, featured }]} />` is the `.pricing-grid` of plan cards on the same subgrid (in EmDash, `vitops_pricing`).',
   },
   card: {
     css: c(['card', 'card__title'], 'patterns/card.css', true),
@@ -634,12 +634,14 @@ export const TIERS: Record<string, TierEntry> = {
   link: {
     emdash: ['vitops_actionLink'],
     css: c(['link', 'skip-link', 'stretched-link', 'raised'], 'patterns/anchor-link.css', true),
-    use: '`<a>` gets it at zero specificity; `.link` for other tags. `.stretched-link` makes one link cover its positioned ancestor (whole-card click, no JS — but the card text stops being selectable); `.raised` lifts content back above that overlay.',
+    astro: a('InlineText', 'css'),
+    use: '`<a>` gets it at zero specificity; `.link` for other tags. `<InlineText text="See the [guide](/guide), **today**." />` turns a plain string (an editor field, a config value) into inline text with safe `.link` links and bold, with no `set:html`. `.stretched-link` makes one link cover its positioned ancestor (whole-card click, no JS — but the card text stops being selectable); `.raised` lifts content back above that overlay.',
   },
   badge: {
     emdash: ['vitops_badges'],
     css: c(['badge', 'badge-indicator'], 'patterns/tag.css', true),
-    use: '`.badge` — a STATIC label. Use `tag` if it is dismissable or editable.',
+    astro: a('Badges', 'css'),
+    use: '`.badge` — a STATIC label. Use `tag` if it is dismissable or editable. `<Badges items={[{ label, icon, href, class, style }]} kind="badge|tag" />` renders a `.cluster` row of them, each with its own tone.',
   },
   'widget-area': {
     emdash: ['vitops_widgetArea'],

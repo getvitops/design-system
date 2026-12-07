@@ -32,6 +32,7 @@ export default getViteConfig({
       'src/components/tag-select.container-test.ts',
       'src/components/callout.container-test.ts',
       'src/components/steps.container-test.ts',
+      'src/components/pricing-badges.container-test.ts',
     ],
     environment: 'node',
   },
