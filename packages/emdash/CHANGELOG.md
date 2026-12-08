@@ -1,5 +1,274 @@
 # @getvitops/emdash
 
+## 2.0.0-alpha.18
+
+### Minor Changes
+
+- 8c53113: Server-rendered components now write their default visitor-facing text in the page's language, English or Canadian French: the cookie banner, contact form labels and messages, navigation and breadcrumb labels, footer headings and opening hours, carousel and gallery labels, the review card, and the EmDash blocks (banner, cards, carousel, embed consent notice, hero, logos, nav, reviews, testimonial and others). The language is Astro's `currentLocale` when i18n routing is on, else `site.defaultLocale`, else English. A French-only site therefore gets French defaults with no routing.
+
+  English pages render the same as before. Every prop, label and CMS field that set a string still overrides the default. Opening hours in French go through `Intl` ("lun.–ven.", "9 h 00"). `LegalPage` notices and the review date follow the page language; the legal document text itself is still English until the French templates land.
+
+  New subpath `@getvitops/astro/ui-strings` (`ui()`, `pageLocale()`, `uiEn`, `uiFr`). The French wording has not been reviewed by a translator: have a fluent reader check it before a French launch.
+
+- a8e565f: A comparison table: options as columns, features as rows.
+
+  **`@getvitops/astro`:** new `<ComparisonTable columns={[corner, …options]} rows={[{ label, cells }]} />` (`@getvitops/astro/components/ComparisonTable.astro`):
+
+  - Features are row headers (`<th scope="row">`).
+  - A yes/no cell (`yes`, `✓`, `oui`, `no`, `-`, `non`) becomes a decorative mark with "Included" / "Not included" (French: "Inclus" / "Non inclus") read to screen readers.
+  - `highlight={n}` emphasises one option and names it "recommended" for screen readers.
+  - `bordered` and `striped` use the existing table variants.
+  - It sits in a `.table-wrapper`, so a wide table scrolls sideways.
+
+  **`@getvitops/emdash`:** new `vitops_comparison` block. The column headings are one per line, and each row's values are separated by `|`.
+
+  **`@getvitops/core`** (CSS, all formats):
+
+  - `.table--comparison` centres the option columns.
+  - `[data-highlight]` tints a column (`--table-highlight-bg`).
+  - `.table__mark--yes` / `--no` style the marks (`--table-yes-color`).
+  - A row header (`<th>` in `<tbody>`) now gets the same padding and row line as the cells beside it. Before, it had none.
+
+- 3251c89: New `vitopsEmdash({ editorMode: 'client' })` hides the `className` and `style` fields from every block, the site's own `blocks.extra` included, so a client editing their own site cannot type raw classes or CSS that break the layout or contrast. `theme`, `anchor` and the tone fields stay. Values saved before the switch still render. The default, `'developer'`, changes nothing. Also exported: `DEVELOPER_ONLY_FIELDS`, `forClient()`, type `EditorMode`.
+- 963a2a9: Pages in more than one language:
+
+  - `loadEntry()` now asks EmDash for the page's language (`Astro.currentLocale`) explicitly. On a catch-all route, EmDash's request context did not carry it, so every language got the default language's entry.
+  - `loadEntry()` returns `fallbackLocale` when the page's language had no published translation and the default language's entry was served instead.
+  - New `entrySlug(Astro, slug, defaultLocale)` strips the language prefix from a catch-all route's slug. `/fr` alone reads as that language's home page.
+  - New `entryTranslations(collection, id, { defaultLocale })` lists where an entry's published translations live, for a language switcher.
+  - A legal document from `resolveLegalDoc()` now carries `translations`: its path in each language the site publishes it in.
+
+  A one-language site is unchanged.
+
+- d1db458: Legal pages in every language the site publishes. On a site whose `site.locales` includes English and French, each enabled document is served in both: the default language at its usual route (`/privacy`), the other prefixed (`/fr/confidentialite`). A French-default site serves French at `/confidentialite` and still answers at `/privacy`. Each language is reviewed on its own in **Legal pages**, which now shows one card per document per language. Existing reviews keep their key and stay valid; a French copy is stored as `privacy:fr`. The legal route's `POST` takes an optional `locale`. `LegalPage` writes its notices in the document's language and marks a document in another language than the page with `lang`. `resolveLegalDoc()` needs no change: it now finds the document and its language from the slug, and the returned document carries `locale` and `key`.
+- e3dcd13: **A durable lead log: `site.notifications.persist` keeps each form submission, with its consent evidence, in the site database.** The notification email was the only proof of a submission or a CASL opt-in. An email can be deleted, filtered or bounced, and an access or erasure request (PIPEDA, Quebec Law 25) had nothing to search. The email stays the alert; the record is now a row you can look up by email address.
+
+  **Added**
+
+  - `site.notifications.persist` (`{ retentionDays? }`, default 730). Present means on; an empty object takes the defaults. Off unless set, so existing sites change nothing.
+  - `@getvitops/utils/notify`: `planPersist`, `buildLeadRecord`, `deliverToLeadStore`, `describeLeadResult`, `DEFAULT_RETENTION_DAYS`, and the `LeadRecord` / `LeadStore` types. `LeadStore` is one method wide (`put(id, record)`), the same as EmDash's `StorageCollection.put`, so a plugin collection satisfies it directly.
+  - `@getvitops/astro/routes`: `createConversionRoute({ leads: { config, store } })`. Written after the CRM, campaign and ad uploads so the record carries what each did, and before the email so the email states the outcome. A failed write never fails the request. Not attempted for `tel:` / `mailto:` beacons, which have no submitter.
+  - `@getvitops/emdash/leads`: `createLeadStore()` and the collection constants. The plugin now declares a `leads` storage collection (indexed on `at`, `retainUntil` and `email`). It reuses EmDash's own `_plugin_storage` table, so there is no migration to run.
+  - The emdash template's `/api/track` wires it when `site.notifications.persist` is set.
+
+  **What a record holds.** The submitted fields; name, email and phone; the page; IP and user agent; the visitor's `marketing` choice at submission (`granted`, `declined` or `unasked`); for an email-list opt-in, the lists, time, IP and page; UTM fields; and each delivery's outcome. Click ids are kept by **name only** (`gclid` present), never by value: a value identifies a visit to an ad platform and the record has no use for it.
+
+  **Retention.** Every record carries `retainUntil`. Expired records are deleted (up to 50 at a time) after each new submission is saved, **and when the Leads page opens** (up to 1,000), so a site that has stopped receiving submissions is still cleared as long as someone opens the page. A site with no new submissions and an admin nobody opens keeps its last expired rows: there is no scheduler, because whether EmDash's `cron` hook runs for a plugin registered through the Astro integration is unverified.
+
+  **The Leads admin page** (`vitopsEmdash({ leads: true })`, administrators only):
+
+  - Newest first, 25 to a page, each row showing the fields, the visitor's `marketing` choice, the list opt-in evidence, and a **"not delivered to crm"** flag for a lead a CRM never received.
+  - **Search by email**, and **download CSV**. Filtered to one address, the CSV is the answer to an access request. Cells that start with `=`, `+`, `-` or `@` are prefixed with a quote so a submitted field cannot run as a spreadsheet formula. An export is capped at 5,000 records and says so when it is.
+  - **Delete** one submission, or **erase everything for an address** (an erasure request). Both ask first. The page says what erasure does not reach: the copy in your CRM, an email-list tool, and notification emails already sent.
+  - The template turns it on with `leads: Boolean(config.site?.notifications?.persist)`, so a site that keeps no leads has no empty page.
+
+  **Fixed:** `@getvitops/emdash/leads` is built into `dist/` (a second `pack` entry) rather than shipped as source. `files` publishes only `dist`, `src/astro` and `src/admin`, so a source export would have resolved in this repository and been missing from a published install.
+
+  **The privacy policy states the retention period for you.** When `site.notifications.persist` is set, the generated privacy policy (both `ca` and `qc`) adds "Details you send us through a form on this website are kept in our records for 2 years and then deleted", with the period read from `retentionDays` so it cannot drift from what the store enforces. Whole years are written only for an exact multiple of 365; anything else is exact days (180 days reads "180 days", not "6 months"). The sentence is part of the text a reviewer approved, so changing `retentionDays` un-reviews the policy. The default (730) is now owned by `@getvitops/config` (`DEFAULT_LEAD_RETENTION_DAYS` in `./providers`) and read by both the store and the policy.
+
+  - `vitops validate` warns (`leadLogWarnings`) when the lead log is on and `site.legal.privacyPolicy` is not enabled, so nothing tells visitors how long submissions are kept, and when `privacyPolicy.retention` and `persist` both state a period, since the policy publishes both. Warnings never fail the run.
+  - No change to a site that does not set `persist`.
+
+  Server route and config only; no CSS, so no format is affected. `@getvitops/core` and `@getvitops/vite`: no consumer-facing change in these packages. The privacy-policy change is `all formats` in effect (generated text, not CSS).
+
+- 2a2cd07: **Legal pages are generated by the platform on EmDash, and each carries a review state an admin can clear.** (No CSS change; all formats unaffected.)
+
+  **`@getvitops/emdash`.** New `vitopsEmdash({ legal: true })` (or `legal: { config }`). It adds a **Legal pages** admin page and a dashboard widget listing every document enabled in `site.legal` with its status: _not reviewed_, _reviewed {date}_ or _changed since review_. **Mark reviewed** (admin only, `plugins:manage`) stores a SHA-256 of the document body, so editing the config so the text differs takes the mark off again, and the server refuses a review of text that changed after the reviewer opened it. New in `@getvitops/emdash/astro`: `resolveLegalDoc(config, slug)`, `<LegalPage document={…}>` and `LEGAL_TAG`. The page shows a warning notice until reviewed, then a quiet "Last reviewed {date}" line, and carries `data-legal-review="pending|changed|reviewed"`. `designSavePurge()` now also purges the `legal` tag when a document is marked reviewed.
+
+  **`@getvitops/generator`.** New Worker-safe subpath `@getvitops/generator/legal` (`renderBody`, `renderBodyNodes`, `enabledDocs`, `LEGAL_PATHS`, the review-notice constants). Consistency fixes that change generated text, in every format that writes legal documents: **the terms and the cookie notice used to print the privacy policy's date**, so a terms page could say it was updated when only the policy had been. Each document now prints its own (`site.legal.termsOfService.lastUpdated`; new `site.legal.cookieConsent.lastUpdated`), a document without one prints none, and all four use one long format (`November 12, 2026`, not `2026-11-12`). Contact emails and provider privacy URLs are now links in all four documents. **Migration:** none required; set `site.legal.cookieConsent.lastUpdated` to date the cookie notice.
+
+  **`@getvitops/utils`.** `@getvitops/utils/content` also exports `nodesToHtml`, so Worker code can render a content tree without the parse5-backed barrel. `vitops audit` reports each page's `data-legal-review` (a warning, never a failure); new `legalReviewFromHtml`.
+
+  **`@getvitops/cli`.** `vitops setup domain --check` fetches the site's enabled legal pages and warns about any that are not reviewed.
+
+  **`@getvitops/create`. Breaking for new scaffolds only.** The emdash template no longer seeds placeholder `/privacy`, `/terms` and `/cookies` pages: `[...slug].astro` renders them from `site.legal` (an EmDash page at the same slug still wins), `vitops.json` enables all four documents with a placeholder contact email and canonical domain, and `footer-legal` gains `/accessibility`. **Migration for an existing site:** none required; to adopt, delete the seeded pages, enable the documents in `site.legal`, pass `legal: true` to `vitopsEmdash()` and add the `resolveLegalDoc` fallback from the template's `[...slug].astro`.
+
+  **`@getvitops/skills`.** The `emdash-content-and-deploys` and `vitops-privacy` skills describe the generated legal pages and the review state instead of the paste step.
+
+  No consumer-facing change in `@getvitops/core`, `@getvitops/vite`, `@getvitops/astro` and `@getvitops/config` beyond the fixed-group version bump.
+
+- 173ce4d: Text an editor wrote now gets body-sized headings and list markers.
+
+  **`@getvitops/core`** (CSS, all formats): new `.longform` pattern for the wrapper of a post body or any Portable Text field.
+
+  - A direct `h2` child takes a section-heading size (`--longform-h2-size`, default `--text-2xl`) instead of the page-title size of the `title` role.
+  - A list with no class gets its markers back (`disc`, `decimal`, nested `circle`), which Tailwind's preflight removes in the tailwind format.
+  - A block inside the wrapper (cards, steps, a nav) keeps its own type and lists.
+
+  **`@getvitops/emdash`:**
+
+  - `<VitopsContent>` adds `.longform` to each plain run of blocks, so a page body's `h2` is smaller than before. Pass `longform={false}` to keep the old sizes.
+  - The generated legal pages carry `.longform` too.
+
+- 94f2457: **Callout and stats sizes are named fields instead of CSS in the `style` box.** `vitops_callout` gains **Text width** (`comfortable`, `narrow`) and **Heading size** (`large`, `medium`); `vitops_stats` gains **Figure size** (`large`, `medium`) and **Widest a single card may grow** (`narrow`, `medium`). Each maps to the custom property the pattern already read (`--callout-text-measure`, `--callout-title-size`, `--stats-figure-size`, `--stats-max-inline-size`), so the rendered CSS is the same as the old recipe. A `style` value still wins over them. The `emdash-building-pages` recipes now point at the fields.
+
+  No pattern CSS changed, so no format is affected.
+
+- 89f9699: A sub-navigation bar.
+
+  **`@getvitops/emdash`:**
+
+  - `vitops_nav` gains the layout "Sub-navigation bar": the block's heading becomes the section name inside a `<nav class="subnav">`, followed by the menu's top-level links in a row.
+  - A new "last link at the far end" toggle pushes a call to action to the right.
+  - On a bilingual site, `vitops_nav` now reads the page's language copy of its menu, falling back to the default language's.
+
+  **`@getvitops/core`** (CSS, all formats):
+
+  - New `.subnav` and `.subnav--end`.
+  - Fix: `.navlist` items no longer take `.rhythm`'s `li + li` top margin. In an inline navlist inside a rhythm flow, every link after the first used to sit a few pixels lower.
+
+- e273a2d: **The palette-colour field is now a select of the site's own hues.** Every block that offered a free-text "Palette colour instead" box (the block tone pair and each repeated item's tone) now offers a select listing each palette hue and its steps (`amber`, `amber 300`, …), read from the design system the plugin is given. A typo can no longer produce a colour that silently renders as nothing.
+
+  - The values are the same strings the renderer always read, so content saved from the old text field keeps rendering unchanged.
+  - New plugin route `palette/list`, and a `palette` option on `vitopsEmdash()` for a site that wants to state the list itself. Without either (no `designSystemEditor.config`), the select offers only `None`.
+
+  Admin and plugin only; no CSS, so no format is affected.
+
+- fc2d4cc: A list of recent posts.
+
+  **`@getvitops/astro`:** new `<PostList posts={[{ title, href, excerpt, date, eyebrow, image }]} />` (`@getvitops/astro/components/PostList.astro`). It renders cards on the subgrid card pattern, so titles, excerpts and dates line up across a row. Each title is a heading at `level` (default 3) wrapping the link. A date becomes a `<time datetime>` labelled in the page's language. Pass an `image` component (EmDash's `Image`, `astro:assets`) to render each image through it; otherwise a plain `<img>` is used. `postDate()` and `postRows()` are exported from `@getvitops/astro/components/posts.ts`.
+
+  **`@getvitops/emdash`:** new `vitops_posts` block. It lists the newest published entries of a collection (default `posts`), optionally from one category, in the page's language. It links each card through the collection's URL pattern, and tags the page's cache with the collection, so publishing a post refreshes the pages that list it.
+
+  No CSS change: the cards use the existing `.subgrid-card` pattern.
+
+- c0b7eff: Posts with a page of their own.
+
+  **`@getvitops/emdash`:**
+
+  - `loadPosts(Astro, { collection, category, limit, eyebrow })` is the query behind `vitops_posts`, exported for an archive route. It returns `<PostList>` summaries in the page's language and tags the page's cache.
+  - `postDetails(entry.data)` gives a post's dates, credited names and categories, plus the `articleMeta` that `createPublicPageContext()` takes. `<EmDashHead>`'s `BlogPosting` then carries `datePublished`, `dateModified` and `author`.
+  - `entryTranslations()` takes `urlPattern` for a collection not served at `/<slug>`.
+
+  **`@getvitops/astro`:** new `posts`, `noPosts`, `byline` and `updated` strings, in English and French.
+
+  **`@getvitops/create`:** the EmDash template has a `posts` collection, a `category` taxonomy and a sample post.
+
+  - A post is served at `/posts/<slug>`, with its category, title, excerpt, bylines, date and featured image.
+  - The archive is at `/posts`.
+  - On a bilingual site, both are also served at `/fr/posts/…`.
+  - `Layout.astro` takes `pageType` and `articleMeta`.
+
+  To add posts to an existing site, copy `src/pages/[...lang]/posts/` and `src/layouts/Layout.astro` from a fresh scaffold. Then create the collection and taxonomy in the admin.
+
+- 6d0d02c: `vitops_section` has a `flat` layout. It renders the band (tone, backdrop, spacing, attach) with no `.centered` column and no `.section__inner`, so a hero or cards in its body are not wrapped twice. The head, if there is one, stays in the reading column, and `width` and `stack` have no effect.
+
+  No CSS change. The EmDash template's seed lists the new option. A site applies the new option list by adding `flat` to the section's Layout field in the admin, or by reseeding its block types.
+
+- f38e60a: A timeline, as a variant of steps.
+
+  **`@getvitops/core`** (CSS, all formats):
+
+  - `.steps--timeline` replaces the numbered disc with a dot (`--steps-dot-size`, default 0.875rem). The dot sits on the date's line, or above it with `.steps--row`.
+  - `.steps__date` styles a date at the top of a step's body.
+  - Both compose with `--row`, `--cards` and `--animated`.
+
+  **`@getvitops/emdash`:**
+
+  - `vitops_steps` (now labelled "Steps or timeline") gains a Marker select (Numbers or Dots) and an optional Date on each step.
+  - A date typed as `2019`, `2024-03` or `2024-03-15` renders as `<time datetime>`. Any other date is shown as written.
+  - Existing blocks render as before.
+
+- fa8f355: Questions answered by picking tags.
+
+  **`@getvitops/core`** (CSS, all formats): new `.tag-select` pattern, for a `<fieldset>` of real checkboxes or radios drawn as outlined tags (`.tag-select__options`, `.tag-select__option`).
+
+  - It submits like the group it is and needs no JavaScript.
+  - A chosen tag shows a tick as well as a colour, and the tick survives forced colours.
+  - In a browser without `:has()`, the native box stays visible beside each label.
+  - Custom properties: `--tag-select-gap`, `--tag-select-radius`, `--tag-select-border-color`, `--tag-select-checked-bg`, `--tag-select-checked-color` and `--tag-select-checked-border-color`.
+
+  **`@getvitops/astro`:**
+
+  - New `<TagSelect legend name options multiple selected required help />` (`@getvitops/astro/components/TagSelect.astro`). It uses checkboxes by default; with `multiple={false}` it uses radios.
+  - `<ContactForm>` draws a `radio` or `checkboxes` row with `look: 'tags'` as tags.
+
+  **`@getvitops/utils`:** `resolveFields()` keeps a row's `look: 'tags'` for radio and checkboxes groups.
+
+  **`@getvitops/emdash`:** `vitops_form` rows have a "Show choices as" field (Tick boxes or Tags).
+
+- 2a2cd07: **A global `[hidden]` rule, form notices that survive vertical rhythm, card icons, an entry-page helper and a way to say "this lint finding is deliberate".**
+
+  **`@getvitops/core`: `[hidden]` always hides (css/bricks formats only; tailwind already had it from preflight).** `global.css` now carries `[hidden]:where(:not([hidden='until-found'])) { display: none !important }` in `vitops.base`. Important declarations invert layer order, so no component `display` can override it. The per-pattern patches for the same bug are deleted from `consent.css`, `banner.css` and `stepper.css`; `hidden="until-found"` still works. `tree.css` keeps its own rule (it animates block-size). **Migration:** none; delete any `[hidden]{display:none}` you added beside a framework component. New `.card__icon` (`--card-icon-size`, `--card-icon-color`), all formats.
+
+  **`@getvitops/astro`.** `<ContactForm>` renders its `#form-sent` / `#form-error` notices after `</form>`, so `.rhythm` spacing on the form no longer inserts a gap above a hidden notice and the page does not jump when one appears. No change to the ids or the `role` attributes.
+
+  **`@getvitops/emdash`.** `vitops_cards` rows gain an `icon` field (a sprite icon name, picked from the same list as other icon fields) rendered above the eyebrow and title. New `loadEntry(Astro, collection, slug)` and `loadEntryPage(Astro, collection, slug, { notFound })` in `@getvitops/emdash/astro`: query, response tagging and the 404 rewrite in the one order that works (the cache hint is set before a miss, so publishing a missing entry purges its cached 404). The scaffold's routes use them. **Migration:** none; hand-written routes keep working.
+
+  **Forms: a `radio` field kind, and a tone makes a card.** `<ContactForm>` and the `vitops_form` block accept `type: radio` (the editor's "Choose one (buttons)"): a fieldset of radios sharing one name, `required` applied to the group, with a dot indicator (`.custom-check__indicator--dot`, new in `forms.css`, all formats). A radio group with no options degrades to text, like a select. The privacy-policy template (`formTemplateFromBlock`) reports it as a select. `vitops_form` with any `tone` set (including `neutral`) now carries `tone tone--tint`, so it takes the card's padding and edge; before, `neutral` painted nothing and the card look never applied. A form with no tone stays the bare stack. **Migration:** a site that patched padding onto `.form-block.tone` can drop the patch.
+
+  **Robots, deploys and the cutover.** On an EmDash site `vitops()` no longer writes `public/robots.txt` (EmDash serves its own, following each database's `staging` setting) and warns when one exists, because a static file is served before any route and pins one answer into both the production and stage workers. `vitops setup domain --check` now fetches `/robots.txt` and the home page and warns when the config, the file and the robots meta disagree, and lists the zone's `A`/`AAAA`/`CNAME` records at the target hostname with which to delete at cutover and which (`MX`, `TXT`) to keep. It only reads DNS, and says "zone not in this account yet" rather than failing when the zone has not arrived. `site-deploy-emdash.yml` gains a preflight before the migration step: with `EMDASH_TARGET_FINGERPRINT` empty it fails up front with the exact `gh variable set` command and the fingerprint the inspect step found. New in `@getvitops/utils`: `robotsDisagreements`, `listHostRecords`, `planHostConflicts`.
+
+  **`@getvitops/generator` and `@getvitops/cli`: `vitops lint` exemptions.** `vitops-lint-ignore` in any comment (`<!-- -->`, `/* */`, `//`) skips findings on that line and the next; `vitops-lint-ignore-file` skips the file; new optional `site.lint.ignore` (file globs) and `site.lint.allowClasses` (class names the site defines itself) in the config. Until now only a CSS rule could be exempted, so a deliberate exception meant turning the linter off. Exemptions are honoured under `--strict`; whether suggestions fail CI stays a choice the site makes.
+
+  No consumer-facing change in `@getvitops/vite` and `@getvitops/config` beyond the fixed-group version bump.
+
+### Patch Changes
+
+- e697b15: `@getvitops/astro` adds `<Accordion>`, `<Testimonial>` and `<TextBody>`, the markup the `vitops_accordion`, `vitops_testimonial` and rich-body blocks render, so a hand-written Astro page gets the same output. `inline-text.ts` now also exports `bodyBlocks()` and `bodyPlainText()`. No CSS change.
+
+  `@getvitops/emdash`: those blocks are now thin adapters over the new components. The rendered markup is unchanged.
+
+- 648d787: New `<Callout heading level primary={{ label, href }} secondary={{ label, href }} center>Body</Callout>` (`@getvitops/astro/components/Callout.astro`), the `.callout` call-to-action band for any Astro site. Pass colour as tone classes and `--tone-*` properties on `class` and `style`.
+
+  `vitops_callout` now renders through it. Its markup does not change.
+
+- 2e30a04: `@getvitops/astro` adds `<Hero>`, `<Flow>`, `<Embed>` and `<ActionLink>`, the markup the `vitops_hero`, `vitops_flow`, `vitops_embed` and `vitops_actionLink` blocks render, so a hand-written Astro page gets the same output. `<Hero>` takes its image in a `media` slot. `<Embed>` keeps the consent gate: the iframe never gets a live `src`, and `resolveEmbed()` (now exported from `@getvitops/astro/components/embed.ts`) refuses any address outside the provider's own hosts. `inline-text.ts` also exports `accentRuns()`. No CSS change.
+
+  `@getvitops/emdash`: those four blocks are now thin adapters over the new components. The markup is the same apart from the order of classes and inline styles on the root element. `blocks/embed.ts` re-exports `resolveEmbed` from its new home.
+
+- 96384ce: Two more `@getvitops/astro` components that the EmDash blocks already rendered:
+
+  - `<Logos logos={[{ name, image, href, nameDisplay }]} label grayscale height layout rowFrom kicker note link />` (`@getvitops/astro/components/Logos.astro`): a still row of partner marks on `.logos`.
+  - `<Banner message tone dismissible />` (`@getvitops/astro/components/Banner.astro`): a `.banner` announcement. When dismissible, it is wrapped in `<wc-dismissable>` with a close button.
+
+  `vitops_logos` and `vitops_banner` now render through them, and their markup does not change.
+
+- 68e6c0d: Two more `@getvitops/astro` components that the EmDash blocks already rendered:
+
+  - `<Pricing plans={[{ name, price, period, yearly, note, features, cta: { label, href }, featured }]} />` (`@getvitops/astro/components/Pricing.astro`): plan cards on the `.pricing-grid` subgrid.
+  - `<Badges items={[{ label, icon, href, class, style }]} kind="badge|tag" />` (`@getvitops/astro/components/Badges.astro`): a `.cluster` row of labels, each with its own tone.
+
+  `vitops_pricing` and `vitops_badges` now render through them, and their markup does not change. `<InlineText>` is listed under the `link` pattern in `vitops docs components`.
+
+- 426a34b: Two more `@getvitops/astro` components that the EmDash blocks already rendered:
+
+  - `<Steps steps={[{ title, text, date }]} level layout cards timeline compact animated />` (`@getvitops/astro/components/Steps.astro`): the `.steps` sequence or timeline. Not `<Stepper>`, which is a form shown one step at a time.
+  - `<InlineText text="See the [guide](/guide), **today**." />` (`@getvitops/astro/components/InlineText.astro`): inline text with safe links and bold, and no `set:html`. `linkRuns()` comes with it, from `@getvitops/astro/components/inline-text.ts`.
+
+  `vitops_steps` now renders through `<Steps>`, and the block renderers' inline text through `<InlineText>`. The classes on a `vitops_steps` list are the same, but the tone and reveal classes now come after the pattern's modifiers.
+
+- 192f15b: **The design-system editor's git sync no longer targets a `dev` branch a prod-first site doesn't have.** With no `site.deployment.branch`, the sync committed to `dev`, which only exists on the older `dev → main` flow, so every client edit on a prod-first site warned "sync failed". It now commits to `dev` when `site.environments.dev` exists and to `main` otherwise; an explicit `site.deployment.branch` still wins. Only a worker built for `production` commits now: `designSystemEditor` takes a `siteEnv` (the scaffold passes `VITOPS_SITE_ENV`), and a stage worker keeps an edit live there with a warning instead of pushing a rehearsal edit to `main`. A site scaffolded earlier passes no `siteEnv` and behaves as before. (`@getvitops/emdash` and the `site.deployment.branch` description in `@getvitops/config`; no CSS change. No consumer-facing change in core, generator, utils, cli, vite or astro, which are bumped only by the fixed group.)
+
+  **`loadEntry` and `loadEntryPage` now type `entry.data` per collection.** Both resolved the collection to `string`, which made `entry.data` `unknown`, so a scaffolded route reading `page.data.title` failed `astro check`. They are generic over the collection name again, as a direct `getEmDashEntry('pages', …)` call is.
+
+  **`generate()` no longer rewrites an output file whose content is unchanged.** A dev server watches the output directory, and rewriting every legal document on startup fired change events that made Astro's dev server restart mid-startup, which on some runs left `vitops emdash prepare-db` waiting until its timeout. (`@getvitops/generator`; no CSS change.)
+
+- Updated dependencies [e3dcd13]
+- Updated dependencies [7def6c9]
+- Updated dependencies [f25e0dc]
+- Updated dependencies [192f15b]
+- Updated dependencies [e571dc9]
+- Updated dependencies [e3dcd13]
+- Updated dependencies [02c7ff3]
+- Updated dependencies [a84f3a3]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [bcf7698]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [c72c73e]
+- Updated dependencies [e6116e3]
+- Updated dependencies [12cadc6]
+- Updated dependencies [2eb1466]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [c626507]
+- Updated dependencies [fa8f355]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [eb59ed1]
+- Updated dependencies [fe2b2ec]
+  - @getvitops/utils@9.0.0-alpha.17
+  - @getvitops/generator@9.0.0-alpha.17
+
 ## 2.0.0-alpha.17
 
 ### Minor Changes

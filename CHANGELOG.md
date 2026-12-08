@@ -11,6 +11,44 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## 9.0.0-alpha.17 (+ `@getvitops/emdash` 2.0.0-alpha.18, `@getvitops/create` 0.9.0-alpha.14, `@getvitops/skills` 0.1.0-alpha.8) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/vite`** beyond the `fixed` version bump. The themes of this release: bilingual sites (English and Canadian French), server-side ad conversions that honour consent, a durable lead log, prod-first EmDash sites with one-pass onboarding, legal pages generated in the platform, per-page CSS for on-demand pages, and more of the EmDash block markup available as `@getvitops/astro` components. Every new option defaults to the previous output unless listed below.
+
+**Breaking / behaviour changes**
+
+- **Google Ads server uploads move to the Data Manager API** (`@getvitops/utils`, `astro`; server route only, **no format affected**). Google stopped accepting new integrations on `UploadClickConversions`. The refresh token must now be minted with the `https://www.googleapis.com/auth/datamanager` scope; there is no developer token. **Migration:** mint a new refresh token with that scope; a token for the old API answers 403 and the notification email says so. Not yet verified against a live account: run one upload with `validateOnly` first.
+- **Server-side ad uploads honour the visitor's `marketing` choice** (`@getvitops/utils`, `astro`; **no format affected**). A visitor who declined is never reported, even with a stale `_ac` cookie; hashed email and phone are sent only on an explicit grant.
+- **Legal documents render in the site's `defaultLocale`** (`@getvitops/generator`; generated text, every format that writes legal documents). A French-default site now gets French documents. **Migration:** pass `locale: 'en'` to `generateLegal()`, or `vitops legal --locale en`, to keep English. English sites are unchanged.
+- **Legal documents each print their own date, in one long format, with contact emails and provider URLs as links** (`@getvitops/generator`; generated text). The terms and cookie notice used to print the privacy policy's date. **Migration:** none; set `site.legal.cookieConsent.lastUpdated` to date the cookie notice.
+- **`[hidden]` always hides** (`@getvitops/core`; **css/bricks only**, tailwind already had it from preflight). An `!important` base rule no component `display` can override; `hidden="until-found"` still works. **Migration:** none; delete any `[hidden]{display:none}` patch you added.
+- **Editor-written text gets body-sized headings** (`@getvitops/core` CSS, **all formats**; `@getvitops/emdash`). `<VitopsContent>` and the legal pages add the new `.longform` wrapper, so a page body's `h2` is smaller than before and unclassed lists get their markers back. **Migration:** `<VitopsContent longform={false}>` keeps the old sizes.
+- **Server-rendered components and web components write their default text in the page's language** (`@getvitops/astro`, `core`; **no CSS change**). English pages are unchanged string for string; a French page gets French. The French wording has not been reviewed by a translator.
+- **New scaffolds only** (`@getvitops/create`): the EmDash template is prod-first (`ci.yml` + `deploy.yml` on `main`, no `dev` branch, optional stage worker via `vitops setup stage`) and no longer seeds placeholder `/privacy`, `/terms` and `/cookies` pages (they are generated from `site.legal`). Existing sites need no change; each package changelog has the steps to adopt either.
+- **`vitops()` no longer writes `public/robots.txt` on an EmDash site** (`@getvitops/astro`), because EmDash serves its own per database; it warns when one exists.
+
+**Added**
+
+- **Bilingual sites.** `site.locales` with more than one language sets Astro's `i18n` (default language unprefixed, others under `/fr/…`); `<LanguageSwitcher>`; `loadEntry()` reads the page's language and reports a fallback; `entrySlug()`, `entryTranslations()`; legal pages in both languages with a review state per language (`/fr/confidentialite`); French legal templates for `ca` and `qc`; `vitops_nav` reads the page's language copy of its menu. The template's `<html lang>` follows the page. French legal text needs review by a fluent reader and counsel before publishing.
+- **Meta Conversions API** (`createConversionRoute({ metaCapi })`, `site.ads.meta.reporting: "server"`), with the same consent rules and an `event_id` for de-duplication. Not yet verified against a live pixel. `vitops ads setup|lint` name the Worker secrets for server reporting. The EmDash template wires both platforms when `reporting` is `"server"`.
+- **Durable lead log**: `site.notifications.persist` keeps each submission with its consent evidence in the site database, with a Leads admin page (search by email, CSV export, delete, erase an address) and retention (default 730 days) that the privacy policy states for you.
+- **Legal pages in the platform** (`vitopsEmdash({ legal: true })`): generated per request from `site.legal`, with a review state an admin clears and that editing the config resets.
+- **Prod-first environments and one-pass onboarding**: `site.environments.<env>.defaultUrl` / `onDomain` (served and `noindex` on the `workers.dev` host until cutover); `vitops setup all` runs every step with a `deferred` outcome for what arrives later; a bootstrap token mints short-lived Cloudflare tokens; `vitops crm connect`, `setup email`, `setup crm`, `setup stage`.
+- **Per-page CSS for on-demand pages** (**tailwind only**): `vitopsPageCss()` middleware inlines only the pattern rules a page can match beside a shared core file. The EmDash template uses it; existing sites add it to `src/middleware.ts`.
+- **New blocks and patterns** (`@getvitops/core` CSS **all formats**, `emdash`, `astro`): `vitops_comparison` / `<ComparisonTable>` (`.table--comparison`), a timeline variant of steps (`.steps--timeline`), `vitops_posts` / `<PostList>` plus post pages in the template, the sub-navigation bar (`.subnav`), `.tag-select` / `<TagSelect>` and a tag look for form choices, a `radio` form field, `.card__icon`, a `flat` layout for `vitops_section`, and a `menu` / `auto` variant for `<wc-color-scheme-toggle>`.
+- **Block markup as Astro components** (`@getvitops/astro`): `<Callout>`, `<Steps>`, `<InlineText>`, `<TextBody>`, `<Pricing>`, `<Badges>`, `<Logos>`, `<Banner>`, `<Accordion>`, `<Testimonial>`, `<Hero>`, `<Flow>`, `<Embed>`, `<ActionLink>`. The EmDash blocks render through them; their markup is the same apart from the order of some root classes and styles.
+- **Safer client editing** (`@getvitops/emdash`): `editorMode: 'client'` hides the raw `className` and `style` fields; the palette colour is a select of the site's hues; callout and stats sizes are named fields instead of CSS recipes.
+- **Campaign providers**: `google-contacts`, `microsoft-365` and `zoho-contacts`, and Zoho Campaigns' Canadian data centre (`dataCenter: "ca"`).
+- **`vitops lint` exemptions**: `vitops-lint-ignore` comments, `site.lint.ignore` and `site.lint.allowClasses`.
+- **Skills**: `vitops-ux-laws`; `emdash-building-pages` warns that an API or MCP update replaces a whole field.
+
+**Fixed**
+
+- The spam check no longer promises a send the server will refuse: `site.security.turnstile.required` (default `true`) drives both the route and `<wc-turnstile>`, which offers Try again and the phone and email when the check cannot load.
+- The design-system editor's git sync commits to `main` on a prod-first site instead of a missing `dev` branch, and only from the production worker.
+- `.navlist` items no longer take `.rhythm`'s top margin (**all formats**); the colour-scheme toggle keeps an accessible name below 400px; a table row header gets the cells' padding.
+- `<ContactForm>` notices render after the form, so a hidden notice adds no gap; `generate()` no longer rewrites unchanged files (which restarted `astro dev`); `loadEntry` types `entry.data` per collection again.
+
 ## 9.0.0-alpha.16 (+ `@getvitops/emdash` 2.0.0-alpha.17, `@getvitops/create` 0.9.0-alpha.13, `@getvitops/skills` 0.1.0-alpha.7) — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/config` or `@getvitops/vite`** beyond the `fixed` version bump, and `@getvitops/utils` changes only by the purge-safelist entry under Fixed. Two things change behaviour for an existing EmDash site: public pages render on demand (the template; a site migrates by hand, below) and `sub` in `vitops_section` now renders `*accent*`. Every new block option defaults to the previous output.

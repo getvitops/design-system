@@ -1,5 +1,374 @@
 # @getvitops/astro
 
+## 9.0.0-alpha.17
+
+### Minor Changes
+
+- e3dcd13: **Server-side Google Ads uploads now honour the visitor's `marketing` choice.** `createConversionRoute({ googleAdsOffline })` used to upload whenever a click id was on the `_ac` cookie. The decision to report is now one pure function, `planAdUpload`, and it reads the same `vitops_consent` cookie the banner wrote.
+
+  **Behaviour change**
+
+  - A visitor who **declined** `marketing` is never reported to Google Ads, even when a stale `_ac` cookie is still present. The notification email says so ("Not reported to Google Ads: the visitor declined marketing cookies."), so a client can tell why a paid lead is missing from the ad account.
+  - A visitor who **granted** it, or was **never asked**, is reported as before. A site with no consent banner is unaffected: a click id on `_ac` already shows the capture script passed the site's own gate.
+  - Every other skip (organic visit, no credentials in local dev, no `conversionActionId` for the event) stays quiet, as it was.
+
+  **Added**
+
+  - `@getvitops/utils/notify`: `planAdUpload()` with `AdUploadPlan`, `AdUploadPlanInput` and `AdUploadSkipKind`. It returns `{ enabled }` or `{ enabled: false, skip, skipKind }`, in the same shape as `planCrm` and `planNotifications`.
+  - `@getvitops/utils/tracking`: `readMarketingConsent(cookieHeader)` (`'granted' | 'declined' | 'unasked'`), plus `CONSENT_COOKIE` and `CONSENT_COOKIE_VERSION`. It is Worker-safe and mirrors `@getvitops/core`'s consent store without importing the DOM runtime. An unreadable, tampered or future-version cookie reads as `unasked`, never as a grant.
+  - `@getvitops/core`: a test pins the consent cookie name and version to the values the server reader expects. No runtime change.
+
+  No new Google Ads API surface in this change: the API version and Enhanced Conversions are separate work.
+
+  Affects the server route only; no CSS, so no format is affected. Other fixed-group packages: no consumer-facing change.
+
+- e697b15: `@getvitops/astro` adds `<Accordion>`, `<Testimonial>` and `<TextBody>`, the markup the `vitops_accordion`, `vitops_testimonial` and rich-body blocks render, so a hand-written Astro page gets the same output. `inline-text.ts` now also exports `bodyBlocks()` and `bodyPlainText()`. No CSS change.
+
+  `@getvitops/emdash`: those blocks are now thin adapters over the new components. The rendered markup is unchanged.
+
+- 963a2a9: Bilingual routing from `site.locales`. When the site config names more than one language, the integration sets Astro's `i18n`:
+
+  - The default language stays at the bare URL and every other one is served under its prefix (`/fr/…`). This is Astro's default strategy, the one EmDash supports.
+  - A project that writes its own `i18n` block keeps it.
+  - `vitops({ site: { i18n: false } })` turns the derivation off.
+  - A one-language site is unchanged.
+
+  Integrations listed before `vitops()` (EmDash) read `i18n` before it is set, so `i18nFromConfig(config)` returns the same block for `defineConfig({ i18n })`.
+
+  New `<LanguageSwitcher links={[{ lang, href, label }]} />` (`@getvitops/astro/components/LanguageSwitcher.astro`):
+
+  - links the other languages of the page
+  - shows the current language as plain text with `aria-current`
+  - gives each link `hreflang` and `lang`
+  - renders nothing with fewer than two links
+
+  New default strings in English and French: `language`, `skipToContent`, `homeNamed`. No CSS change.
+
+- 648d787: New `<Callout heading level primary={{ label, href }} secondary={{ label, href }} center>Body</Callout>` (`@getvitops/astro/components/Callout.astro`), the `.callout` call-to-action band for any Astro site. Pass colour as tone classes and `--tone-*` properties on `class` and `style`.
+
+  `vitops_callout` now renders through it. Its markup does not change.
+
+- 2e30a04: `@getvitops/astro` adds `<Hero>`, `<Flow>`, `<Embed>` and `<ActionLink>`, the markup the `vitops_hero`, `vitops_flow`, `vitops_embed` and `vitops_actionLink` blocks render, so a hand-written Astro page gets the same output. `<Hero>` takes its image in a `media` slot. `<Embed>` keeps the consent gate: the iframe never gets a live `src`, and `resolveEmbed()` (now exported from `@getvitops/astro/components/embed.ts`) refuses any address outside the provider's own hosts. `inline-text.ts` also exports `accentRuns()`. No CSS change.
+
+  `@getvitops/emdash`: those four blocks are now thin adapters over the new components. The markup is the same apart from the order of classes and inline styles on the root element. `blocks/embed.ts` re-exports `resolveEmbed` from its new home.
+
+- 96384ce: Two more `@getvitops/astro` components that the EmDash blocks already rendered:
+
+  - `<Logos logos={[{ name, image, href, nameDisplay }]} label grayscale height layout rowFrom kicker note link />` (`@getvitops/astro/components/Logos.astro`): a still row of partner marks on `.logos`.
+  - `<Banner message tone dismissible />` (`@getvitops/astro/components/Banner.astro`): a `.banner` announcement. When dismissible, it is wrapped in `<wc-dismissable>` with a close button.
+
+  `vitops_logos` and `vitops_banner` now render through them, and their markup does not change.
+
+- 68e6c0d: Two more `@getvitops/astro` components that the EmDash blocks already rendered:
+
+  - `<Pricing plans={[{ name, price, period, yearly, note, features, cta: { label, href }, featured }]} />` (`@getvitops/astro/components/Pricing.astro`): plan cards on the `.pricing-grid` subgrid.
+  - `<Badges items={[{ label, icon, href, class, style }]} kind="badge|tag" />` (`@getvitops/astro/components/Badges.astro`): a `.cluster` row of labels, each with its own tone.
+
+  `vitops_pricing` and `vitops_badges` now render through them, and their markup does not change. `<InlineText>` is listed under the `link` pattern in `vitops docs components`.
+
+- 426a34b: Two more `@getvitops/astro` components that the EmDash blocks already rendered:
+
+  - `<Steps steps={[{ title, text, date }]} level layout cards timeline compact animated />` (`@getvitops/astro/components/Steps.astro`): the `.steps` sequence or timeline. Not `<Stepper>`, which is a form shown one step at a time.
+  - `<InlineText text="See the [guide](/guide), **today**." />` (`@getvitops/astro/components/InlineText.astro`): inline text with safe links and bold, and no `set:html`. `linkRuns()` comes with it, from `@getvitops/astro/components/inline-text.ts`.
+
+  `vitops_steps` now renders through `<Steps>`, and the block renderers' inline text through `<InlineText>`. The classes on a `vitops_steps` list are the same, but the tone and reveal classes now come after the pattern's modifiers.
+
+- 8c53113: Server-rendered components now write their default visitor-facing text in the page's language, English or Canadian French: the cookie banner, contact form labels and messages, navigation and breadcrumb labels, footer headings and opening hours, carousel and gallery labels, the review card, and the EmDash blocks (banner, cards, carousel, embed consent notice, hero, logos, nav, reviews, testimonial and others). The language is Astro's `currentLocale` when i18n routing is on, else `site.defaultLocale`, else English. A French-only site therefore gets French defaults with no routing.
+
+  English pages render the same as before. Every prop, label and CMS field that set a string still overrides the default. Opening hours in French go through `Intl` ("lun.–ven.", "9 h 00"). `LegalPage` notices and the review date follow the page language; the legal document text itself is still English until the French templates land.
+
+  New subpath `@getvitops/astro/ui-strings` (`ui()`, `pageLocale()`, `uiEn`, `uiFr`). The French wording has not been reviewed by a translator: have a fluent reader check it before a French launch.
+
+- a8e565f: A comparison table: options as columns, features as rows.
+
+  **`@getvitops/astro`:** new `<ComparisonTable columns={[corner, …options]} rows={[{ label, cells }]} />` (`@getvitops/astro/components/ComparisonTable.astro`):
+
+  - Features are row headers (`<th scope="row">`).
+  - A yes/no cell (`yes`, `✓`, `oui`, `no`, `-`, `non`) becomes a decorative mark with "Included" / "Not included" (French: "Inclus" / "Non inclus") read to screen readers.
+  - `highlight={n}` emphasises one option and names it "recommended" for screen readers.
+  - `bordered` and `striped` use the existing table variants.
+  - It sits in a `.table-wrapper`, so a wide table scrolls sideways.
+
+  **`@getvitops/emdash`:** new `vitops_comparison` block. The column headings are one per line, and each row's values are separated by `|`.
+
+  **`@getvitops/core`** (CSS, all formats):
+
+  - `.table--comparison` centres the option columns.
+  - `[data-highlight]` tints a column (`--table-highlight-bg`).
+  - `.table__mark--yes` / `--no` style the marks (`--table-yes-color`).
+  - A row header (`<th>` in `<tbody>`) now gets the same padding and row line as the cells beside it. Before, it had none.
+
+- f25e0dc: **`site.campaigns` can file a signup as a contact in the client's own address book, for clients with no campaign tool.** Three new providers: `google-contacts` (one contact group per list), `microsoft-365` (one contact folder per list, in one mailbox) and `zoho-contacts` (the standalone Zoho Contacts app; contact only, see below). Same opt-in gate and `lists` map as Zoho Campaigns and SendFox. One provider per site.
+
+  **Added**
+
+  - `site.campaigns.provider: "google-contacts" | "microsoft-365"`, with `lists.<key>.googleContacts.group` / `lists.<key>.microsoft365.folderId`, and a required `site.campaigns.microsoft365 = { tenantId, mailbox }` block for Microsoft 365. `validateConfig` names a missing block or id.
+  - **They keep no unsubscribe state.** An address book has no unsubscribe, so honouring a request is by hand; the notification email says so on every signup.
+  - `vitops campaigns connect` (sign-in or token, written to every worker as Worker secrets) and `vitops campaigns setup` (creates the group/folder behind each list with no id yet and records it; create-only). `vitops campaigns check` covers the new providers. `vitops setup all` gains `campaigns` and `campaign-lists` steps, skipped without `site.campaigns`.
+  - The emdash template's `api/track.ts` now passes `site.campaigns` to `createConversionRoute()` — it was never wired, so a scaffolded site subscribed nobody. Existing sites need the same two edits (`campaignsCredentials()` and the `campaigns` option). The Astro integration now warns at build when `site.campaigns` is set and no route answers `/api/track`.
+  - The privacy policy names Google Contacts / Microsoft 365 as processors when they are the provider.
+
+  **Microsoft 365 needs a scoped app.** It uses app-only credentials, and `Contacts.ReadWrite` as an application permission reaches every mailbox in the tenant. Restrict the app registration to the one mailbox; `vitops campaigns connect` prints how.
+
+  **Zoho Contacts does not group.** Zoho's public API accepts no category membership (probed live on a Canadian account), so each list's label is recorded in the contact's `notes` and the client groups by hand. `site.campaigns.zohoContacts = { dataCenter: "com" | "ca", book: "org" | "personal" }`; `book` has no default because `org` contacts are visible to every user in the Zoho organization. Only the `com` and `ca` data centres are accepted (other hosts unverified). Credentials: `VITOPS_ZOHO_CONTACTS_CLIENT_ID` / `_CLIENT_SECRET` / `_REFRESH_TOKEN`.
+
+  **Not included:** Zoho Mail (its group API manages organization distribution lists, not contacts).
+
+  No CSS changes. No consumer-facing change to `@getvitops/core`, `@getvitops/vite` (lockstep bump only).
+
+- e571dc9: **Server-side Google Ads uploads move to the Data Manager API, and can report from a hashed email or phone.** Google no longer accepts new integrations on `ConversionUploadService.UploadClickConversions`: since 2026-06-15 a project that sent no uploads between 2025-12-17 and 2026-06-15 gets `CUSTOMER_NOT_ALLOWLISTED_FOR_THIS_FEATURE`. A site this toolchain onboards is a new integration, so `createConversionRoute({ googleAdsOffline })` now calls `events:ingest` instead.
+
+  **Behaviour change**
+
+  - **Credentials:** no developer token. Google sunset them on 2026-09-09. The OAuth refresh token must now be minted with the `https://www.googleapis.com/auth/datamanager` scope, and its identity needs access to the Google Ads account. A token minted for the old API will answer 403 and the notification email says so. `developerToken` stays on `GoogleAdsCredentials` as an optional, ignored field.
+  - **Identifiers:** the submitter's email and phone are sent, SHA-256 hashed, **only when the visitor granted `marketing`**. `unasked` and `declined` never send them. A click id alone still uploads for `granted` and `unasked`, as before.
+  - **No click id needed:** a visitor who granted `marketing` and submitted an email or phone is reported even with no `gclid`.
+  - The legacy `uploadClickConversion` is kept for accounts that are already allowlisted; its API version moves from v17 (sunset) to v26.
+
+  **Added:** `@getvitops/utils/notify`: `ingestGoogleConversion`, `buildIngestBody`, `normaliseEmailForGoogle`, `toE164`, `sha256Hex`. `planAdUpload` gains `hasIdentity` and returns `sendIdentifiers`.
+
+  **Not yet verified against a live account.** The request follows Google's published reference. Run one upload with `validateOnly` against a real account before relying on it; the module's docblock names the two shapes the docs did not confirm.
+
+  Server route only; no CSS, so no format is affected. Other fixed-group packages: no consumer-facing change.
+
+- e3dcd13: **A durable lead log: `site.notifications.persist` keeps each form submission, with its consent evidence, in the site database.** The notification email was the only proof of a submission or a CASL opt-in. An email can be deleted, filtered or bounced, and an access or erasure request (PIPEDA, Quebec Law 25) had nothing to search. The email stays the alert; the record is now a row you can look up by email address.
+
+  **Added**
+
+  - `site.notifications.persist` (`{ retentionDays? }`, default 730). Present means on; an empty object takes the defaults. Off unless set, so existing sites change nothing.
+  - `@getvitops/utils/notify`: `planPersist`, `buildLeadRecord`, `deliverToLeadStore`, `describeLeadResult`, `DEFAULT_RETENTION_DAYS`, and the `LeadRecord` / `LeadStore` types. `LeadStore` is one method wide (`put(id, record)`), the same as EmDash's `StorageCollection.put`, so a plugin collection satisfies it directly.
+  - `@getvitops/astro/routes`: `createConversionRoute({ leads: { config, store } })`. Written after the CRM, campaign and ad uploads so the record carries what each did, and before the email so the email states the outcome. A failed write never fails the request. Not attempted for `tel:` / `mailto:` beacons, which have no submitter.
+  - `@getvitops/emdash/leads`: `createLeadStore()` and the collection constants. The plugin now declares a `leads` storage collection (indexed on `at`, `retainUntil` and `email`). It reuses EmDash's own `_plugin_storage` table, so there is no migration to run.
+  - The emdash template's `/api/track` wires it when `site.notifications.persist` is set.
+
+  **What a record holds.** The submitted fields; name, email and phone; the page; IP and user agent; the visitor's `marketing` choice at submission (`granted`, `declined` or `unasked`); for an email-list opt-in, the lists, time, IP and page; UTM fields; and each delivery's outcome. Click ids are kept by **name only** (`gclid` present), never by value: a value identifies a visit to an ad platform and the record has no use for it.
+
+  **Retention.** Every record carries `retainUntil`. Expired records are deleted (up to 50 at a time) after each new submission is saved, **and when the Leads page opens** (up to 1,000), so a site that has stopped receiving submissions is still cleared as long as someone opens the page. A site with no new submissions and an admin nobody opens keeps its last expired rows: there is no scheduler, because whether EmDash's `cron` hook runs for a plugin registered through the Astro integration is unverified.
+
+  **The Leads admin page** (`vitopsEmdash({ leads: true })`, administrators only):
+
+  - Newest first, 25 to a page, each row showing the fields, the visitor's `marketing` choice, the list opt-in evidence, and a **"not delivered to crm"** flag for a lead a CRM never received.
+  - **Search by email**, and **download CSV**. Filtered to one address, the CSV is the answer to an access request. Cells that start with `=`, `+`, `-` or `@` are prefixed with a quote so a submitted field cannot run as a spreadsheet formula. An export is capped at 5,000 records and says so when it is.
+  - **Delete** one submission, or **erase everything for an address** (an erasure request). Both ask first. The page says what erasure does not reach: the copy in your CRM, an email-list tool, and notification emails already sent.
+  - The template turns it on with `leads: Boolean(config.site?.notifications?.persist)`, so a site that keeps no leads has no empty page.
+
+  **Fixed:** `@getvitops/emdash/leads` is built into `dist/` (a second `pack` entry) rather than shipped as source. `files` publishes only `dist`, `src/astro` and `src/admin`, so a source export would have resolved in this repository and been missing from a published install.
+
+  **The privacy policy states the retention period for you.** When `site.notifications.persist` is set, the generated privacy policy (both `ca` and `qc`) adds "Details you send us through a form on this website are kept in our records for 2 years and then deleted", with the period read from `retentionDays` so it cannot drift from what the store enforces. Whole years are written only for an exact multiple of 365; anything else is exact days (180 days reads "180 days", not "6 months"). The sentence is part of the text a reviewer approved, so changing `retentionDays` un-reviews the policy. The default (730) is now owned by `@getvitops/config` (`DEFAULT_LEAD_RETENTION_DAYS` in `./providers`) and read by both the store and the policy.
+
+  - `vitops validate` warns (`leadLogWarnings`) when the lead log is on and `site.legal.privacyPolicy` is not enabled, so nothing tells visitors how long submissions are kept, and when `privacyPolicy.retention` and `persist` both state a period, since the policy publishes both. Warnings never fail the run.
+  - No change to a site that does not set `persist`.
+
+  Server route and config only; no CSS, so no format is affected. `@getvitops/core` and `@getvitops/vite`: no consumer-facing change in these packages. The privacy-policy change is `all formats` in effect (generated text, not CSS).
+
+- bcf7698: **Meta Conversions API: server-side Lead reporting.** `createConversionRoute({ metaCapi })` reports a form submission to Meta as a `Lead`, and a tap on a phone or email link as a `Contact`, from the server instead of the browser pixel. Set `site.ads.meta.reporting` to `"server"` (it was Google-only) and give the route the pixel id and an access token from the environment. The token is never config.
+
+  **Consent**, matching the Google upload: a visitor who **declined** `marketing` is never reported (the notification email says so). A click identifier (`fbclid` on `_ac`, or the `_fbp` cookie, which the pixel sets only after consent) is enough for a visitor who was never asked. Hashed email, phone and name are sent only on an explicit grant.
+
+  **No double counting:** the generated pixel bootstrap fires `PageView` only, so the server event is the only `Lead` Meta sees. Each event carries an `event_id`, so a site that later fires a browser `Lead` with the same `eventID` is de-duplicated by Meta.
+
+  **Added:** `@getvitops/utils/notify`: `planMetaUpload`, `sendMetaConversion`, `buildMetaBody`, `describeMetaResult`, `metaEventName`, `fbcFromClickId`. The route result gains `meta`, and the lead log records a `meta` delivery.
+
+  **Not yet verified against a live pixel.** Built from Meta's published reference (Graph API v27.0). Send one event with `testEventCode` and check Events Manager > Test events before relying on it.
+
+  Server route only; no CSS, so no format is affected. `@getvitops/config`: description text only. Other fixed-group packages: no consumer-facing change.
+
+- 12cadc6: Per-page CSS for on-demand pages (tailwind format only). The build now splits the design-system stylesheet into a shared core file (theme, base, utilities, layout patterns) and an index of the remaining pattern rules, and writes `/_vitops/page-css/manifest.json` (`css.pageCss`, on by default; `VITOPS_PAGE_CSS=0` turns it off). The new `vitopsPageCss()` middleware from `@getvitops/astro/middleware` uses them to replace the render-blocking sheet with the core plus an inline `<style>` holding only the pattern rules the rendered page can match. By default the full sheet still loads, without blocking, at the end of the body as a safety net; pass `{ safetyNet: false }` to drop it once your pages are checked.
+
+  Nothing changes on a page until the site adds the middleware. The emdash template now does. Existing EmDash sites: add `vitopsPageCss()` to the `sequence(...)` in `src/middleware.ts`, after `designSavePurge()`. The EmDash admin, pages that mount the theme editor, and `astro dev` are left as they were.
+
+  `@getvitops/utils/purge` adds `buildPageCss()`, `applyPageCss()`, `linkedSheets()` and `PAGE_CSS_MANIFEST` (the last three are also in the Worker-safe `@getvitops/utils/purge/page`).
+
+- fc2d4cc: A list of recent posts.
+
+  **`@getvitops/astro`:** new `<PostList posts={[{ title, href, excerpt, date, eyebrow, image }]} />` (`@getvitops/astro/components/PostList.astro`). It renders cards on the subgrid card pattern, so titles, excerpts and dates line up across a row. Each title is a heading at `level` (default 3) wrapping the link. A date becomes a `<time datetime>` labelled in the page's language. Pass an `image` component (EmDash's `Image`, `astro:assets`) to render each image through it; otherwise a plain `<img>` is used. `postDate()` and `postRows()` are exported from `@getvitops/astro/components/posts.ts`.
+
+  **`@getvitops/emdash`:** new `vitops_posts` block. It lists the newest published entries of a collection (default `posts`), optionally from one category, in the page's language. It links each card through the collection's URL pattern, and tags the page's cache with the collection, so publishing a post refreshes the pages that list it.
+
+  No CSS change: the cards use the existing `.subgrid-card` pattern.
+
+- c0b7eff: Posts with a page of their own.
+
+  **`@getvitops/emdash`:**
+
+  - `loadPosts(Astro, { collection, category, limit, eyebrow })` is the query behind `vitops_posts`, exported for an archive route. It returns `<PostList>` summaries in the page's language and tags the page's cache.
+  - `postDetails(entry.data)` gives a post's dates, credited names and categories, plus the `articleMeta` that `createPublicPageContext()` takes. `<EmDashHead>`'s `BlogPosting` then carries `datePublished`, `dateModified` and `author`.
+  - `entryTranslations()` takes `urlPattern` for a collection not served at `/<slug>`.
+
+  **`@getvitops/astro`:** new `posts`, `noPosts`, `byline` and `updated` strings, in English and French.
+
+  **`@getvitops/create`:** the EmDash template has a `posts` collection, a `category` taxonomy and a sample post.
+
+  - A post is served at `/posts/<slug>`, with its category, title, excerpt, bylines, date and featured image.
+  - The archive is at `/posts`.
+  - On a bilingual site, both are also served at `/fr/posts/…`.
+  - `Layout.astro` takes `pageType` and `articleMeta`.
+
+  To add posts to an existing site, copy `src/pages/[...lang]/posts/` and `src/layouts/Layout.astro` from a fresh scaffold. Then create the collection and taxonomy in the admin.
+
+- 2a2cd07: **An EmDash site is now prod-first: one production worker from day one, an optional stage worker pulled from it, and no `dev` branch.** (No CSS change; all formats unaffected.)
+
+  Existing sites keep working unchanged: the reusable workflows were only added to, `site-*-dev` workflows stay, and every change below is gated on a new field or on the new template.
+
+  **`@getvitops/generator` / `@getvitops/utils` / `@getvitops/astro` (config).** `site.environments.<env>` gains `defaultUrl` (the worker's own `workers.dev` hostname) and `onDomain`. `url` is now documented as the **target** domain, which a site may name before it controls it. With `defaultUrl` set and `onDomain` not `true`, the environment is served from `defaultUrl`: canonical URLs, the sitemap line in `robots.txt`, `vitops search notify` and the image origin use it, and robots is forced to `noindex,nofollow`, so the new site never competes with the one it replaces. A config with no `defaultUrl` resolves to `url` exactly as before. New Worker-safe helpers in `@getvitops/utils/url`: `environmentOrigin`, `environmentRobots`, `isOnDefaultHost`.
+
+  **`@getvitops/cli`.**
+
+  - `vitops setup hosting` (prod-first) creates the production D1 and R2, pins the D1 `database_id` in `wrangler.jsonc` (what `emdash migrate` needs before the first deploy), and records the account's `workers.dev` hostname as `environments.production.defaultUrl`. It no longer sets `DEV_D1_ID`.
+  - `vitops setup repo` pushes `main` only, makes it the default branch and creates an open `production` environment; `--require-approval` gates it on the admins. The static template and any project with `.github/workflows/deploy-dev.yml` keep the `dev → main` behaviour (detected from that file).
+  - New `vitops setup stage`: creates `<name>-stage` D1 and R2, adds `environments.stage` (noindex), writes `deploy-stage.yml` and `sync-stage.yml`, creates the `stage` GitHub environment and `STAGE_D1_ID`, and copies production in only when it just created the empty database. Nothing existing is wiped.
+  - New `vitops emdash wrangler --env stage` (replaces the template's `scripts/build-dev-wrangler.mjs`); it refuses without a stage database rather than binding production. `vitops emdash db copy|snapshot|guard-dev|mark-synced` take `--target stage` (`guard-stage` is an alias); `dev` stays the default so existing workflows are unchanged. The copy guard accepts `*-stage` beside `*-dev` and `*-rehearse-<digits>`.
+  - `vitops setup turnstile` covers the production domain, `stage.<domain>` and both `workers.dev` hostnames up front, so the widget needs no edit at cutover.
+
+  **`@getvitops/create`. Breaking for new scaffolds only.** The emdash template ships `ci.yml` and `deploy.yml` (push to `main`) instead of `deploy-dev`, `deploy-prod`, `promote`, `backmerge` and `sync-dev`; drops `scripts/build-dev-wrangler.mjs`, the `promote` skill and `deploy:dev`; adds `deploy:stage` and `init:stage`; declares `production` as its only environment; and builds with `siteEnv: process.env.VITOPS_SITE_ENV ?? 'production'`. **Migration for an existing site:** none required; to adopt prod-first, delete the dev workflows, run `vitops setup stage` if you want a stage worker, and pass `siteEnv` as above. `SETUP.html` describes both flows.
+
+  **Reusable workflows.** `site-deploy-emdash.yml` takes `site-env` (`stage` builds with `VITOPS_SITE_ENV=stage`, writes the stage config and deploys it) and reads the image origin from `defaultUrl` while an environment is on its worker hostname. New `site-sync-stage.yml`.
+
+  **Known gap, not changed here:** `site.deployment.branch` still defaults to `dev` for the design-system editor's commit-back; a prod-first site has no `dev` branch, so set it explicitly.
+
+  No consumer-facing change in `@getvitops/core`, `@getvitops/vite` and `@getvitops/config` beyond the fixed-group version bump.
+
+- fa8f355: Questions answered by picking tags.
+
+  **`@getvitops/core`** (CSS, all formats): new `.tag-select` pattern, for a `<fieldset>` of real checkboxes or radios drawn as outlined tags (`.tag-select__options`, `.tag-select__option`).
+
+  - It submits like the group it is and needs no JavaScript.
+  - A chosen tag shows a tick as well as a colour, and the tick survives forced colours.
+  - In a browser without `:has()`, the native box stays visible beside each label.
+  - Custom properties: `--tag-select-gap`, `--tag-select-radius`, `--tag-select-border-color`, `--tag-select-checked-bg`, `--tag-select-checked-color` and `--tag-select-checked-border-color`.
+
+  **`@getvitops/astro`:**
+
+  - New `<TagSelect legend name options multiple selected required help />` (`@getvitops/astro/components/TagSelect.astro`). It uses checkboxes by default; with `multiple={false}` it uses radios.
+  - `<ContactForm>` draws a `radio` or `checkboxes` row with `look: 'tags'` as tags.
+
+  **`@getvitops/utils`:** `resolveFields()` keeps a row's `look: 'tags'` for radio and checkboxes groups.
+
+  **`@getvitops/emdash`:** `vitops_form` rows have a "Show choices as" field (Tick boxes or Tags).
+
+- 2a2cd07: **A form's spam check no longer promises a send the server will refuse.** The widget said "the form will be sent without it" when its check could not load, while the template's `/api/track` route required a token, so the visitor's submit was refused after being promised. (CSS: no change, all formats; the retry button reuses the existing `.link` class.)
+
+  **`@getvitops/config` / `@getvitops/generator`.** New `site.security.turnstile.required` (default `true`): the single switch for whether a post with no valid token is refused.
+
+  **`@getvitops/core`.** `<wc-turnstile>` takes `required`, `contact-phone` and `contact-email`. A required check that cannot load or errors keeps the submit held and says "The spam check could not load, so this form cannot be sent right now", with a **Try again** button and the phone and email as `tel:`/`mailto:` links (each validated before it becomes a link). Without `required` the previous behaviour stands: a failed check releases the submit and says so. `holdSubmit` gains a `required` state and `contactLinks` is new, both in `utils/turnstile`.
+
+  **`@getvitops/astro`.** `<ContactForm>` renders `required` and the organization's phone and email (from `organization`, falling back to its primary location) from `virtual:getvitops/head`, which gains `turnstileRequired` and `turnstileContact`; a `turnstileRequired` prop overrides it per form. `site.security.turnstile.required: false` renders the widget without `required`.
+
+  **`@getvitops/create`.** The EmDash template's `/api/track` route passes `site.security.turnstile.required ?? true` instead of a hard-coded `TURNSTILE_REQUIRED = true`, so the route and the form's message cannot disagree. To keep the old no-JS submit, set `site.security.turnstile.required` to `false` in `vitops.json` and delete nothing else.
+
+  **`@getvitops/utils`, `@getvitops/cli`, `@getvitops/vite`.** No consumer-facing change in these packages.
+
+- 2a2cd07: **A global `[hidden]` rule, form notices that survive vertical rhythm, card icons, an entry-page helper and a way to say "this lint finding is deliberate".**
+
+  **`@getvitops/core`: `[hidden]` always hides (css/bricks formats only; tailwind already had it from preflight).** `global.css` now carries `[hidden]:where(:not([hidden='until-found'])) { display: none !important }` in `vitops.base`. Important declarations invert layer order, so no component `display` can override it. The per-pattern patches for the same bug are deleted from `consent.css`, `banner.css` and `stepper.css`; `hidden="until-found"` still works. `tree.css` keeps its own rule (it animates block-size). **Migration:** none; delete any `[hidden]{display:none}` you added beside a framework component. New `.card__icon` (`--card-icon-size`, `--card-icon-color`), all formats.
+
+  **`@getvitops/astro`.** `<ContactForm>` renders its `#form-sent` / `#form-error` notices after `</form>`, so `.rhythm` spacing on the form no longer inserts a gap above a hidden notice and the page does not jump when one appears. No change to the ids or the `role` attributes.
+
+  **`@getvitops/emdash`.** `vitops_cards` rows gain an `icon` field (a sprite icon name, picked from the same list as other icon fields) rendered above the eyebrow and title. New `loadEntry(Astro, collection, slug)` and `loadEntryPage(Astro, collection, slug, { notFound })` in `@getvitops/emdash/astro`: query, response tagging and the 404 rewrite in the one order that works (the cache hint is set before a miss, so publishing a missing entry purges its cached 404). The scaffold's routes use them. **Migration:** none; hand-written routes keep working.
+
+  **Forms: a `radio` field kind, and a tone makes a card.** `<ContactForm>` and the `vitops_form` block accept `type: radio` (the editor's "Choose one (buttons)"): a fieldset of radios sharing one name, `required` applied to the group, with a dot indicator (`.custom-check__indicator--dot`, new in `forms.css`, all formats). A radio group with no options degrades to text, like a select. The privacy-policy template (`formTemplateFromBlock`) reports it as a select. `vitops_form` with any `tone` set (including `neutral`) now carries `tone tone--tint`, so it takes the card's padding and edge; before, `neutral` painted nothing and the card look never applied. A form with no tone stays the bare stack. **Migration:** a site that patched padding onto `.form-block.tone` can drop the patch.
+
+  **Robots, deploys and the cutover.** On an EmDash site `vitops()` no longer writes `public/robots.txt` (EmDash serves its own, following each database's `staging` setting) and warns when one exists, because a static file is served before any route and pins one answer into both the production and stage workers. `vitops setup domain --check` now fetches `/robots.txt` and the home page and warns when the config, the file and the robots meta disagree, and lists the zone's `A`/`AAAA`/`CNAME` records at the target hostname with which to delete at cutover and which (`MX`, `TXT`) to keep. It only reads DNS, and says "zone not in this account yet" rather than failing when the zone has not arrived. `site-deploy-emdash.yml` gains a preflight before the migration step: with `EMDASH_TARGET_FINGERPRINT` empty it fails up front with the exact `gh variable set` command and the fingerprint the inspect step found. New in `@getvitops/utils`: `robotsDisagreements`, `listHostRecords`, `planHostConflicts`.
+
+  **`@getvitops/generator` and `@getvitops/cli`: `vitops lint` exemptions.** `vitops-lint-ignore` in any comment (`<!-- -->`, `/* */`, `//`) skips findings on that line and the next; `vitops-lint-ignore-file` skips the file; new optional `site.lint.ignore` (file globs) and `site.lint.allowClasses` (class names the site defines itself) in the config. Until now only a CSS rule could be exempted, so a deliberate exception meant turning the linter off. Exemptions are honoured under `--strict`; whether suggestions fail CI stays a choice the site makes.
+
+  No consumer-facing change in `@getvitops/vite` and `@getvitops/config` beyond the fixed-group version bump.
+
+### Patch Changes
+
+- 26a29ab: `createConversionRoute` now starts the server-side Google Ads and Meta reports before the email-list and CRM writes and runs them alongside, instead of one after another. A form post with all four configured answers sooner; every outcome is still known before the notification email is sent, so the email and the lead log report them as before.
+
+  Server route only; no CSS, so no format is affected.
+
+- 192f15b: **The design-system editor's git sync no longer targets a `dev` branch a prod-first site doesn't have.** With no `site.deployment.branch`, the sync committed to `dev`, which only exists on the older `dev → main` flow, so every client edit on a prod-first site warned "sync failed". It now commits to `dev` when `site.environments.dev` exists and to `main` otherwise; an explicit `site.deployment.branch` still wins. Only a worker built for `production` commits now: `designSystemEditor` takes a `siteEnv` (the scaffold passes `VITOPS_SITE_ENV`), and a stage worker keeps an edit live there with a warning instead of pushing a rehearsal edit to `main`. A site scaffolded earlier passes no `siteEnv` and behaves as before. (`@getvitops/emdash` and the `site.deployment.branch` description in `@getvitops/config`; no CSS change. No consumer-facing change in core, generator, utils, cli, vite or astro, which are bumped only by the fixed group.)
+
+  **`loadEntry` and `loadEntryPage` now type `entry.data` per collection.** Both resolved the collection to `string`, which made `entry.data` `unknown`, so a scaffolded route reading `page.data.title` failed `astro check`. They are generic over the collection name again, as a direct `getEmDashEntry('pages', …)` call is.
+
+  **`generate()` no longer rewrites an output file whose content is unchanged.** A dev server watches the output directory, and rewriting every legal document on startup fired change events that made Astro's dev server restart mid-startup, which on some runs left `vitops emdash prepare-db` waiting until its timeout. (`@getvitops/generator`; no CSS change.)
+
+- 2a2cd07: **Legal pages are generated by the platform on EmDash, and each carries a review state an admin can clear.** (No CSS change; all formats unaffected.)
+
+  **`@getvitops/emdash`.** New `vitopsEmdash({ legal: true })` (or `legal: { config }`). It adds a **Legal pages** admin page and a dashboard widget listing every document enabled in `site.legal` with its status: _not reviewed_, _reviewed {date}_ or _changed since review_. **Mark reviewed** (admin only, `plugins:manage`) stores a SHA-256 of the document body, so editing the config so the text differs takes the mark off again, and the server refuses a review of text that changed after the reviewer opened it. New in `@getvitops/emdash/astro`: `resolveLegalDoc(config, slug)`, `<LegalPage document={…}>` and `LEGAL_TAG`. The page shows a warning notice until reviewed, then a quiet "Last reviewed {date}" line, and carries `data-legal-review="pending|changed|reviewed"`. `designSavePurge()` now also purges the `legal` tag when a document is marked reviewed.
+
+  **`@getvitops/generator`.** New Worker-safe subpath `@getvitops/generator/legal` (`renderBody`, `renderBodyNodes`, `enabledDocs`, `LEGAL_PATHS`, the review-notice constants). Consistency fixes that change generated text, in every format that writes legal documents: **the terms and the cookie notice used to print the privacy policy's date**, so a terms page could say it was updated when only the policy had been. Each document now prints its own (`site.legal.termsOfService.lastUpdated`; new `site.legal.cookieConsent.lastUpdated`), a document without one prints none, and all four use one long format (`November 12, 2026`, not `2026-11-12`). Contact emails and provider privacy URLs are now links in all four documents. **Migration:** none required; set `site.legal.cookieConsent.lastUpdated` to date the cookie notice.
+
+  **`@getvitops/utils`.** `@getvitops/utils/content` also exports `nodesToHtml`, so Worker code can render a content tree without the parse5-backed barrel. `vitops audit` reports each page's `data-legal-review` (a warning, never a failure); new `legalReviewFromHtml`.
+
+  **`@getvitops/cli`.** `vitops setup domain --check` fetches the site's enabled legal pages and warns about any that are not reviewed.
+
+  **`@getvitops/create`. Breaking for new scaffolds only.** The emdash template no longer seeds placeholder `/privacy`, `/terms` and `/cookies` pages: `[...slug].astro` renders them from `site.legal` (an EmDash page at the same slug still wins), `vitops.json` enables all four documents with a placeholder contact email and canonical domain, and `footer-legal` gains `/accessibility`. **Migration for an existing site:** none required; to adopt, delete the seeded pages, enable the documents in `site.legal`, pass `legal: true` to `vitopsEmdash()` and add the `resolveLegalDoc` fallback from the template's `[...slug].astro`.
+
+  **`@getvitops/skills`.** The `emdash-content-and-deploys` and `vitops-privacy` skills describe the generated legal pages and the review state instead of the paste step.
+
+  No consumer-facing change in `@getvitops/core`, `@getvitops/vite`, `@getvitops/astro` and `@getvitops/config` beyond the fixed-group version bump.
+
+- 2a2cd07: **Onboarding a site is one command, with credentials minted instead of pasted.** (No CSS change; all formats unaffected.)
+
+  **`@getvitops/cli`.** Set `VITOPS_CF_BOOTSTRAP_TOKEN` to a Cloudflare token whose only permission is "API Tokens: Edit" and every command that writes to Cloudflare mints a one-hour token with every scope it needs, uses it as `CLOUDFLARE_API_TOKEN` (so `wrangler login` is no longer required) and revokes it when the run ends, including on a failed exit. `vitops setup hosting` uses the same token to mint the CI token (Workers, D1 and R2 edit, plus zone read, routes and email-sending read once the zone exists) and stores it as the `CLOUDFLARE_API_TOKEN` repo secret; `--refresh-token` mints it again after the zone arrives. Without a bootstrap token nothing changes: an existing `CLOUDFLARE_API_TOKEN` is used and the CI token step stays `blocked`, now naming both ways out. Repo secrets are passed to `gh` on stdin, not argv.
+
+  `vitops setup all` now runs repo, hosting, Turnstile, sender email, CRM, search, ads and a domain check in one pass, each as its own process so one failure cannot stop the rest. A step that is waiting for something that arrives later (the client's zone joining the account, the first deploy) is the new **`deferred`** outcome: it never blocks, the run exits 0, the summary lists each with what releases it, and rerunning resumes. This matters when we take over a client whose site still lives on its domain. New: `vitops setup email`, `vitops setup crm`, and `vitops crm connect`.
+
+  `vitops crm connect --provider bigin|jobber|hubspot` signs the client's CRM in (Zoho Bigin and Jobber through a browser redirect to `127.0.0.1:8976` against the agency's own OAuth app; HubSpot from a private-app token) and writes the credentials as Worker secrets to production and, when it exists, stage. `--check` reports which secrets each worker holds. The OAuth scopes in `CRM_SCOPES` have not been exercised against a live account; verify them when the agency apps are created.
+
+  `vitops setup turnstile` writes the widget secret to every worker the site has, instead of only the one `wrangler` happened to target, and extends an existing widget that lacks a hostname (hostnames are only ever added) instead of telling you to edit it in the dashboard. `vitops email setup --write-from` proposes `noreply@send.<domain>` for a site with no sender, onboards it and writes `site.notifications.email.from`, which the template's magic-link sender now reads too. `setup domain` judges robots as the site will actually serve it, so a site still on its default host is no longer reported as indexable.
+
+  **`@getvitops/utils`.** New in `./hosting`: `planToken`, `mintToken`, `revokeToken`, `listPermissionGroups` (Cloudflare token minting; a permission group Cloudflare no longer names that way is reported, not guessed), `putWorkerSecret(s)`, `listWorkerSecretNames`, `deferredSteps`, `patchEmailFrom`, `patchCrm`. `StepAction` gains `deferred` in the hosting and email planners; `findZoneForHost` reports `absent: true` for a zone that is simply not in the account. `./turnstile` gains `addWidgetDomains` and an `update` plan step. `./email` gains `proposeSender`. `ExecImpl` accepts an `input` for stdin.
+
+  **`@getvitops/create`.** The EmDash template's `cloudflareEmail({ from })` reads `site.notifications.email.from` from `vitops.json`. `SETUP.html` and the `setup` skill describe the one-pass flow, minted tokens and the `deferred` outcome.
+
+  **`@getvitops/generator`, `@getvitops/astro`, `@getvitops/core`, `@getvitops/vite`, `@getvitops/config`.** No consumer-facing change in these packages.
+
+- 3052391: **The EmDash template now wires server-side ad conversions.** `src/pages/api/track.ts` passes `googleAdsOffline` when `site.ads.google.reporting` is `"server"` and `metaCapi` when `site.ads.meta.reporting` is `"server"`. Nothing changes for a site that leaves both at the default.
+
+  Worker secrets read by the route:
+
+  - Google Ads: `VITOPS_GOOGLE_ADS_CLIENT_ID`, `VITOPS_GOOGLE_ADS_CLIENT_SECRET`, `VITOPS_GOOGLE_ADS_REFRESH_TOKEN` (minted with the `https://www.googleapis.com/auth/datamanager` scope), and optionally `VITOPS_GOOGLE_ADS_LOGIN_CUSTOMER_ID` for a client account under a manager account. There is no developer token.
+  - Meta: `VITOPS_META_CAPI_TOKEN`, and optionally `VITOPS_META_TEST_EVENT_CODE` while verifying in Events Manager > Test events (remove it afterwards).
+
+  A missing secret skips the report; it never fails a submission. Existing sites copy the new `track.ts` blocks by hand; the template is scaffolded once. `@getvitops/astro`: the `metaCapi.testEventCode` option accepts `undefined`.
+
+  Server route only; no CSS, so no format is affected.
+
+- eb59ed1: **Added the `vitops-ux-laws` skill: the Laws of UX as a reference for judging a design.** An agent loads it when asked whether a design is good or usable, when a decision has no answer in the design system, or when asked for a deliberately unconventional design and it wants to know what that costs users. It is not a step in ordinary styling work and never sends an agent back to re-question a framework pattern. A departure from a law is reported as a trade-off, never enforced. `laws.md` lists all thirty laws with what each applies to and which toolkit pattern already embodies it.
+
+  - `DESIGN.md` (the `design` format only) gains one line in its Do's and Don'ts pointing at lawsofux.com.
+  - `vitops-design-system` (shipped in `@getvitops/cli`) gains one line pointing at the skill.
+
+  No CSS change in any format. No consumer-facing change in `@getvitops/core`, `@getvitops/config`, `@getvitops/utils`, `@getvitops/vite` or `@getvitops/astro`.
+
+- Updated dependencies [e3dcd13]
+- Updated dependencies [7def6c9]
+- Updated dependencies [a8e565f]
+- Updated dependencies [f25e0dc]
+- Updated dependencies [b4763a7]
+- Updated dependencies [192f15b]
+- Updated dependencies [e571dc9]
+- Updated dependencies [e3dcd13]
+- Updated dependencies [02c7ff3]
+- Updated dependencies [a84f3a3]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [173ce4d]
+- Updated dependencies [bcf7698]
+- Updated dependencies [89f9699]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [c72c73e]
+- Updated dependencies [e6116e3]
+- Updated dependencies [12cadc6]
+- Updated dependencies [2eb1466]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [c626507]
+- Updated dependencies [f38e60a]
+- Updated dependencies [fa8f355]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [2a2cd07]
+- Updated dependencies [eb59ed1]
+- Updated dependencies [fe2b2ec]
+  - @getvitops/utils@9.0.0-alpha.17
+  - @getvitops/core@9.0.0-alpha.17
+  - @getvitops/config@9.0.0-alpha.17
+  - @getvitops/generator@9.0.0-alpha.17
+  - @getvitops/vite@9.0.0-alpha.17
+
 ## 9.0.0-alpha.16
 
 ### Minor Changes
