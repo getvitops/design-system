@@ -66,6 +66,7 @@ import {
   formatSummary as formatTurnstileSummary,
   hasDrift as hasTurnstileDrift,
   listWidgets,
+  rotateWidgetSecret,
   patchSiteKey,
   plan as planTurnstile,
   resolveAccountId,
@@ -103,7 +104,7 @@ const SETUP_HELP = `vitops setup <sub> [options]
   vitops setup hosting [--dry] [--check] [--platform cloudflare|node] [--no-resources]
   vitops setup stage   [--dry] [--check]   (optional stage worker, pulled from production)
   vitops setup domain  [--dry] [--check] [--domain <apex>]
-  vitops setup turnstile [--dry] [--check] [--no-write] [--no-secret]
+  vitops setup turnstile [--dry] [--check] [--no-write] [--no-secret] [--rotate-secret]
   vitops setup email   [options]   (forwards to \`vitops email setup --write-from\`)
   vitops setup crm     [options]   (forwards to \`vitops crm connect\`)
   vitops setup campaigns [options] (forwards to \`vitops campaigns connect\`)
@@ -115,7 +116,8 @@ const SETUP_HELP = `vitops setup <sub> [options]
 non-zero, mutating nothing. A custom-domain cutover is never performed: it is named as a manual
 step; see SETUP.html.
 
-Credentials: set VITOPS_CF_BOOTSTRAP_TOKEN (a Cloudflare token with only "API Tokens: Edit") and
+Credentials: set VITOPS_CF_BOOTSTRAP_TOKEN (a Cloudflare token with only "API Tokens: Edit";
+an account-owned one also needs CLOUDFLARE_ACCOUNT_ID) and
 each run mints a one-hour session token with every scope it needs, then revokes it; the same
 token mints the CI token. Without it, an existing CLOUDFLARE_API_TOKEN is used. Also set
 CLOUDFLARE_ACCOUNT_ID when the bootstrap token cannot list accounts.
@@ -735,10 +737,17 @@ async function cmdSetupDomain(argv: string[]) {
 /**
  * Create the Cloudflare Turnstile widget for the site and record its PUBLIC site key.
  *
- * The secret is returned by Cloudflare only at creation. It is never written to a config
- * file: it is piped to `wrangler secret put VITOPS_TURNSTILE_SECRET` on stdin (never argv,
- * never logged). If that fails, it is shown once on an interactive terminal and otherwise
- * not at all, with the rotate instruction. Never edits, rotates or deletes a widget.
+ * Cloudflare returns the secret only at creation and at rotation. It is never written to a
+ * config file: it goes to every site worker as `VITOPS_TURNSTILE_SECRET` (REST, or `wrangler
+ * secret put` on stdin; never argv, never logged). If that fails, it is shown once on an
+ * interactive terminal and otherwise not at all. An existing widget's secret cannot be read
+ * back, so a worker added later (stage) only gets one through `--rotate-secret`, which rotates
+ * with Cloudflare's two-hour grace period and writes the new value to every worker. Never
+ * deletes a widget or removes a hostname.
+ *
+ * `--dry`/`--check` mint no session, so they read with `CLOUDFLARE_API_TOKEN` alone: an
+ * unreadable account is reported in the plan (exit 1), not thrown, and the message says when a
+ * bootstrap token means a real run would not use that token at all.
  */
 async function cmdSetupTurnstile(argv: string[]) {
   const a = parse(argv, {
@@ -747,11 +756,15 @@ async function cmdSetupTurnstile(argv: string[]) {
     check: { type: 'boolean', default: false },
     'no-write': { type: 'boolean', default: false },
     'no-secret': { type: 'boolean', default: false },
+    'rotate-secret': { type: 'boolean', default: false },
   });
   const input = a.path('input');
   const cfg = await loadConfig(input, a.str('site-env'));
   const dry = a.flag('dry');
   const check = a.flag('check');
+  const rotate = a.flag('rotate-secret');
+  if (rotate && a.flag('no-secret'))
+    fail('--rotate-secret and --no-secret contradict each other: rotating is writing a secret');
   const token = loadCloudflareToken();
   // Like `ads setup`: a dry run mutates nothing, so it must not demand the credential.
   if (!token && !dry)
@@ -768,24 +781,32 @@ async function cmdSetupTurnstile(argv: string[]) {
     })(),
     domains: deriveDomains(cfg.site),
     siteKey: cfg.site.security?.turnstile?.siteKey,
+    rotate,
   };
   let accountId: string | undefined;
   let widgets: Awaited<ReturnType<typeof listWidgets>>['widgets'] = [];
+  let unreadable: string | undefined;
   if (token) {
     const acct = await resolveAccountId(token, process.env.CLOUDFLARE_ACCOUNT_ID || undefined);
-    if (!acct.ok) {
-      if (!dry) fail(`Cloudflare account: ${acct.message}`);
-    } else {
+    if (!acct.ok) unreadable = `Cloudflare account: ${acct.message}`;
+    else {
       accountId = acct.accountId;
       const listed = await listWidgets(token, accountId!);
-      if (!listed.ok) fail(`listing Turnstile widgets: ${listed.message}`);
-      widgets = listed.widgets;
+      if (!listed.ok) unreadable = `listing Turnstile widgets: ${listed.message}`;
+      else widgets = listed.widgets;
     }
   }
-  const p = planTurnstile(setup, { accountId, widgets });
+  if (unreadable && !dry && !check) fail(unreadable);
+  if (unreadable && bootstrapToken())
+    // A dry run mints nothing, so it reads with CLOUDFLARE_API_TOKEN alone; a stale one is the
+    // usual cause. A real run never uses it: it mints its own session from the bootstrap token.
+    unreadable +=
+      ' — this dry run reads with CLOUDFLARE_API_TOKEN, which looks stale; a real run ignores it and mints its own token from VITOPS_CF_BOOTSTRAP_TOKEN';
+  const p = planTurnstile(setup, { accountId, widgets, unreadable });
 
   if (dry || check) {
     console.log(formatTurnstilePlan(p));
+    if (unreadable) process.exitCode = 1;
     if (check && hasTurnstileDrift(p)) {
       console.error('\n✖ Turnstile is not set up');
       process.exit(1);
@@ -794,6 +815,35 @@ async function cmdSetupTurnstile(argv: string[]) {
   }
 
   const results: TurnstileResult[] = [];
+  /** Put a freshly shown secret on every worker; on failure show it once (TTY) or not at all. */
+  const storeSecret = async (secret: string, how: 'created' | 'updated') => {
+    // Every worker the site has, so stage verifies tokens as well as production.
+    const outcomes = await writeWorkerSecret(
+      { token, accountId },
+      siteWorkers(projectName()),
+      'VITOPS_TURNSTILE_SECRET',
+      secret,
+    );
+    const failed = outcomes.filter((o) => o.status === 'failed');
+    results.push({
+      step: 'secret',
+      status: failed.length ? 'failed' : how,
+      detail: failed.length
+        ? describeOutcomes(failed)
+        : `VITOPS_TURNSTILE_SECRET on ${describeOutcomes(outcomes)}`,
+    });
+    if (!failed.length) return;
+    if (process.stdout.isTTY) {
+      console.error(
+        `! Save this now, it is shown once: VITOPS_TURNSTILE_SECRET=${secret}\n  Then: npx wrangler secret put VITOPS_TURNSTILE_SECRET`,
+      );
+    } else {
+      console.error(
+        '! The secret was not saved and is not printed (non-interactive). Rerun with --rotate-secret once the workers can be written (Cloudflare allows one rotation every two hours).',
+      );
+    }
+  };
+
   let siteKey = p.adopt?.sitekey;
   if (p.widget.action === 'blocked') {
     results.push({ step: 'widget', status: 'blocked', detail: p.widget.detail });
@@ -805,36 +855,9 @@ async function cmdSetupTurnstile(argv: string[]) {
       results.push({ step: 'widget', status: 'created', detail: r.sitekey! });
       if (a.flag('no-secret')) {
         console.error(
-          '! --no-secret: the secret was NOT saved and cannot be read back. Rotate it in the dashboard, then `wrangler secret put VITOPS_TURNSTILE_SECRET`.',
+          '! --no-secret: the secret was NOT saved and cannot be read back. Rerun with --rotate-secret to rotate it and write it to every site worker.',
         );
-      } else {
-        // Every worker the site has, so stage verifies tokens as well as production.
-        const outcomes = await writeWorkerSecret(
-          { token, accountId },
-          siteWorkers(projectName()),
-          'VITOPS_TURNSTILE_SECRET',
-          r.secret!,
-        );
-        const failed = outcomes.filter((o) => o.status === 'failed');
-        results.push({
-          step: 'secret',
-          status: failed.length ? 'failed' : 'created',
-          detail: failed.length
-            ? describeOutcomes(failed)
-            : `VITOPS_TURNSTILE_SECRET on ${describeOutcomes(outcomes)}`,
-        });
-        if (failed.length) {
-          if (process.stdout.isTTY) {
-            console.error(
-              `! Save this now, it is shown once: VITOPS_TURNSTILE_SECRET=${r.secret}\n  Then: npx wrangler secret put VITOPS_TURNSTILE_SECRET`,
-            );
-          } else {
-            console.error(
-              '! The secret was not saved and is not printed (non-interactive). Rotate it in the dashboard, then `wrangler secret put VITOPS_TURNSTILE_SECRET`.',
-            );
-          }
-        }
-      }
+      } else await storeSecret(r.secret!, 'created');
     }
   } else if (p.widget.action === 'update' && p.adopt) {
     const added = p.domains.filter((d) => !p.adopt!.domains.includes(d));
@@ -845,6 +868,17 @@ async function cmdSetupTurnstile(argv: string[]) {
       detail: r.ok ? `added ${added.join(', ')}` : (r.message ?? 'failed'),
     });
   } else results.push({ step: 'widget', status: 'present', detail: p.widget.detail });
+
+  if (p.secret.action === 'update' && p.adopt) {
+    const r = await rotateWidgetSecret(token!, accountId!, p.adopt.sitekey);
+    if (!r.ok)
+      results.push({
+        step: 'secret',
+        status: 'failed',
+        detail: `rotating: ${r.message ?? 'failed'} (Cloudflare allows one rotation every two hours)`,
+      });
+    else await storeSecret(r.secret!, 'updated');
+  }
 
   if (siteKey && p.config.action === 'create' && !a.flag('no-write')) {
     if (!input.endsWith('.json'))
@@ -1047,9 +1081,11 @@ async function cmdSetupStage(argv: string[]) {
     }
   }
   console.log(
-    "\nNext: create a `stage` branch and push it to deploy the stage worker. Set the stage worker's own\n" +
-      'secrets (`vitops setup turnstile` and `vitops crm connect` write them to every worker that exists)\n' +
-      'and, in its EmDash admin, turn on Settings → General → Staging so EmDash also serves noindex.',
+    '\nNext: create a `stage` branch and push it to deploy the stage worker. Give it its own secrets:\n' +
+      "`vitops setup turnstile --rotate-secret` (an existing widget's secret cannot be read back, so it is\n" +
+      'rotated and written to prod and stage; the old one stays valid for two hours) and\n' +
+      '`vitops crm connect`. Then, in its EmDash admin, turn on Settings → General → Staging so EmDash\n' +
+      'also serves noindex.',
   );
   if (results.some((r) => r.status === 'failed')) process.exit(1);
 }

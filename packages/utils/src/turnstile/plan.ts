@@ -11,8 +11,13 @@
  * to `skip`, so a re-run is all skips by construction rather than by the executor
  * checking twice. An existing widget is *adopted* (its public site key is written to the
  * config) and, when the site has grown a hostname it does not cover, *extended*: `update`
- * only ever adds domains (the executor merges, never replaces), and there is no rotate or
- * delete verb.
+ * only ever adds domains (the executor merges, never replaces), and there is no delete verb.
+ *
+ * The secret is the one thing an existing widget cannot give back: Cloudflare shows it only at
+ * creation and at rotation, and a Worker secret cannot be read either. So a worker added after the
+ * widget (a later stage) can only get one by rotating, which `--rotate-secret` asks for
+ * explicitly. Rotation keeps the old secret valid for two hours, so production keeps verifying
+ * until the new value lands on it.
  */
 import { table } from '../plan-format.ts';
 import type { TurnstileSetup, TurnstileState, WidgetSummary } from './types.ts';
@@ -29,6 +34,8 @@ export interface TurnstilePlan {
   widget: StepPlan;
   /** Write the public site key to `site.security.turnstile.siteKey`. */
   config: StepPlan;
+  /** Put `VITOPS_TURNSTILE_SECRET` on every site worker (new widget, or `--rotate-secret`). */
+  secret: StepPlan;
   /** The widget the config should point at, when one already exists (adopted). */
   adopt?: WidgetSummary | undefined;
   /** Hostnames the widget will cover (for an `update`, the existing ones plus the new). */
@@ -45,7 +52,7 @@ const covers = (w: WidgetSummary, domains: string[]): boolean =>
 
 export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePlan {
   const reminders = [
-    'Set the secret on the Worker: `npx wrangler secret put VITOPS_TURNSTILE_SECRET` (and on the dev worker with `--env`/`--config` as your setup uses). It is shown once, at creation, and never written to vitops.json.',
+    'The secret is shown once, at creation, and never written to vitops.json: this run puts it on every site worker. If that fails, `npx wrangler secret put VITOPS_TURNSTILE_SECRET` on each, or rerun with `--rotate-secret`.',
   ];
 
   if (setup.domains.length === 0)
@@ -56,6 +63,7 @@ export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePla
           'no hostnames to protect — set site.domains.canonical or site.environments.<env>.url',
       },
       config: { action: 'blocked', detail: 'needs a widget first' },
+      secret: { action: 'blocked', detail: 'needs a widget first' },
       domains: [],
       reminders: [],
     };
@@ -66,6 +74,16 @@ export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePla
         detail: `${setup.domains.length} hostnames, but Cloudflare allows ${MAX_DOMAINS} per widget`,
       },
       config: { action: 'blocked', detail: 'needs a widget first' },
+      secret: { action: 'blocked', detail: 'needs a widget first' },
+      domains: setup.domains,
+      reminders: [],
+    };
+
+  if (state.unreadable)
+    return {
+      widget: { action: 'blocked', detail: `could not read the account: ${state.unreadable}` },
+      config: { action: 'blocked', detail: 'needs a widget first' },
+      secret: { action: 'blocked', detail: 'needs a widget first' },
       domains: setup.domains,
       reminders: [],
     };
@@ -78,6 +96,7 @@ export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePla
           'no Cloudflare account id — set CLOUDFLARE_ACCOUNT_ID (or use a token that can list accounts)',
       },
       config: { action: 'blocked', detail: 'needs a widget first' },
+      secret: { action: 'blocked', detail: 'needs a widget first' },
       domains: setup.domains,
       reminders: [],
     };
@@ -95,6 +114,7 @@ export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePla
         detail: `site.security.turnstile.siteKey ${setup.siteKey} matches no widget in this account — remove it to let setup adopt or create one`,
       },
       config: { action: 'blocked', detail: 'config key is unverified' },
+      secret: { action: 'blocked', detail: 'config key is unverified' },
       domains: setup.domains,
       reminders: [],
     };
@@ -111,6 +131,7 @@ export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePla
           detail: `adding ${uncovered.join(', ')} to "${existing.name}" would exceed Cloudflare's ${MAX_DOMAINS} hostnames per widget — remove one in the dashboard`,
         },
         config: { action: 'blocked', detail: 'needs a widget first' },
+        secret: { action: 'blocked', detail: 'needs a widget first' },
         domains: setup.domains,
         reminders: [],
       };
@@ -129,11 +150,23 @@ export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePla
         setup.siteKey === existing.sitekey
           ? { action: 'skip', detail: 'site key already in vitops.json' }
           : { action: 'create', detail: `write ${existing.sitekey} to vitops.json` },
+      secret: setup.rotate
+        ? {
+            action: 'update',
+            detail:
+              'rotate the secret (the old one stays valid for two hours) and write it to every site worker',
+          }
+        : {
+            action: 'skip',
+            detail: 'an existing widget keeps its secret; --rotate-secret to rotate it',
+          },
       adopt: existing,
       domains: merged,
-      reminders: [
-        'The secret of an existing widget cannot be read back. Lost it? Rotate it in the dashboard (Turnstile > the widget > Rotate secret), then `wrangler secret put VITOPS_TURNSTILE_SECRET`.',
-      ],
+      reminders: setup.rotate
+        ? []
+        : [
+            'The secret of an existing widget cannot be read back. A worker without VITOPS_TURNSTILE_SECRET (a stage added later, a lost secret) fails its forms closed: rerun with `--rotate-secret` to rotate it and write it to every site worker.',
+          ],
     };
   }
 
@@ -143,6 +176,7 @@ export function plan(setup: TurnstileSetup, state: TurnstileState): TurnstilePla
       detail: `create "${setup.name}" (managed) for ${setup.domains.join(', ')}`,
     },
     config: { action: 'create', detail: 'write the new site key to vitops.json' },
+    secret: { action: 'create', detail: 'write the new secret to every site worker' },
     domains: setup.domains,
     reminders,
   };
@@ -160,6 +194,7 @@ export function formatPlan(p: TurnstilePlan): string {
     [
       ['widget', p.widget],
       ['config', p.config],
+      ['secret', p.secret],
     ] as const
   ).map(([name, step]) => [GLYPH[step.action], name, step.detail]);
   return table(['', 'step', 'detail'], rows, p.reminders);

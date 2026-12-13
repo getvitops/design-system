@@ -22,18 +22,23 @@ export type { HostingPlan, HostingResult, StepAction, StepPlan } from './plan.ts
 
 export { fetchWorkersSubdomain } from './cloudflare.ts';
 export {
+  accountTokens,
+  BOOTSTRAP_HINT,
   listPermissionGroups,
   mintToken,
   planToken,
   revokeToken,
   TOKEN_REQUIREMENTS,
+  USER_TOKENS,
 } from './cf-token.ts';
 export type {
+  Bootstrap,
   MintedToken,
   PermissionGroup,
   TokenFacts,
   TokenPlan,
   TokenPolicy,
+  TokenBase,
   TokenPurpose,
 } from './cf-token.ts';
 export {

@@ -109,6 +109,58 @@ describe('token executor', () => {
     expect(r.message).toContain('API Tokens > Edit');
   });
 
+  it('falls back to the account endpoints for an account-owned bootstrap token', async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      urls.push(String(url));
+      return String(url).includes('/user/')
+        ? json(
+            {
+              success: false,
+              errors: [{ code: 9109, message: 'Valid user-level authentication not found' }],
+            },
+            403,
+          )
+        : json({ success: true, result: groups });
+    }) as unknown as typeof fetch;
+    const r = await listPermissionGroups('boot', fetchImpl, { accountId: 'acc' });
+    expect(r.ok).toBe(true);
+    expect(r.bootstrap).toEqual({ token: 'boot', base: '/accounts/acc/tokens' });
+    expect(urls.at(-1)).toMatch(/\/accounts\/acc\/tokens\/permission_groups$/);
+
+    let minted = '';
+    await mintToken(r.bootstrap!, { name: 'x', policies: [] }, async (url) => {
+      minted = String(url);
+      return json({ success: true, result: { id: 't', value: 'v' } });
+    });
+    expect(minted).toMatch(/\/accounts\/acc\/tokens$/);
+    let revoked = '';
+    await revokeToken(r.bootstrap!, 't', async (url) => {
+      revoked = String(url);
+      return json({ success: true, result: {} });
+    });
+    expect(revoked).toMatch(/\/accounts\/acc\/tokens\/t$/);
+  });
+
+  it('asks for CLOUDFLARE_ACCOUNT_ID when an account-owned token has no account to fall back to', async () => {
+    const r = await listPermissionGroups('boot', async () =>
+      json({ success: false, errors: [{ code: 9109, message: 'Valid user-level' }] }, 403),
+    );
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain('CLOUDFLARE_ACCOUNT_ID');
+  });
+
+  it('a user-owned token stays on the user endpoints', async () => {
+    const r = await listPermissionGroups(
+      'boot',
+      async () => json({ success: true, result: groups }),
+      {
+        accountId: 'acc',
+      },
+    );
+    expect(r.bootstrap?.base).toBe('/user/tokens');
+  });
+
   it('revokes by id and never throws', async () => {
     const ok = await revokeToken('boot', 't1', async () => json({ success: true, result: {} }));
     expect(ok.ok).toBe(true);

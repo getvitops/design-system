@@ -11,7 +11,13 @@
  */
 export { MAX_DOMAINS, formatPlan, formatSummary, hasDrift, plan } from './plan.ts';
 export type { StepAction, StepPlan, StepStatus, TurnstilePlan, TurnstileResult } from './plan.ts';
-export { addWidgetDomains, createWidget, listWidgets, resolveAccountId } from './cloudflare.ts';
+export {
+  addWidgetDomains,
+  createWidget,
+  listWidgets,
+  resolveAccountId,
+  rotateWidgetSecret,
+} from './cloudflare.ts';
 export type { TurnstileSetup, TurnstileState, WidgetSummary } from './types.ts';
 
 /**

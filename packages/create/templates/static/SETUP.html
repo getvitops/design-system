@@ -63,7 +63,10 @@
               ></span>
               <span>
                 <strong>Shortcut:</strong> with <code>VITOPS_CF_BOOTSTRAP_TOKEN</code> set (a
-                Cloudflare token whose only permission is <em>User &gt; API Tokens &gt; Edit</em>),
+                Cloudflare token whose only permission is <em>User &gt; API Tokens &gt; Edit</em>,
+                or an account-owned token with
+                <em>Account &gt; Account API Tokens &gt; Edit</em> plus
+                <code>CLOUDFLARE_ACCOUNT_ID</code>),
                 <code>vp exec vitops setup all --dry</code> then
                 <code>vp exec vitops setup all</code>
                 does stages 2, 3, and the Turnstile, sender-email and CRM steps of stage 6 in one
@@ -510,9 +513,14 @@
                 It needs a Cloudflare credential with
                 <strong>Account &gt; Turnstile &gt; Edit</strong> (the bootstrap token mints one).
                 The public site key goes into <code>site.security.turnstile.siteKey</code>; the
-                secret is saved as the Worker secret <code>VITOPS_TURNSTILE_SECRET</code> on
-                production and stage, and never touches <code>vitops.json</code>. A widget that
-                lacks a hostname is extended; hostnames are only ever added.
+                secret is saved as the Worker secret <code>VITOPS_TURNSTILE_SECRET</code> on every
+                worker the site has when the widget is created, and never touches
+                <code>vitops.json</code>. A widget that lacks a hostname is extended; hostnames are
+                only ever added. An existing widget's secret cannot be read back, so a stage worker
+                added later has none and its forms fail closed: run
+                <code>vp exec vitops setup turnstile --rotate-secret</code>, which rotates it (the
+                old secret keeps working for two hours) and writes the new one to production and
+                stage.
               </span>
             </label>
             <label class="custom-check">

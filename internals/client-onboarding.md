@@ -32,7 +32,10 @@ exactly one implementation of each and no risk of the two drifting.
 database, bucket, branch, protection rule or DNS record — matching `onboarding/cloudflare.ts`'s
 DNS verbs, which have no update or delete either. Cloudflare can mint tokens through
 `POST /user/tokens`, so the one manual credential is the agency **bootstrap** token
-(`VITOPS_CF_BOOTSTRAP_TOKEN`), whose only permission is "API Tokens: Edit". Each run that writes
+(`VITOPS_CF_BOOTSTRAP_TOKEN`), whose only permission is "API Tokens: Edit". It may also be an
+account-owned token (Account API Tokens: Edit), which Cloudflare refuses on every `/user/*`
+endpoint with 9109; `listPermissionGroups` then falls back to `/accounts/<id>/tokens` when
+`CLOUDFLARE_ACCOUNT_ID` is known, and minting and revoking reuse whichever base worked. Each run that writes
 to Cloudflare (`cli/src/auth/session.ts`) mints from it a one-hour session token covering every
 scope onboarding needs, publishes it as `CLOUDFLARE_API_TOKEN` so `wrangler` and every child
 command use it with no `wrangler login`, and revokes it on the way out (including on
@@ -57,7 +60,13 @@ only when a step failed, and a rerun resumes. Steps that need no domain (repo, h
 CRM, ads facts) always run; those that need the zone (sender email, DNS checks, Search Console TXT,
 routes) defer. Turnstile covers the production domain, `stage.<domain>` and both workers.dev
 hostnames from the start, so cutover never edits the widget; an existing widget missing a hostname is
-_extended_ (`addWidgetDomains` reads the widget, PUTs the union, never removes). Known gap: a
+_extended_ (`addWidgetDomains` reads the widget, PUTs the union, never removes). Its secret is the
+exception to "adopt, don't recreate": Cloudflare shows it only at creation or rotation, and a
+Worker secret cannot be read back, so a stage worker added after the widget can only get it
+through `setup turnstile --rotate-secret`. That is the one rotate verb, never implicit, always with
+the two-hour grace period (`invalidate_immediately: false`) so production keeps verifying until the
+new value lands. `--dry`/`--check` mint no session and read with `CLOUDFLARE_API_TOKEN` alone, so an
+unreadable account is a blocked row in the plan, not a crash. Known gap: a
 `workers.dev`-only site has no zone, so the email sender that form notifications and magic link use
 stays unset until the zone exists; there is no agency fallback sender.
 
