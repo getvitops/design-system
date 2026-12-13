@@ -98,7 +98,11 @@ export default defineConfig({
       // from another origin: a passkey only works at the origin it was
       // registered on, so a dev database refreshed from prod
       // (the sync-dev workflow) would otherwise lock everyone out of dev. The
-      // cloned users already exist, so the same email signs in on both origins.
+      // cloned users already exist, so the same email signs in on both origins,
+      // and `vitops emdash db copy` re-points the copied Site URL at the target so
+      // the link lands there rather than on production. `siteUrl` is deliberately
+      // not set here: it would also pin the passkey origin to whatever address
+      // vitops.json names.
       // `from` is site.notifications.email.from in vitops.json, and must be on a
       // domain onboarded with Cloudflare Email Sending (`vitops setup all`, or
       // `vitops email setup`) — usually the `send.` subdomain, not the apex (see

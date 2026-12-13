@@ -78,6 +78,8 @@ export {
   planD1Copy,
   rehearseDatabaseName,
   rewriteDbBinding,
+  SITE_URL_OPTIONS,
+  siteUrlSql,
   stageDatabaseName,
   tooBigStatements,
 } from './d1-copy.ts';

@@ -158,16 +158,59 @@ export interface CopyPlan {
   kind: CopyTargetKind;
   /** A `dev` or `stage` target already holds tables and is wiped; a fresh `rehearse` one is not. */
   wipeTarget: boolean;
+  /**
+   * What to do with the copied site-URL settings once the rows are in (see `siteUrlSql`): the
+   * target environment's origin to write, `null` to delete them, `undefined` to leave them (a
+   * `rehearse` database, which no editor signs in to).
+   */
+  siteUrl?: string | null | undefined;
+}
+
+/**
+ * The EmDash settings that name the site's own address: the **Site URL** setting and the URL
+ * recorded at setup. EmDash builds magic-link, invite and recovery links from them (after any
+ * configured `siteUrl`), so a copy of production's database sends a stage editor's sign-in link
+ * to production. Values are JSON in the `options` table.
+ */
+export const SITE_URL_OPTIONS = ['site:url', 'emdash:site_url'] as const;
+
+/**
+ * SQL that points the copied site-URL settings at the target. With an origin, the rows that exist
+ * are rewritten (a fresh `revision`, as EmDash's own writes do, so no cache keeps the old value).
+ * Without one they are deleted, and EmDash falls back to the address the request arrived on, which
+ * is the right one for whoever is signing in. Never inserts: a source that had neither row keeps
+ * using the request address. EmDash ignores a non-https Site URL, so only an https origin is
+ * written; anything else deletes.
+ */
+export function siteUrlSql(origin: string | null): string {
+  const names = SITE_URL_OPTIONS.map((n) => `'${n}'`).join(', ');
+  let https: string | undefined;
+  try {
+    const url = origin ? new URL(origin) : undefined;
+    if (url?.protocol === 'https:') https = url.origin;
+  } catch {
+    // not a URL: delete, below
+  }
+  if (!https) return `DELETE FROM options WHERE name IN (${names});`;
+  const value = JSON.stringify(https).replaceAll("'", "''");
+  return `UPDATE options SET value = '${value}', revision = lower(hex(randomblob(16))) WHERE name IN (${names});`;
 }
 
 /** Validates the guard, then says what a copy will do. Throws when it is unsafe. */
-export function planD1Copy(input: CopyGuardInput & { source: string }): CopyPlan {
+export function planD1Copy(
+  input: CopyGuardInput & {
+    source: string;
+    /** The target environment's public origin (`environmentOrigin`), when the config names one. */
+    targetOrigin?: string | undefined;
+  },
+): CopyPlan {
   assertSafeTarget(input);
   return {
     source: input.source,
     target: input.targetName,
     kind: input.kind,
     wipeTarget: input.kind !== 'rehearse',
+    siteUrl: input.kind === 'rehearse' ? undefined : (input.targetOrigin ?? null),
   };
 }
 
@@ -281,6 +324,18 @@ export async function importDump(plan: CopyPlan, io: CopyIO): Promise<CopyResult
     const res = await io.exec(cmd, args);
     if (!res.ok) return { ok: false, step: `import ${f}`, message: res.message ?? 'import failed' };
     steps.push(`imported ${f}`);
+  }
+  if (plan.siteUrl !== undefined) {
+    const sql = siteUrlSql(plan.siteUrl);
+    const [cmd, args] = wr(['d1', 'execute', plan.target, '--remote', '--command', sql]);
+    const res = await io.exec(cmd, args);
+    if (!res.ok)
+      return { ok: false, step: 'rewrite site URL', message: res.message ?? 'update failed' };
+    steps.push(
+      sql.startsWith('UPDATE')
+        ? `pointed the copied Site URL at ${new URL(plan.siteUrl!).origin}`
+        : 'removed the copied Site URL (links use the address each request arrives on)',
+    );
   }
   return { ok: true, steps };
 }

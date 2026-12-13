@@ -40,6 +40,14 @@ content and for the schema, and stage is a disposable copy of it.
   with the stage names (`vitops emdash db copy|guard-stage|mark-synced --target stage`).
   `assertSafeTarget` accepts `*-stage` beside `*-dev` and `*-rehearse-<digits>`, and `setup stage`
   copies production in only when it just created the (empty) database.
+- **A copy re-points the copied Site URL.** EmDash builds magic-link, invite and recovery links
+  from its `site:url` / `emdash:site_url` settings, so a verbatim copy of production sends a stage
+  editor's sign-in link to production, and production's passkeys don't work on the stage host
+  either: the editor is locked out. After importing into `-stage` or `-dev`, `copyD1` rewrites both
+  to `environmentOrigin(site.environments.<env>)`, or deletes them when the config names no
+  address, which makes EmDash use the request's own address (`siteUrlSql`). We deliberately don't
+  set `emdash({ siteUrl })` instead: it also pins the passkey origin, so a config that lags a domain
+  cutover would lock production out. Copies never target production, so this never touches it.
 - **`setup repo` provisions `main` only.** The `production` GitHub Environment is created open;
   `--require-approval` gates it on the admins (Pro/Team on a private repo, reported when it 403s).
 - **`setup hosting` pins what `emdash migrate` needs:** the D1 `database_id` in `wrangler.jsonc`, and

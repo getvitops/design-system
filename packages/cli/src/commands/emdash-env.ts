@@ -48,7 +48,8 @@ import {
   type CopyIO,
   type CopyResult,
 } from '@getvitops/utils/hosting';
-import { fail } from './shared.ts';
+import { environmentOrigin } from '@getvitops/utils/url';
+import { fail, loadConfig } from './shared.ts';
 
 function flagOf(argv: string[]) {
   return (name: string): string | undefined => {
@@ -172,6 +173,17 @@ async function target(flag: ReturnType<typeof flagOf>) {
   };
 }
 
+/**
+ * The public origin of the environment a copy lands in (`site.environments.<stage|dev>` in
+ * vitops.json), so the copied Site URL can be pointed at it. Undefined without a config or an
+ * address for that environment: the copy then deletes the setting rather than keep production's.
+ */
+async function targetOrigin(kind: 'stage' | 'dev' | 'rehearse'): Promise<string | undefined> {
+  if (kind === 'rehearse' || !existsSync('vitops.json')) return undefined;
+  const cfg = await loadConfig('vitops.json', kind);
+  return environmentOrigin(cfg.site.environments?.[kind]);
+}
+
 async function cmdDbCopy(argv: string[]) {
   const flag = flagOf(argv);
   const t = await target(flag);
@@ -184,6 +196,7 @@ async function cmdDbCopy(argv: string[]) {
       targetReportedId: t.reported,
       prodId: t.prodId,
       kind: t.kind,
+      targetOrigin: await targetOrigin(t.kind),
     });
   } catch (e) {
     return fail((e as Error).message);
@@ -191,6 +204,12 @@ async function cmdDbCopy(argv: string[]) {
   console.log(
     `OK to copy ${plan.source} → ${plan.target}${plan.wipeTarget ? ' (target is wiped first)' : ''}.`,
   );
+  if (plan.siteUrl !== undefined)
+    console.log(
+      plan.siteUrl
+        ? `  The copied Site URL will point at ${plan.siteUrl}, so sign-in links stay on ${plan.target}'s site.`
+        : `  The copied Site URL will be removed (no site.environments.${t.kind} address in vitops.json), so sign-in links use the address each request arrives on.`,
+    );
   if (argv.includes('--dry')) {
     console.log('--dry: nothing written.');
     return;
