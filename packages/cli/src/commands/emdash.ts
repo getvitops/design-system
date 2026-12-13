@@ -116,6 +116,37 @@ async function until(
 const log = (msg: string) => console.log(`prepare-db: ${msg}`);
 
 /**
+ * GET `url`, retrying a dropped connection or a 5xx for up to `ms`. The first run of a dev server
+ * re-optimises dependencies after the setup request has touched new modules, and Vite's program
+ * reload drops whatever request is in flight ("fetch failed"), so a single attempt reports a broken
+ * runtime that is merely restarting. A runtime that really is broken still answers 5xx at the
+ * deadline, and that last response is returned for the caller to report; a 4xx is returned at once.
+ */
+export async function fetchSettled(
+  url: string,
+  ms = 30_000,
+  deps: {
+    fetchImpl?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
+  } = {},
+): Promise<Response> {
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const sleep = deps.sleep ?? ((t: number) => new Promise<void>((r) => setTimeout(r, t)));
+  const now = deps.now ?? Date.now;
+  const deadline = now() + ms;
+  for (;;) {
+    try {
+      const res = await fetchImpl(url);
+      if (res.status < 500 || now() >= deadline) return res;
+    } catch (err) {
+      if (now() >= deadline) throw err;
+    }
+    await sleep(1000);
+  }
+}
+
+/**
  * `astro dev --background` detaches: the server outlives the command that started it, so
  * capturing its output through pipes would leave this process waiting on the daemon's inherited
  * handles, which looks exactly like a hang. Output is ignored and every call has a timeout.
@@ -245,7 +276,7 @@ async function cmdPrepareDb() {
         `prepare-db: dev-bypass answered ${setup.status}; checking the home page anyway.`,
       );
 
-    const home = await fetch(`${base}/`);
+    const home = await fetchSettled(`${base}/`);
     const html = await home.text();
     if (!home.ok)
       throw new Error(`astro dev answered ${home.status} on / — the dev runtime is broken`);
