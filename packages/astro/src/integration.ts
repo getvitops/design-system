@@ -67,7 +67,7 @@ export interface GetvitopsFaviconOptions {
   /** Source SVG or PNG. */
   source: string;
   lowResSource?: string;
-  /** App name → enables `site.webmanifest`. */
+  /** App name → enables `site.webmanifest` (theming only; see `webmanifest.installable`). */
   name?: string;
   /** PWA theme color (also `<meta name="theme-color">`). */
   themeColor?: string;
@@ -281,6 +281,13 @@ export interface GetvitopsOptions {
    */
   site?: GetvitopsSiteOptions;
   favicon?: GetvitopsFaviconOptions;
+  /**
+   * Web manifest behaviour. `installable` (default: the site config's
+   * `site.webmanifest.installable`, else false) writes `display: "standalone"`,
+   * so Chromium and Edge offer to install the site; otherwise the manifest says
+   * `display: "browser"` and only themes it.
+   */
+  webmanifest?: { installable?: boolean };
   /**
    * Encode raw video into WebM + an MP4 fallback + a poster frame.
    *
@@ -1239,6 +1246,20 @@ function readsAsConfig(path: string): boolean {
   }
 }
 
+/** Whether the site config sets `site.webmanifest.installable`; false when absent or unreadable. */
+function siteInstallable(root: string, siteInput: string | undefined, siteEnv?: string): boolean {
+  if (!siteInput) return false;
+  try {
+    const cfg = resolveConfig(
+      JSON.parse(readFileSync(resolve(root, siteInput), 'utf8')),
+      siteEnv ?? 'production',
+    );
+    return cfg.site.webmanifest?.installable === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Whether the site config sets `site.icons.sprite` — the fact that makes the generator emit icons.svg. */
 function siteWantsSprite(root: string, siteInput: string | undefined, siteEnv?: string): boolean {
   if (!siteInput) return false;
@@ -1623,6 +1644,9 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             await writeFaviconManifest(publicDir, {
               name: opts.favicon.name,
               themeColor: opts.favicon.themeColor,
+              installable:
+                opts.webmanifest?.installable ??
+                siteInstallable(root, siteInput, opts.site?.siteEnv),
               ...(opts.favicon.backgroundColor
                 ? { backgroundColor: opts.favicon.backgroundColor }
                 : {}),

@@ -119,6 +119,12 @@ export interface VitopsPluginOptions {
   /** Also generate a favicon set on build from this source image. */
   favicon?: VitopsFaviconOptions;
   /**
+   * Web manifest behaviour. `installable` (default: the site config's
+   * `site.webmanifest.installable`, else false) writes `display: "standalone"`,
+   * which lets browsers offer to install the site; otherwise `display: "browser"`.
+   */
+  webmanifest?: { installable?: boolean };
+  /**
    * Also encode raw video on build, into WebM + MP4 + a poster frame.
    *
    * Runs inside this pass rather than in the Astro integration's `config:setup`
@@ -197,6 +203,17 @@ export interface VitopsLegalOptions {
   format?: LegalOutput;
   /** Environment whose A/B variant applies. Default: 'production'. */
   siteEnv?: string;
+}
+
+/** `site.webmanifest.installable` from a site config; false when absent or unreadable. */
+function siteInstallable(path: string, siteEnv?: string): boolean {
+  if (!path) return false;
+  try {
+    const cfg = resolveConfig(JSON.parse(readFileSync(path, 'utf8')), siteEnv ?? 'production');
+    return cfg.site.webmanifest?.installable === true;
+  } catch {
+    return false;
+  }
 }
 
 export default function vitops(options: VitopsPluginOptions = {}): Plugin {
@@ -293,6 +310,9 @@ export default function vitops(options: VitopsPluginOptions = {}): Plugin {
         await writeFaviconManifest(faviconOut, {
           name: options.favicon.name,
           themeColor: options.favicon.themeColor,
+          installable:
+            options.webmanifest?.installable ??
+            siteInstallable(siteInput || (inputIsSite ? input : ''), options.site?.siteEnv),
           ...(options.favicon.backgroundColor
             ? { backgroundColor: options.favicon.backgroundColor }
             : {}),

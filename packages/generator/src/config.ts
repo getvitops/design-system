@@ -1124,7 +1124,7 @@ const SiteSectionSchema = z.strictObject({
         ),
         name: desc(
           z.optional(z.string()),
-          'App name for the generated web manifest. Setting this AND `themeColor` is what makes the site installable: together they emit `site.webmanifest` (with `display: "standalone"`) and link it. Neither alone does anything. A marketing site that does not want a browser offering to install it should leave one of them unset.',
+          'App name for the generated web manifest. Setting this AND `themeColor` emits `site.webmanifest` and links it, which gives supporting browsers the name, icons and colours for a cohesive theme. Neither alone does anything. Whether browsers may offer to install the site is a separate switch: `webmanifest.installable`.',
         ),
         themeColor: desc(
           z.optional(z.string()),
@@ -1137,6 +1137,17 @@ const SiteSectionSchema = z.strictObject({
       }),
     ),
     'Favicon/PWA asset generation (consumed by `@getvitops/utils` favicon tooling).',
+  ),
+  webmanifest: desc(
+    z.optional(
+      z.strictObject({
+        installable: desc(
+          z.optional(z.boolean()),
+          'Let browsers offer to install the site as an app (default false). On, the manifest says `display: "standalone"`, so Chromium and Edge show their install prompt and address-bar install icon. Off, it says `display: "browser"`: the manifest still themes the browser, but nothing offers to install it. No service worker is shipped either way.',
+        ),
+      }),
+    ),
+    'Web app manifest behaviour. The manifest itself is emitted when `favicon.name` and `favicon.themeColor` are both set.',
   ),
   deployment: desc(
     DeploymentSchema,

@@ -137,6 +137,8 @@ export default defineConfig({
       // not the content's — EmDash's `/sitemap-pages.xml` lists it, via the home-aware route in
       // src/pages/sitemap-[collection].xml.ts. `vitops search notify` finds and submits both.
       sitemap: { exclude: ['/'] },
+      // name + themeColor emit site.webmanifest, for browser theming only. Browsers offer to
+      // install the site as an app only with `site.webmanifest.installable: true` in vitops.json.
       favicon: {
         source: 'src/assets/logo.svg',
         name: organizationName,

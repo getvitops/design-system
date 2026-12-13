@@ -254,6 +254,16 @@ export interface WebManifestOptions {
   shortName?: string;
   themeColor?: string;
   backgroundColor?: string;
+  /**
+   * Let browsers offer to install the site as an app (default false).
+   *
+   * Chromium and Edge only show their install prompt and omnibox install icon when
+   * `display` is `standalone`, `fullscreen` or `minimal-ui`. Off, the manifest
+   * says `display: "browser"`: it still carries the name, icons and colours that
+   * give a cohesive theme, but no browser treats the site as installable. A
+   * marketing site rarely wants that prompt, so it is opt-in.
+   */
+  installable?: boolean;
   /** URL base the icon files are served from (default '' → site root). */
   base?: string;
 }
@@ -276,7 +286,7 @@ export function faviconManifest(opts: WebManifestOptions): Record<string, unknow
     ],
     theme_color: opts.themeColor ?? '#ffffff',
     background_color: opts.backgroundColor ?? '#ffffff',
-    display: 'standalone',
+    display: opts.installable ? 'standalone' : 'browser',
     start_url: '/',
   };
 }
