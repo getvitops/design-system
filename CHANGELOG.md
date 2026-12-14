@@ -11,6 +11,14 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## `@getvitops/emdash` 2.0.0-alpha.20 — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. Only `@getvitops/emdash` changes; the toolchain stays at 9.0.0-alpha.18. No pattern CSS changes (**no format affected**).
+
+**Fixed**
+
+- **`vitopsHosting()` route rules no longer cache EmDash's admin and API.** Astro matches route rules by URL path, so the `/[...slug]` rule (one day) also covered `/_emdash/...`. An anonymous visit to `/_emdash/admin/device` cached EmDash's 302 to the login page, which was then served to every editor, so `emdash login` could never be approved. A new `'/_emdash/[...path]': { maxAge: 0 }` rule outranks the catch-all. **Migration:** a site that spreads `routeRules` from `vitopsHosting()` gets it on upgrade; one that added its own copy of the rule can drop it. A redirect already in the edge cache stays until it expires or the cache is purged.
+
 ## 9.0.0-alpha.18 (+ `@getvitops/emdash` 2.0.0-alpha.19, `@getvitops/create` 0.9.0-alpha.15, `@getvitops/skills` 0.1.0-alpha.9) — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/core` or `@getvitops/config`** beyond the `fixed` version bump. No pattern CSS changes in this release (**no format affected**). The themes: stage sites editors can sign in to, Turnstile secrets for workers added later, EmDash 1.7.1, and a meta description for every generated legal page.
