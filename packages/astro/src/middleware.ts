@@ -173,6 +173,20 @@ export interface VitopsPreloadElementsOptions {
 }
 
 /**
+ * Marks the asset fetches `vitopsPreloadElements` and `vitopsPageCss` make to their own origin.
+ *
+ * Where a manifest is missing, as in `astro dev`, that fetch reaches Astro, which renders the 404
+ * page (as `/404`, keeping the request's headers) through the same middleware. Awaiting the shared
+ * manifest promise there would wait on the very fetch it is answering, and every page would hang.
+ * A marked request passes straight through instead, so the missing file is a plain 404. A visitor
+ * sending the header only gets the page untransformed.
+ */
+const SUBREQUEST = 'x-vitops-subrequest';
+const SUBREQUEST_INIT: RequestInit = { headers: { [SUBREQUEST]: '1' } };
+const isSubrequest = (context: Parameters<MiddlewareHandler>[0]) =>
+  !context.isPrerendered && context.request.headers.has(SUBREQUEST);
+
+/**
  * `modulepreload` hints for the `<wc-*>` elements an **on-demand** page uses.
  *
  * The integration adds these to prerendered HTML at build time; a page rendered in the Worker
@@ -191,10 +205,11 @@ export function vitopsPreloadElements(opts: VitopsPreloadElementsOptions = {}): 
   const load = (origin: string) =>
     (loaded ??= opts.manifest
       ? Promise.resolve(opts.manifest)
-      : fetch(new URL(`${base}/elements/manifest.json`, origin))
+      : fetch(new URL(`${base}/elements/manifest.json`, origin), SUBREQUEST_INIT)
           .then((r) => (r.ok ? (r.json() as Promise<ElementManifest>) : null))
           .catch(() => null));
   const handler: MiddlewareHandler = async (context, next) => {
+    if (isSubrequest(context)) return next();
     const response = await next();
     if (context.url.pathname.startsWith('/_emdash')) return response;
     if (!response.headers.get('content-type')?.includes('text/html')) return response;
@@ -227,7 +242,7 @@ export interface VitopsPageCssOptions {
   /** The manifest, when the site has it in hand. Omitted, it is fetched once per isolate. */
   manifest?: PageCssManifest;
   /** Fetch for the manifest and indexes (default the global). A Worker can pass `env.ASSETS.fetch`. */
-  fetch?: (input: URL) => Promise<Response>;
+  fetch?: (input: URL, init?: RequestInit) => Promise<Response>;
 }
 
 /**
@@ -246,15 +261,16 @@ export interface VitopsPageCssOptions {
  * ```
  */
 export function vitopsPageCss(opts: VitopsPageCssOptions = {}): MiddlewareHandler {
-  const get = opts.fetch ?? ((input: URL) => fetch(input));
+  const get = opts.fetch ?? ((input: URL, init?: RequestInit) => fetch(input, init));
   let manifest: Promise<PageCssManifest | null> | undefined;
   const indexes = new Map<string, Promise<CssIndex | null>>();
   const json = <T>(url: URL): Promise<T | null> =>
-    get(url)
+    get(url, SUBREQUEST_INIT)
       .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
       .catch(() => null);
 
   const handler: MiddlewareHandler = async (context, next) => {
+    if (isSubrequest(context)) return next();
     const response = await next();
     if (context.url.pathname.startsWith('/_emdash')) return response;
     if (!response.headers.get('content-type')?.includes('text/html')) return response;

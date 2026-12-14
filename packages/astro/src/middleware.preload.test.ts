@@ -10,7 +10,11 @@ const page =
 
 const run = async (path: string, res: Response) =>
   (await vitopsPreloadElements({ manifest })(
-    { url: new URL(`https://x.test${path}`) } as never,
+    {
+      url: new URL(`https://x.test${path}`),
+      request: new Request(`https://x.test${path}`),
+      isPrerendered: false,
+    } as never,
     async () => res,
   )) as Response;
 

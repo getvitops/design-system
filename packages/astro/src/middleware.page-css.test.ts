@@ -26,8 +26,16 @@ function assets(files: Record<string, unknown>) {
   );
 }
 
-const run = async (mw: ReturnType<typeof vitopsPageCss>, path: string, res: Response) =>
-  (await mw({ url: new URL(`https://x.test${path}`) } as never, async () => res)) as Response;
+const run = async (
+  mw: ReturnType<typeof vitopsPageCss>,
+  path: string,
+  res: Response,
+  init?: RequestInit,
+) => {
+  const url = new URL(`https://x.test${path}`);
+  const context = { url, request: new Request(url, init), isPrerendered: false };
+  return (await mw(context as never, async () => res)) as Response;
+};
 
 describe('vitopsPageCss', () => {
   it('inlines the rules a page uses after the core link, keeping status and headers', async () => {
@@ -64,6 +72,23 @@ describe('vitopsPageCss', () => {
     expect(await (await run(mw, '/', html('<p>x</p>'))).text()).toBe(page('<p>x</p>'));
     await run(mw, '/', html(''));
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not wait on itself when its manifest request falls through to a rendered 404', async () => {
+    // `astro dev` has no manifest file, so the request reaches Astro, which renders the 404 page
+    // as `/404`, with the request's headers, through this same middleware. That nested request
+    // must not await the manifest it is serving.
+    let mw!: ReturnType<typeof vitopsPageCss>;
+    const fetch = vi.fn(async (_url: URL, init?: RequestInit) =>
+      run(mw, '/404', html('not found', 404), init),
+    );
+    mw = vitopsPageCss({ fetch });
+    const res = await Promise.race([
+      run(mw, '/', html('<div class="carousel"></div>')),
+      new Promise<'hung'>((r) => setTimeout(() => r('hung'), 1000)),
+    ]);
+    expect(res).not.toBe('hung');
+    expect(await (res as Response).text()).toContain('class="carousel"');
   });
 
   it('leaves the page as it was when the index is missing', async () => {
