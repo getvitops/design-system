@@ -149,6 +149,11 @@ export function generateLegal(
 
 export { derivePolicyVars, type PolicyVars } from './derive.ts';
 export {
+  configuredLegalDescription,
+  LEGAL_DESCRIPTIONS,
+  legalDescription,
+} from './descriptions.ts';
+export {
   detectProcessorKeys,
   KNOWN_PROCESSORS,
   processorsMissingLocation,

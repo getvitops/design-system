@@ -1,14 +1,14 @@
 /**
  * Site-side lookup for the generated legal pages: which document (if any) is served at a slug,
- * with its review state read from the plugin's stored records.
+ * with its review state and any editor-tuned metadata read from the plugin's stored records.
  *
  * Kept apart from `./legal-core.ts` so that module stays free of `emdash`'s database access (the plugin
  * route gets its settings from the route context; a page has to ask for them).
  */
 import { getPluginSetting } from 'emdash';
-import type { LegalDocument, LegalReviewRecords } from './legal-core.ts';
+import type { LegalDocument, LegalMetaRecords, LegalReviewRecords } from './legal-core.ts';
 import { legalConfig, legalDocument, legalForPath } from './legal-core.ts';
-import { LEGAL_SETTINGS_KEY } from './legal-constants.ts';
+import { LEGAL_META_KEY, LEGAL_SETTINGS_KEY } from './legal-constants.ts';
 
 export { LEGAL_TAG } from './legal-constants.ts';
 
@@ -31,10 +31,14 @@ export async function resolveLegalDoc(
   const found = legalForPath(cfg, slug);
   if (!found) return null;
   let records: LegalReviewRecords = {};
+  let meta: LegalMetaRecords = {};
   try {
-    records = (await getPluginSetting<LegalReviewRecords>('vitops', LEGAL_SETTINGS_KEY)) ?? {};
+    [records, meta] = await Promise.all([
+      getPluginSetting<LegalReviewRecords>('vitops', LEGAL_SETTINGS_KEY).then((r) => r ?? {}),
+      getPluginSetting<LegalMetaRecords>('vitops', LEGAL_META_KEY).then((m) => m ?? {}),
+    ]);
   } catch {
-    // fall through with no records
+    // fall through with no records and no overrides
   }
-  return legalDocument(cfg, found.doc, records, found.locale);
+  return legalDocument(cfg, found.doc, records, found.locale, meta);
 }

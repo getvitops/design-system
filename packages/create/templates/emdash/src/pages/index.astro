@@ -1,6 +1,11 @@
 ---
 import { PortableText } from 'emdash/ui';
-import { VitopsContent, entryTranslations, loadEntry } from '@getvitops/emdash/astro';
+import {
+  VitopsContent,
+  entryDescription,
+  entryTranslations,
+  loadEntry,
+} from '@getvitops/emdash/astro';
 import type { ComponentProps } from 'astro/types';
 import config from '../../vitops.json';
 import Layout from '../layouts/Layout.astro';
@@ -37,7 +42,11 @@ const translations = id
   : [];
 ---
 
-<Layout description={title} entry={entry} translations={translations}>
+<Layout
+  description={entryDescription(page?.data) ?? title}
+  entry={entry}
+  translations={translations}
+>
   <h1 class="centered">{title ?? 'Welcome'}</h1>
   {content ? (
     <VitopsContent value={content} />

@@ -1,7 +1,13 @@
 ---
 import type { ComponentProps } from 'astro/types';
 import { Image, PortableText } from 'emdash/ui';
-import { VitopsContent, entryTranslations, loadEntry, postDetails } from '@getvitops/emdash/astro';
+import {
+  VitopsContent,
+  entryDescription,
+  entryTranslations,
+  loadEntry,
+  postDetails,
+} from '@getvitops/emdash/astro';
 import { postDate } from '@getvitops/astro/components/posts.ts';
 import { ui } from '@getvitops/astro/ui-strings';
 import config from '../../../../vitops.json';
@@ -27,6 +33,8 @@ if (!post) return Astro.rewrite('/404');
 const data = post.data as Record<string, unknown>;
 const title = data.title as string;
 const excerpt = (data.excerpt as string | undefined) || undefined;
+// The SEO panel's description, else the excerpt.
+const description = entryDescription(data);
 const content = data.content as ComponentProps<typeof PortableText>['value'];
 const image = data.featured_image as ComponentProps<typeof Image>['image'] | undefined;
 const id = data.id as string;
@@ -48,7 +56,7 @@ const canonical = fallbackLocale
 
 <Layout
   title={title}
-  description={excerpt}
+  description={description}
   entry={{ collection: 'posts', id, slug: data.slug as string }}
   translations={translations}
   canonical={canonical}

@@ -688,6 +688,9 @@ Legal pages: which documents exist, where they live, and the facts the generated
   - `enabled` (boolean, required)
   - `url` (string)
   - `lastUpdated` (string)
+  - `description` (one of) — Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.
+    - *one of*
+    - *one of*
   - `privacyOfficer` (one of) — Who privacy requests go to. Falls back to `contact`, then `primaryLocation`.
     - *one of*
     - *one of*
@@ -710,11 +713,17 @@ Legal pages: which documents exist, where they live, and the facts the generated
   - `enabled` (boolean, required)
   - `url` (string)
   - `lastUpdated` (string | null)
+  - `description` (one of) — Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.
+    - *one of*
+    - *one of*
   - `governingLaw` (string) — Governing-law clause, in prose (e.g. "the Province of Ontario"). Defaults from the contact address.
 - `accessibilityStatement` (object) — An accessibility statement generated from this block and `site.accessibility` (standard, level, high-contrast toggle). It asserts only what is declared: no conformance claim without `conformance` and `testedOn`, and `acceptedRisk` is never printed. Rendered by `vitops legal --doc accessibility`.
   - `enabled` (boolean, required)
   - `url` (string)
   - `lastUpdated` (string)
+  - `description` (one of) — Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.
+    - *one of*
+    - *one of*
   - `law` (aoda) — The accessibility statute the statement cites. `aoda` (Accessibility for Ontarians with Disabilities Act) is the only member today. AODA wording is printed **only** when this is set, so a client outside Ontario never gets a statutory claim that is not theirs.
   - `mandatory` (boolean) — The organization is legally required to conform (for AODA: 50 or more Ontario employees, or a public sector organization). The statement then says conformance is required rather than a goal. Not inferred from headcount: statute thresholds are not encoded here (see the `vitops-accessibility` skill for the tiers).
   - `conformance` (full | partial) — The site is fully or partially conformant with the target in `site.accessibility`. When unset the statement makes **no** conformance claim, only a goal. A claim needs `testedOn`, and `full` cannot be combined with `limitations`.
@@ -752,6 +761,9 @@ Legal pages: which documents exist, where they live, and the facts the generated
 - `cookieConsent` (object)
   - `enabled` (boolean, required)
   - `lastUpdated` (string) — When the cookie notice last changed, printed on that page. Its own date: the privacy policy and terms each carry theirs.
+  - `description` (one of) — Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.
+    - *one of*
+    - *one of*
   - `type` (opt-in | opt-out) — Consent model.
   - `position` (top | bottom | center)
   - `categories` (array of string)

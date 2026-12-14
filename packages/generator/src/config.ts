@@ -708,10 +708,20 @@ export const ACCESSIBILITY_REVIEW_CADENCES = ['annually', 'semi-annually', 'quar
  */
 const HttpUrl = z.url().check(z.regex(/^https?:\/\//i));
 
+/**
+ * A legal document's meta description. One schema for all four documents, so they cannot drift.
+ * Resolved by `legalDescription()` (`legal/descriptions.ts`).
+ */
+const LegalDescriptionSchema = desc(
+  z.optional(LocalizableSchema),
+  "Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.",
+);
+
 const AccessibilityStatementSchema = z.strictObject({
   enabled: z.boolean(),
   url: z.optional(z.url()),
   lastUpdated: z.optional(IsoDate),
+  description: LegalDescriptionSchema,
   law: desc(
     z.optional(z.enum(ACCESSIBILITY_LAWS)),
     'The accessibility statute the statement cites. `aoda` (Accessibility for Ontarians with Disabilities Act) is the only member today. AODA wording is printed **only** when this is set, so a client outside Ontario never gets a statutory claim that is not theirs.',
@@ -1027,6 +1037,7 @@ const SiteSectionSchema = z.strictObject({
             enabled: z.boolean(),
             url: z.optional(z.url()),
             lastUpdated: z.optional(IsoDate),
+            description: LegalDescriptionSchema,
             privacyOfficer: desc(
               z.optional(ContactConfigSchema),
               'Who privacy requests go to. Falls back to `contact`, then `primaryLocation`.',
@@ -1054,6 +1065,7 @@ const SiteSectionSchema = z.strictObject({
             enabled: z.boolean(),
             url: z.optional(z.url()),
             lastUpdated: z.optional(z.nullable(IsoDate)),
+            description: LegalDescriptionSchema,
             governingLaw: desc(
               z.optional(z.string()),
               'Governing-law clause, in prose (e.g. "the Province of Ontario"). Defaults from the contact address.',
@@ -1071,6 +1083,7 @@ const SiteSectionSchema = z.strictObject({
               z.optional(IsoDate),
               'When the cookie notice last changed, printed on that page. Its own date: the privacy policy and terms each carry theirs.',
             ),
+            description: LegalDescriptionSchema,
             type: desc(z.optional(z.enum(['opt-in', 'opt-out'])), 'Consent model.'),
             position: z.optional(z.enum(['top', 'bottom', 'center'])),
             categories: z.optional(z.array(z.string())),
@@ -2018,6 +2031,36 @@ export function leadLogWarnings(cfg: Config): string[] {
     out.push(
       '`site.legal.privacyPolicy.retention` and `site.notifications.persist` both state a retention period, and the privacy policy publishes both. Check they agree: the first is your own wording, the second is what the lead log actually enforces.',
     );
+  return out;
+}
+
+/** Longer than this, a search result cuts the description off. */
+export const LEGAL_DESCRIPTION_MAX = 160;
+
+/**
+ * Warnings for a `site.legal.<doc>.description` that a search result would truncate. Not errors,
+ * so they never block a build; the same shape as `accessibilityStatementWarnings`.
+ */
+export function legalDescriptionWarnings(cfg: Config): string[] {
+  const legal = cfg.site.legal;
+  const blocks = {
+    privacyPolicy: legal?.privacyPolicy,
+    termsOfService: legal?.termsOfService,
+    cookieConsent: legal?.cookieConsent,
+    accessibilityStatement: legal?.accessibilityStatement,
+  };
+  const out: string[] = [];
+  for (const [name, block] of Object.entries(blocks)) {
+    const value = block?.description;
+    if (value == null) continue;
+    const entries: [string, string][] =
+      typeof value === 'string' ? [['', value]] : Object.entries(value);
+    for (const [locale, text] of entries)
+      if (text.trim().length > LEGAL_DESCRIPTION_MAX)
+        out.push(
+          `legal.${name}.description${locale ? `.${locale}` : ''} is ${text.trim().length} characters; search results cut descriptions off at about ${LEGAL_DESCRIPTION_MAX}.`,
+        );
+  }
   return out;
 }
 

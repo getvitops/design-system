@@ -128,3 +128,17 @@ export async function entryTranslations(
     return [];
   }
 }
+
+/**
+ * An entry's meta description: the SEO panel's, else its `excerpt`, else `undefined` (the layout
+ * then falls back to the site tagline).
+ *
+ * A route has to pass this itself. `createPublicPageContext` uses only the `description` it is
+ * given and never reads the entry's SEO panel, so a route that omits it gives every page the
+ * tagline, and a site audit flags them all as duplicates.
+ */
+export function entryDescription(data: unknown): string | undefined {
+  const d = (data ?? {}) as { seo?: { description?: unknown } | null; excerpt?: unknown };
+  const pick = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  return pick(d.seo?.description) ?? pick(d.excerpt);
+}

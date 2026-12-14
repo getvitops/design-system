@@ -4,6 +4,7 @@ import {
   LEGAL_TAG,
   LegalPage,
   VitopsContent,
+  entryDescription,
   entrySlug,
   entryTranslations,
   loadEntry,
@@ -43,6 +44,9 @@ if (!page && !legal) return Astro.rewrite('/404');
 const title = (page?.data.title as string | undefined) ?? legal?.title;
 // Same reason for the body: truthiness narrows `unknown` to `{}`, which `<PortableText>`
 // rejects. The cast names the prop's own type, so it stays correct once types exist.
+// The SEO panel's description, else the generated legal document's (which an admin can tune on the
+// Legal page). Without one the layout falls back to the tagline, shared by every such page.
+const description = page ? entryDescription(page.data) : legal?.description;
 const content = page?.data.content as ComponentProps<typeof PortableText>['value'];
 // The language switcher's links and, for an entry, EmDash's `hreflang` alternates.
 // (`data.id` is the database ID, which `getTranslations()` takes; cast for the same reason as above.)
@@ -58,7 +62,13 @@ const canonical = fallbackLocale
   : undefined;
 ---
 
-<Layout title={title} entry={entry} translations={translations} canonical={canonical}>
+<Layout
+  title={title}
+  description={description}
+  entry={entry}
+  translations={translations}
+  canonical={canonical}
+>
   {legal ? (
     // The generated document opens with its own <h1>.
     <LegalPage document={legal} />

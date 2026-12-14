@@ -19,6 +19,8 @@ const base: LegalDocument = {
   key: 'privacy',
   path: '/privacy',
   title: 'Privacy Policy',
+  description: 'How Acme handles personal information.',
+  defaultDescription: 'How Acme handles personal information.',
   status: 'unreviewed',
   hash: 'h',
   translations: [{ locale: 'en', href: '/privacy' }],

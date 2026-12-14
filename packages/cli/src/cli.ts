@@ -46,6 +46,7 @@ import {
   processorsMissingLocation,
   accessibilityStatementWarnings,
   leadLogWarnings,
+  legalDescriptionWarnings,
   DOC_ORDER,
   JURISDICTION_COUNTRIES,
   isConfig,
@@ -297,6 +298,8 @@ function cmdValidate(argv: string[]) {
     if (bad) process.exit(1);
     // Legal but probably not intended: a lead log with no policy stating how long it keeps things.
     for (const w of leadLogWarnings(site)) console.warn(`  ! ${w}`);
+    // A legal page description long enough for search results to truncate.
+    for (const w of legalDescriptionWarnings(site)) console.warn(`  ! ${w}`);
     const n = Object.keys(themes).length;
     console.log(`✓ ${path} is a valid site config (${n} theme${n === 1 ? '' : 's'})`);
     return;

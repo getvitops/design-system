@@ -99,6 +99,22 @@ Notices, so a pending document is seen: the public page shows a warning callout 
 listing what needs review, and `vitops audit` / `vitops setup domain --check` warn from the served
 attribute. They only warn: an unreviewed policy is a person's decision, not a build failure.
 
+**Each page has its own meta description, in three layers.** Without one, every legal page inherited the
+site tagline and SEO audits flagged them as duplicates. Most specific wins: an override typed on the
+admin's Legal page (plugin setting `legalMeta`, keyed like the review records), then
+`site.legal.<doc>.description` (a `Localizable`), then a hand-written EN/FR default per document
+(`LEGAL_DESCRIPTIONS` in `legal/descriptions.ts`, naming the business). Hand-written rather than lifted
+from the first paragraph, because the openings are legal prose and make poor snippets. Two rules:
+
+- **Metadata, not text.** It is outside `renderBody()`, so it never moves the hash: tuning a
+  description neither needs nor disturbs a review.
+- **A config map missing a language uses that language's default, not the default language's
+  value.** This deliberately differs from `t()`, so a French page never gets English copy.
+
+The template passes `legal.description` to `<Layout>`. Entries need the same, and EmDash's page
+context never reads the SEO panel, so every route passes `entryDescription(data)` (SEO panel, else
+`excerpt`).
+
 **Each document prints its own date, in one format.** `terms` and the cookie notice read their own
 `lastUpdated` (`site.legal.termsOfService.lastUpdated`, `site.legal.cookieConsent.lastUpdated`), never the
 privacy policy's; a document with no date prints none. `longDate()` and `updatedLine()` in

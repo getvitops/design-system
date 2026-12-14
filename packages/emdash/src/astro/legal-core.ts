@@ -28,6 +28,7 @@ import {
   enabledDocs,
   legalLocales,
   legalPath,
+  legalDescription,
   legalPaths,
   renderBody,
   renderBodyNodes,
@@ -36,7 +37,12 @@ import {
 } from '@getvitops/generator/legal';
 import type { ContentNode } from '@getvitops/utils/content';
 
-export { LEGAL_ROUTE_PATH, LEGAL_SETTINGS_KEY, LEGAL_TAG } from './legal-constants.ts';
+export {
+  LEGAL_META_KEY,
+  LEGAL_ROUTE_PATH,
+  LEGAL_SETTINGS_KEY,
+  LEGAL_TAG,
+} from './legal-constants.ts';
 
 export interface LegalReviewRecord {
   /** SHA-256 (hex) of the document body at the time it was reviewed. */
@@ -49,6 +55,15 @@ export interface LegalReviewRecord {
 
 /** Keyed by {@link reviewKey}: `privacy` for the default language, `privacy:fr` for another. */
 export type LegalReviewRecords = Partial<Record<string, LegalReviewRecord>>;
+
+/** What an editor tuned on one copy of a document in the admin. */
+export interface LegalMetaRecord {
+  /** Meta description override. Absent or empty: the config's, else the generated default. */
+  description?: string | undefined;
+}
+
+/** Keyed by {@link reviewKey}, like the review records. */
+export type LegalMetaRecords = Partial<Record<string, LegalMetaRecord>>;
 
 /** The record key for one document in one language. */
 export function reviewKey(cfg: Config, doc: LegalDoc, locale: LegalLocale): string {
@@ -71,6 +86,13 @@ export interface LegalDocState {
   /** The route it is served at (`/privacy`, `/fr/confidentialite`). */
   path: string;
   title: string;
+  /**
+   * The page's meta description: the editor's override, else `site.legal.<doc>.description`,
+   * else the generated default (`legalDescription()`).
+   */
+  description: string;
+  /** What {@link description} would be without the editor's override: the admin's placeholder. */
+  defaultDescription: string;
   status: LegalStatus;
   hash: string;
   reviewedAt?: string | undefined;
@@ -134,17 +156,21 @@ export async function legalState(
   doc: LegalDoc,
   records: LegalReviewRecords,
   locale: LegalLocale = defaultLegalLocale(cfg),
+  meta: LegalMetaRecords = {},
 ): Promise<LegalDocState> {
   const body = renderBody(cfg, doc, undefined, locale);
   const hash = await sha256(body);
   const key = reviewKey(cfg, doc, locale);
   const record = records[key];
+  const defaultDescription = legalDescription(cfg, doc, locale);
   return {
     doc,
     locale,
     key,
     path: legalPath(doc, locale, defaultLegalLocale(cfg)),
     title: titleOf(body, doc),
+    description: meta[key]?.description?.trim() || defaultDescription,
+    defaultDescription,
     status: statusOf(hash, record),
     hash,
     ...(record ? { reviewedAt: record.reviewedAt, reviewedBy: record.reviewedBy } : {}),
@@ -155,9 +181,10 @@ export async function legalState(
 export async function legalStates(
   cfg: Config,
   records: LegalReviewRecords,
+  meta: LegalMetaRecords = {},
 ): Promise<LegalDocState[]> {
   return Promise.all(
-    everyCopy(cfg).map(({ doc, locale }) => legalState(cfg, doc, records, locale)),
+    everyCopy(cfg).map(({ doc, locale }) => legalState(cfg, doc, records, locale, meta)),
   );
 }
 
@@ -173,9 +200,10 @@ export async function legalDocument(
   doc: LegalDoc,
   records: LegalReviewRecords,
   locale: LegalLocale = defaultLegalLocale(cfg),
+  meta: LegalMetaRecords = {},
 ): Promise<LegalDocument> {
   return {
-    ...(await legalState(cfg, doc, records, locale)),
+    ...(await legalState(cfg, doc, records, locale, meta)),
     nodes: renderBodyNodes(cfg, doc, locale),
     translations: legalTranslations(cfg, doc),
   };

@@ -77,6 +77,7 @@ export type { HostingTarget, VitopsHosting, VitopsHostingOptions } from './hosti
 export type { DesignSystemEditorOptions } from './design-system-route.ts';
 export type { LegalOptions } from './legal-route.ts';
 export {
+  LEGAL_META_KEY,
   LEGAL_ROUTE_PATH,
   LEGAL_SETTINGS_KEY,
   LEGAL_TAG,
@@ -90,6 +91,8 @@ export {
 export type {
   LegalDocState,
   LegalDocument,
+  LegalMetaRecord,
+  LegalMetaRecords,
   LegalReviewRecord,
   LegalStatus,
 } from './astro/legal-core.ts';

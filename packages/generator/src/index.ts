@@ -95,6 +95,8 @@ export {
   resolveAccessibilityContact,
   accessibilityStatementWarnings,
   leadLogWarnings,
+  legalDescriptionWarnings,
+  LEGAL_DESCRIPTION_MAX,
   ACCESSIBILITY_LAWS,
   ACCESSIBILITY_TESTING,
   ACCESSIBILITY_REVIEW_CADENCES,
@@ -177,6 +179,8 @@ export {
   legalLocales,
   legalPath,
   legalPaths,
+  legalDescription,
+  LEGAL_DESCRIPTIONS,
 } from './legal/index.ts';
 export type {
   GenerateLegalOptions,
