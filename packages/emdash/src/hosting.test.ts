@@ -23,7 +23,19 @@ describe('vitopsHosting', () => {
   it('ships a route cache provider and rules for the public routes', async () => {
     const hosting = await vitopsHosting();
     expect(hosting.cache.provider).toBeTruthy();
-    expect(Object.keys(hosting.routeRules)).toEqual(['/', '/[...slug]', '/landings/[slug]']);
+    expect(Object.keys(hosting.routeRules)).toEqual([
+      '/',
+      '/[...slug]',
+      '/landings/[slug]',
+      '/_emdash/[...path]',
+    ]);
+  });
+
+  it('keeps the EmDash admin and API out of the route cache', async () => {
+    // `/[...slug]` matches by path, so without this rule it would cache /_emdash responses
+    // such as the anonymous sign-in redirect and serve them to signed-in editors.
+    const hosting = await vitopsHosting();
+    expect(hosting.routeRules['/_emdash/[...path]']).toEqual({ maxAge: 0 });
   });
 
   it('passes cloudflare binding overrides through', async () => {
