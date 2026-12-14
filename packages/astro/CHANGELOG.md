@@ -1,5 +1,26 @@
 # @getvitops/astro
 
+## 9.0.0-alpha.18
+
+### Minor Changes
+
+- 0e6609c: The generated `site.webmanifest` no longer makes a site installable by default. It now says `display: "browser"`, so it still gives supporting browsers the name, icons and theme colours, but Chromium and Edge no longer show an install prompt or an address-bar install icon. To get the old behaviour (`display: "standalone"`), set `site.webmanifest.installable: true` in `vitops.json`, or pass `webmanifest: { installable: true }` to `vitops()` (Astro or Vite); the option wins over the config. `faviconManifest()` / `writeFaviconManifest()` take a matching `installable` option. No service worker is shipped either way.
+
+  **Upgrading:** a site that relied on being installable must set `site.webmanifest.installable: true`.
+
+### Patch Changes
+
+- 598c860: Fix `vitopsPageCss()` and `vitopsPreloadElements()` hanging every page where their manifest is missing, as in `astro dev`. The middleware fetches its manifest from the site's own origin; a missing file made Astro render the 404 page through the same middleware, which then waited on the fetch it was answering. These fetches now carry an `x-vitops-subrequest` header and such requests pass straight through, so a missing manifest is a plain 404 and the page is served untransformed. Production builds, where the manifest is a static asset, were not affected. No CSS change. The `fetch` option of `vitopsPageCss()` now also receives a `RequestInit` as its second argument; a custom fetch should forward it.
+- Updated dependencies [cb470af]
+- Updated dependencies [25b889c]
+- Updated dependencies [0d58335]
+- Updated dependencies [0e6609c]
+  - @getvitops/generator@9.0.0-alpha.18
+  - @getvitops/utils@9.0.0-alpha.18
+  - @getvitops/vite@9.0.0-alpha.18
+  - @getvitops/core@9.0.0-alpha.18
+  - @getvitops/config@9.0.0-alpha.18
+
 ## 9.0.0-alpha.17
 
 ### Minor Changes

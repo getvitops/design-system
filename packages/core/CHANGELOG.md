@@ -1,5 +1,7 @@
 # @getvitops/core
 
+## 9.0.0-alpha.18
+
 ## 9.0.0-alpha.17
 
 ### Minor Changes

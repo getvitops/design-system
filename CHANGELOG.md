@@ -11,6 +11,28 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## 9.0.0-alpha.18 (+ `@getvitops/emdash` 2.0.0-alpha.19, `@getvitops/create` 0.9.0-alpha.15, `@getvitops/skills` 0.1.0-alpha.9) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/core` or `@getvitops/config`** beyond the `fixed` version bump. No pattern CSS changes in this release (**no format affected**). The themes: stage sites editors can sign in to, Turnstile secrets for workers added later, EmDash 1.7.1, and a meta description for every generated legal page.
+
+**Breaking / behaviour changes**
+
+- **The generated `site.webmanifest` no longer makes a site installable** (`@getvitops/utils`, `vite`, `astro`, `generator`). It now says `display: "browser"`: name, icons and theme colours stay, but Chromium and Edge no longer offer an install prompt. **Migration:** a site that relied on being installable sets `site.webmanifest.installable: true` in `vitops.json`, or passes `webmanifest: { installable: true }` to `vitops()`.
+- **A stage or dev database copy now points EmDash's Site URL at its own environment** (`@getvitops/cli`, `utils`). `vitops emdash db copy --target stage|dev` (and `setup stage` and the sync workflows) used to keep production's `site:url`, so the stage site's magic links went to production while production's passkeys did not work on stage, and nobody could sign in. The copy now rewrites `site:url` and `emdash:site_url` to the target's address from `site.environments`, or deletes them when none is set. Production is never a copy target. **Migration for a stage site that is locked out now:** rerun the copy, or run `npx wrangler d1 execute <name>-stage --remote --command "DELETE FROM options WHERE name IN ('site:url', 'emdash:site_url');"`, then sign in by magic link and register a passkey on stage.
+
+**Added**
+
+- **`vitops setup turnstile --rotate-secret`** rotates an existing widget's secret with Cloudflare's two-hour grace period and writes it to every site worker, production and stage, so a stage worker added after the widget gets `VITOPS_TURNSTILE_SECRET`. Without the flag an existing widget keeps its secret; Cloudflare allows one rotation every two hours.
+- **Account-owned bootstrap tokens**: `VITOPS_CF_BOOTSTRAP_TOKEN` may be an account-owned token (Account API Tokens: Edit) as well as a user-owned one; minting falls back to the account endpoint when `CLOUDFLARE_ACCOUNT_ID` is set.
+- **Meta descriptions for legal pages** (`@getvitops/generator`, `cli`, `emdash`): each document gets its own description, from the EmDash Legal pages admin, then `site.legal.<document>.description` (a `Localizable`), then a generated English and French default (`legalDescription()`). It is not part of the review hash. `@getvitops/emdash/astro` adds `entryDescription(data)` for an entry's SEO-panel description. **Existing EmDash sites** pass a description to `<Layout>` by hand; the `@getvitops/emdash` changelog has the lines.
+- **The EmDash template moves to EmDash 1.7.1** (`@getvitops/create`) and `src/worker.ts` exports `EmDashWorker` as the default, which EmDash 1.7 needs to purge the cache for scheduled publishes. **Existing sites:** bump `emdash` and `@emdash-cms/cloudflare` to `^1.7.1`, change `src/worker.ts` to `export { EmDashWorker as default, PluginBridge } from '@emdash-cms/cloudflare/worker';`, and run `npx emdash media repair-usage --all --url <site>` once. The deploy scripts already run `emdash migrate` for the new migrations.
+
+**Fixed**
+
+- `vitopsPageCss()` and `vitopsPreloadElements()` no longer hang every page when their manifest is missing, as in `astro dev` (production was not affected). Their own fetches carry an `x-vitops-subrequest` header and pass through; a custom `fetch` given to `vitopsPageCss()` should forward its new second argument.
+- `vitops emdash prepare-db` retries the home-page check for up to 30 seconds while the dev server restarts after optimising dependencies, instead of failing with "fetch failed".
+- `vitops setup turnstile --dry` no longer crashes on a stale `CLOUDFLARE_API_TOKEN`; an unreadable account is a blocked row in the plan.
+
 ## 9.0.0-alpha.17 (+ `@getvitops/emdash` 2.0.0-alpha.18, `@getvitops/create` 0.9.0-alpha.14, `@getvitops/skills` 0.1.0-alpha.8) — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/vite`** beyond the `fixed` version bump. The themes of this release: bilingual sites (English and Canadian French), server-side ad conversions that honour consent, a durable lead log, prod-first EmDash sites with one-pass onboarding, legal pages generated in the platform, per-page CSS for on-demand pages, and more of the EmDash block markup available as `@getvitops/astro` components. Every new option defaults to the previous output unless listed below.
