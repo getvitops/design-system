@@ -210,6 +210,7 @@ export const UNPROJECTED: Readonly<Record<string, string>> = {
   'site.security': 'Bot protection keys; staff-owned secrets live in env, not config',
   'site.icons': 'Developer-owned icon set',
   'site.favicon': 'Generated assets; developer-owned',
+  'site.webmanifest': 'Install behaviour of the generated manifest; developer-owned',
   'site.deployment': 'Infrastructure; staff set the repo and branch',
 };
 
