@@ -218,7 +218,9 @@ schema diff is computed read-only and applied to production only behind its appr
 
 **This repo's own docs site is the one exception to "thin caller."**
 `.github/workflows/deploy-prod.yml` at the repo root deploys `site/` (prod only for now: there is no
-dev worker and no promote step)
+dev worker and no promote step) when a release lands on `main` (the version commit, the only one
+that touches the packages' `CHANGELOG.md`), or by hand, so the docs never describe an unreleased
+feature,
 directly through `site/wrangler.jsonc` rather than calling `site-deploy-static.yml` — see
 those files' docblocks: `site-deploy-static.yml` assumes a standalone site repo where
 `pnpm run build` alone is enough, but `site/`'s build depends on this monorepo's own `vp`

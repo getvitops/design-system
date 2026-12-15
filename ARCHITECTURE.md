@@ -472,7 +472,7 @@ then regenerate.
 
 ## 2.7 CI, release, versioning
 
-`.github/workflows/ci.yml` — push to `main`/`dev`, all PRs. Five jobs:
+`.github/workflows/ci.yml` — pull requests into `main` (its required checks) and pushes to it. Five jobs:
 
 | Job         | Does                                                                                                                                                                                                                                                                                                     |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -484,7 +484,7 @@ then regenerate.
 
 `.github/workflows/issue-triage.yml` runs a read-only Claude triage over new issues (see AGENTS.md's "Issue reporting and triage"); its instructions are `.github/triage/prompt.md`.
 
-`.github/workflows/deploy-prod.yml` builds `site/` and deploy to Cloudflare
+`.github/workflows/deploy-prod.yml` builds `site/` on each release (the version commit on `main`) or by hand, and deploys to Cloudflare
 Workers static assets at `docs.vitops.ca` (apex custom domain configured in `site/wrangler.jsonc`,
 which is what lets the integration's absolute asset paths resolve with no Astro `base`).
 The old GitHub Pages workflow (`docs.yml`) was deleted after the Cloudflare prod deploy succeeded.

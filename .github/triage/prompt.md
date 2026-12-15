@@ -14,7 +14,7 @@ your comment and carry on with the triage below.
 
 ## What you may do
 
-- Read files and `git log` in this checkout (the `dev` branch).
+- Read files and `git log` in this checkout (the `main` branch).
 - `gh issue view`, `gh issue list`, `gh search issues`.
 - `gh issue edit --add-label / --remove-label` using **only** these labels:
   - type: `bug`, `deprecation`, `enhancement`, `documentation`, `question`
@@ -39,7 +39,7 @@ given, skip it and say so.
 3. **Duplicates.** `gh search issues --repo getvitops/design-system` on the key terms, open and
    closed. If one is clearly the same problem, add `triage:duplicate` and link it. If merely
    related, link it without the label.
-4. **Already fixed?** `git log --oneline -n 50 -- <likely paths>` and read the code on `dev`. If a
+4. **Already fixed?** `git log --oneline -n 50 -- <likely paths>` and read the code on `main`. If a
    commit or the current code addresses it, say which commit and in which version it should land
    (`.changeset/` entries and `CHANGELOG.md` show what is unreleased).
 5. **Locate.** Name the most likely files (`path:line`) and what you found there. Be honest about
