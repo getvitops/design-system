@@ -3,7 +3,7 @@
  *
  * The callout and stats patterns read `--callout-text-measure`, `--callout-title-size`,
  * `--stats-max-inline-size` and `--stats-figure-size`. Editors used to be told to write those into
- * the escape-hatch `style` field (the `emdash-building-pages` recipes), which is CSS in a text box: a
+ * the escape-hatch `style` field (the `vitops-emdash-pages` recipes), which is CSS in a text box: a
  * typo renders as nothing and a client cannot be expected to know the variable names. Each option
  * here is a word an editor can choose, mapped to one value the pattern already accepts. The `style`
  * field still wins when set, because `rootAttrs` appends it after these.

@@ -14,7 +14,7 @@
       <details>, readable and tickable with JS off.
 
       This file is template DATA copied verbatim by `vp create`, not framework
-      code — see AGENTS.md's "Client onboarding" section for why it isn't a
+      code: it is a plain page rather than a
       <wc-*> element. Only class names from @getvitops/core's own vocabulary
       are used here; if you need something this page can't express, that's a
       missing framework pattern, not a reason to hand-write CSS.
@@ -66,9 +66,8 @@
                 Cloudflare token whose only permission is <em>User &gt; API Tokens &gt; Edit</em>,
                 or an account-owned token with
                 <em>Account &gt; Account API Tokens &gt; Edit</em> plus
-                <code>CLOUDFLARE_ACCOUNT_ID</code>),
-                <code>vp exec vitops setup all --dry</code> then
-                <code>vp exec vitops setup all</code>
+                <code>CLOUDFLARE_ACCOUNT_ID</code>), <code>vp exec vitops setup --dry</code> then
+                <code>vp exec vitops setup</code>
                 does stages 2, 3, and the Turnstile, sender-email and CRM steps of stage 6 in one
                 pass. It mints a one-hour Cloudflare token for the run and revokes it at the end,
                 and mints the CI token for you. It never stops on a domain you do not control yet:
@@ -102,7 +101,7 @@
               the one production worker; there is no <code>dev</code> branch and no promotion step.
               Pass <code>--require-approval</code> to gate production deploys on an admin's approval
               (needs GitHub Pro/Team on a private repo). An optional <code>stage</code> worker is
-              added later with <code>vp exec vitops setup stage</code>.
+              added later with <code>vp exec vitops stage setup</code>.
             </p>
             <p>
               <strong>Static template:</strong> <code>dev</code> is the unprotected integration
@@ -115,7 +114,7 @@
               <span class="custom-check__box"
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
-              <span> Preview it: <code>vp exec vitops setup repo --dry</code> </span>
+              <span> Preview it: <code>vp exec vitops repo setup --dry</code> </span>
             </label>
             <label class="custom-check">
               <input type="checkbox" data-sop="repo.run" />
@@ -123,7 +122,7 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                Run it: <code>vp exec vitops setup repo</code> — creates the GitHub repo, pushes
+                Run it: <code>vp exec vitops repo setup</code> — creates the GitHub repo, pushes
                 <code>main</code> and makes it the default branch, requests branch protection and
                 creates the <code>production</code> environment (open unless
                 <code>--require-approval</code>). The static template also gets <code>dev</code> as
@@ -152,7 +151,7 @@
               <span class="custom-check__box"
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
-              <span> Preview it: <code>vp exec vitops setup hosting --dry</code> </span>
+              <span> Preview it: <code>vp exec vitops hosting setup --dry</code> </span>
             </label>
             <label class="custom-check">
               <input type="checkbox" data-sop="hosting.run" />
@@ -160,7 +159,7 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                Run it: <code>vp exec vitops setup hosting</code> — provisions the production D1
+                Run it: <code>vp exec vitops hosting setup</code> — provisions the production D1
                 database + R2 bucket (EmDash template), pins the D1 <code>database_id</code> in
                 <code>wrangler.jsonc</code>, records the worker's <code>workers.dev</code> hostname
                 as <code>site.environments.production.defaultUrl</code> (needs
@@ -241,7 +240,7 @@
                 <strong>Know where content is edited (EmDash template).</strong> Editors work on the
                 <em>production</em> site — drafts, "Publish changes" and preview links are the
                 staging step, and a publish is live on the next request with no deploy. If you add a
-                <code>stage</code> site (<code>vitops setup stage</code>), its database starts as a
+                <code>stage</code> site (<code>vitops stage setup</code>), its database starts as a
                 copy of production's and is synced from prod on request (content is never promoted
                 back). Code, pages and <code>vitops.json</code> go to <code>main</code>.
               </span>
@@ -376,7 +375,7 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                Preview it: <code>vp exec vitops setup domain --domain &lt;apex&gt; --dry</code> —
+                Preview it: <code>vp exec vitops domain setup --domain &lt;apex&gt; --dry</code> —
                 this only plans and checks; it never applies the cutover itself.
               </span>
             </label>
@@ -483,8 +482,8 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                Preview then run: <code>vp exec vitops setup search --dry</code>, then
-                <code>vp exec vitops setup search</code>. This is a <strong>user OAuth</strong>
+                Preview then run: <code>vp exec vitops search setup --dry</code>, then
+                <code>vp exec vitops search setup</code>. This is a <strong>user OAuth</strong>
                 action, deliberately — verifying a site makes the caller an owner, and that should
                 be a person, not a deploy robot.
               </span>
@@ -495,8 +494,8 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                Preview then run: <code>vp exec vitops setup ads --dry</code>, then
-                <code>vp exec vitops setup ads</code>.
+                Preview then run: <code>vp exec vitops ads setup --dry</code>, then
+                <code>vp exec vitops ads setup</code>.
               </span>
             </label>
             <label class="custom-check">
@@ -506,8 +505,8 @@
               ></span>
               <span>
                 If the site has a contact form, create its spam check:
-                <code>vp exec vitops setup turnstile --dry</code>, then
-                <code>vp exec vitops setup turnstile</code>. The widget covers every hostname the
+                <code>vp exec vitops turnstile setup --dry</code>, then
+                <code>vp exec vitops turnstile setup</code>. The widget covers every hostname the
                 site will use: the production domain, <code>stage.&lt;domain&gt;</code> and both
                 <code>workers.dev</code> hostnames, none of which needs the domain to be yours yet.
                 It needs a Cloudflare credential with
@@ -518,7 +517,7 @@
                 <code>vitops.json</code>. A widget that lacks a hostname is extended; hostnames are
                 only ever added. An existing widget's secret cannot be read back, so a stage worker
                 added later has none and its forms fail closed: run
-                <code>vp exec vitops setup turnstile --rotate-secret</code>, which rotates it (the
+                <code>vp exec vitops turnstile setup --rotate-secret</code>, which rotates it (the
                 old secret keeps working for two hours) and writes the new one to production and
                 stage.
               </span>
@@ -530,8 +529,8 @@
               ></span>
               <span>
                 If the site sends mail (form notifications, and the magic-link sign-in), onboard its
-                sender: <code>vp exec vitops setup email --dry</code>, then
-                <code>vp exec vitops setup email</code>. With no sender configured it picks
+                sender: <code>vp exec vitops email setup --dry</code>, then
+                <code>vp exec vitops email setup</code>. With no sender configured it picks
                 <code>noreply@send.&lt;domain&gt;</code> (a subdomain, never the apex, so the apex's
                 DMARC is untouched), onboards it, and writes
                 <code>site.notifications.email.from</code>, which the template's magic-link sender
@@ -546,15 +545,29 @@
                 ><span class="custom-check__indicator custom-check__indicator--check"></span
               ></span>
               <span>
-                If form submissions go to a CRM, connect it:
-                <code>vp exec vitops crm connect --provider bigin|jobber|hubspot</code>. Zoho Bigin
-                and Jobber open a browser to sign the client's account in (against the agency's own
-                OAuth app, read from <code>VITOPS_ZOHO_CLIENT_ID/_SECRET</code> or
+                If form submissions go to a CRM, set it up:
+                <code>vp exec vitops crm setup --provider bigin|jobber|hubspot</code>. When the
+                Worker lacks the CRM's secrets it connects first: Zoho Bigin and Jobber open a
+                browser to sign the client's account in (against the agency's own OAuth app, read
+                from <code>VITOPS_ZOHO_CLIENT_ID/_SECRET</code> or
                 <code>VITOPS_JOBBER_CLIENT_ID/_SECRET</code>; register
                 <code>http://127.0.0.1:8976/callback</code> on it); HubSpot takes a private-app
                 token. The credentials are stored as Worker secrets on production and stage. Then
                 map form fields in <code>site.crm.fieldMap</code>, and run
                 <code>vp exec vitops crm check</code>. Jobber: turn Refresh Token Rotation off.
+                <code>vp exec vitops crm connect</code> re-authenticates later.
+              </span>
+            </label>
+            <label class="custom-check">
+              <input type="checkbox" data-sop="connections.campaigns" />
+              <span class="custom-check__box"
+                ><span class="custom-check__indicator custom-check__indicator--check"></span
+              ></span>
+              <span>
+                If the site has newsletter or list signups (<code>site.campaigns</code>), set them
+                up: <code>vp exec vitops campaigns setup</code> connects the account when needed and
+                creates any list that has no id yet; <code>vp exec vitops campaigns check</code>
+                confirms every list exists.
               </span>
             </label>
             <label class="custom-check">

@@ -10,7 +10,9 @@ interface Value {
 
 const value = resolveBlockValue<Value>(Astro.props);
 const locale = pageLocale(Astro);
-const { text, label = ui(locale, 'copy'), display = 'code-block' } = value;
+const { text, display = 'code-block' } = value;
+// `||`, not a destructuring default: a cleared field is '', which a default would keep.
+const label = value.label || ui(locale, 'copy');
 import { rootAttrs } from './attrs.ts';
 ---
 

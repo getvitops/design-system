@@ -36,6 +36,7 @@ export const FIXTURES: Record<string, BlockFixture> = {
     newTab: false,
   },
   vitops_imageCompare: {
+    ratio: '3:2',
     before: IMG.wide,
     beforeAlt: 'Wireframe of the lawn before treatment',
     beforeLabel: 'Before',
@@ -330,6 +331,24 @@ export const FIXTURES: Record<string, BlockFixture> = {
     ],
     variant: 'badge',
     anchor: 'e2e-badges',
+  },
+  vitops_splitLink: {
+    label: 'Services',
+    href: '/services',
+    items: [
+      { label: 'Lawn care', href: '/services/lawn-care' },
+      { label: 'Snow removal', href: '/services/snow-removal' },
+    ],
+    anchor: 'e2e-split-link',
+  },
+  vitops_dialog: {
+    triggerLabel: 'Request a quote',
+    triggerVariant: 'cta',
+    title: 'Request a quote',
+    level: '2',
+    body: 'Tell us about the job and we will reply within a day.',
+    form: true,
+    anchor: 'e2e-dialog',
   },
   // The template seed's `pre-footer` area: one content widget, so the page exercises the
   // framework renderer without needing a second database fixture.

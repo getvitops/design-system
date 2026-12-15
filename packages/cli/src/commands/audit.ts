@@ -27,7 +27,8 @@ import {
   type AuditTarget,
   type FormFactor,
 } from '@getvitops/utils/audit';
-import { msg, parse } from '../args.ts';
+import { msg } from '../args.ts';
+import type { Args } from '../registry/flags.ts';
 import { isoDate, writeAuditRecord } from '../audit-record.ts';
 import { fail, loadConfig } from './shared.ts';
 
@@ -41,27 +42,7 @@ function num(flag: string, raw: string | undefined, fallback: number): number {
   return n;
 }
 
-export async function cmdAudit(argv: string[]): Promise<void> {
-  const args = parse(argv, {
-    dir: { type: 'string', default: '.' },
-    url: { type: 'string' },
-    build: { type: 'boolean', default: false },
-    port: { type: 'string' },
-    pages: { type: 'string' },
-    'no-defaults': { type: 'boolean', default: false },
-    seed: { type: 'string' },
-    out: { type: 'string', short: 'o', default: '.vitops/audit' },
-    lcp: { type: 'string' },
-    cls: { type: 'string' },
-    tbt: { type: 'string' },
-    impact: { type: 'string' },
-    'form-factor': { type: 'string', default: 'mobile' },
-    warn: { type: 'boolean', default: false },
-    record: { type: 'boolean', default: false },
-    input: { type: 'string', short: 'i', default: 'vitops.json' },
-    'site-env': { type: 'string', default: 'production' },
-  });
-
+export async function cmdAudit(args: Args): Promise<void> {
   const dir = resolve(args.str('dir'));
   const formFactor = args.str('form-factor') as FormFactor;
   if (formFactor !== 'mobile' && formFactor !== 'desktop')

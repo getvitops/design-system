@@ -23,6 +23,8 @@ import Combobox from '@getvitops/astro/components/Combobox.astro';
 import Notifications from '@getvitops/astro/components/Notifications.astro';
 import Tooltip from '@getvitops/astro/components/Tooltip.astro';
 import Drawer from '@getvitops/astro/components/Drawer.astro';
+import Dialog from '@getvitops/astro/components/Dialog.astro';
+import SplitLink from '@getvitops/astro/components/SplitLink.astro';
 import Stepper from '@getvitops/astro/components/Stepper.astro';
 import StepperNav from '@getvitops/astro/components/StepperNav.astro';
 import Field from '@getvitops/astro/components/Field.astro';
@@ -611,6 +613,31 @@ const headings = SECTIONS.map(([slug, text]) => ({ depth: 2, slug, text }));
     </div>
   </Drawer>
 
+  <h3>Dialog component</h3>
+  <p>
+    <code>&lt;Dialog&gt;</code> is the trigger and the <code>.dialog</code> markup together: a
+    titled modal with a close button, opened by <code>command="show-modal"</code>.
+  </p>
+  <Dialog id="pt-dialog-component" title="Request a quote" trigger={{ label: 'Dialog component' }}>
+    <p>Tell us about the job and we will reply within a day.</p>
+  </Dialog>
+
+  <h3>Split link</h3>
+  <p>
+    <code>&lt;SplitLink&gt;</code>: the text is a link, the caret opens a dropdown of related links.
+    Escape closes it and returns focus to the caret.
+  </p>
+  <SplitLink
+    label="Services"
+    href="#pt-split-link"
+    id="pt-split-link"
+    panelId="pt-split-link-panel"
+    items={[
+      { label: 'Lawn care', href: '#lawn-care' },
+      { label: 'Snow removal', href: '#snow-removal' },
+    ]}
+  />
+
   <dialog id="pt-dialog" class="dialog">
     <div class="dialog__header">
       <p class="dialog__title font-heading">Dialog</p>
@@ -1187,12 +1214,23 @@ const headings = SECTIONS.map(([slug, text]) => ({ depth: 2, slug, text }));
   </wc-split-panel>
 
   <h3>Image compare</h3>
-  <wc-image-compare class="card">
+  <wc-image-compare class="card" id="pt-image-compare">
     <img slot="before" src="/vitops/icons.svg" alt="Before" width="320" height="180" />
     <img slot="after" src="/vitops/icons.svg" alt="After" width="320" height="180" />
+    <div class="image-compare__switch" role="radiogroup" aria-label="Show">
+      <label>
+        <input type="radio" name="pt-image-compare" value="before" checked />
+        Before
+      </label>
+      <label>
+        <input type="radio" name="pt-image-compare" value="after" />
+        After
+      </label>
+    </div>
   </wc-image-compare>
   <p class="font-caption text-surface-muted">
-    Two images and a drag handle; with no JS you simply see the "after" image.
+    Two images and a drag handle. With no JS, the Before / After switch chooses which one shows, in
+    the same frame, so nothing moves when the slider takes over.
   </p>
 
   <h3>Entries</h3>

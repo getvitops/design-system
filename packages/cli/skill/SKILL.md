@@ -1,24 +1,18 @@
 ---
 name: vitops-design-system
-description: >-
-  Work with this project's Vitops design system and site toolchain. Use when
-  styling or authoring pages or components (choosing utility/pattern classes,
-  colours, spacing, typography), when editing design-system.json (tokens,
-  palette, patterns, scales, animations), when generating output (vitops
-  generate --format tailwind|css|bricks), or when asking what the design system
-  provides on a given platform (Tailwind vs Bricks vs standalone CSS). Consent
-  gating, ad tracking, legal documents and Search Console have their own skills
-  or `vitops docs` topics.
+description: Use when styling or authoring pages or components on a Vitops site (choosing pattern, utility or layout classes, colours, spacing, typography), when editing the design system's tokens, palette, patterns, scales or animations, or when generating output with vitops generate. Consent, ads, legal documents, search and EmDash pages have their own skills.
 ---
 
 # Vitops design system
 
-This project is styled with the Vitops design system (`@getvitops/*`): a variable-driven
-CSS framework generated from `design-system.json` (the single source of truth — semantic
-colour roles, fluid type/space scales, component patterns, animation effects).
+This project is styled with the Vitops design system (`@getvitops/*`): a variable-driven CSS
+framework generated from the design system in `vitops.json` (or a `design-system.json`): semantic
+colour roles, fluid type and space scales, component patterns and animation effects.
 
-**Core rule:** prefer the framework's utility + component classes over hand-written CSS or
-ad-hoc values — they encode the tokens, respond to dark mode, and update with the system.
+**Core rule:** use the framework's patterns, components and classes, not hand-written CSS or
+ad-hoc values. They encode the tokens, respond to dark mode, and change when the system does.
+The AGENTS.md block states the order for this site's stack; for one pattern, run
+`vp exec vitops docs pattern <name>` and write exactly what it prints.
 
 ## Layout foundations — apply these before fetching anything
 
@@ -59,158 +53,67 @@ the `<li>` items yourself.**
 and Safari + VoiceOver stop announcing a marker-less `<ul>` as a list — so the marker reset
 silently costs the semantics the `<ul>` was chosen for. `<Subgrid />` adds it for you.
 
-**When the whole card is a link, the card is still the grid item** — and there are two ways to
-do it, both keeping the accessible name on real text rather than on a whole card of it:
-
-| Want                                 | Use                                        |
-| ------------------------------------ | ------------------------------------------ |
-| no JS at all                         | `stretched-link` — **text not selectable** |
-| selectable text and a clickable card | `<Cards>` / `<wc-cards>` — needs JS        |
-
-- `stretched-link` goes on a link **inside** the card (usually the heading); its `::after`
-  covers it. `subgrid-card` already carries the required `position: relative`; on a bare `card`
-  add `relative`. Anything else interactive in the card needs **`raised`** — `relative` alone
-  does not work, because a positioned element at `z-index: auto` cannot rise above an explicit
-  one. The cost is inherent to the technique: the overlay takes the pointer-drag, so the card's
-  text can no longer be selected.
-- `<Cards>` wraps the list in `<wc-cards>`, which adds no overlay and instead distinguishes a
-  click from the end of a drag. Text stays selectable; with no JS the card's own link still
-  works, and the pointer cursor appears only once the element upgrades. It emits its own
-  `<wc-cards>` — do not add your own wrapper.
-- **Never layer the two.** The overlay wins, so you lose selection _and_ the JS never runs.
-  `vitops lint` reports the combination.
-
-`<li><a class="card">` is the wrong shape and **it renders fine**, which is why it keeps being
-written: the `<li>` is the grid item, so the anchor is an ordinary block inside it and the
-tranches within the anchor never reach the parent's shared row lines — the alignment is
-silently absent, and the anchor does not fill the cell either. Putting the anchor in the
-grid's place (`<ul><a></ul>`) is invalid HTML. `vitops lint` reports this shape.
-
-The one honest alternative is **`grid-auto`** — an auto-fit track (`--grid-min`, `--grid-gap`)
-for items with **no internal tranches to align**: a gallery, a logo wall, a row of icons. Never
-hand-write `repeat(auto-fit, minmax(…))`; that is `grid-auto`. The moment an item has an
-eyebrow and a heading and a footer, `subgrid` is the one that lines them up.
-
 **`vitops lint` reports all six of these**, in CSS, in `<style>` blocks and in markup — a
 hand-rolled container, a repeated-item grid, and a loop that renders cards outside a
 `subgrid`. They report as `suggestion`, so they do not fail the build unless `--strict`.
 Run it before considering a page done; if it names one of these, the fix is the class, not a
 justification for the CSS.
 
-## Getting the current reference docs
+Linked cards (`stretched-link` versus `<Cards>`), the `<li><a class="card">` trap and
+`grid-auto` are in `layout.md`, next to this file.
 
-Run **`vitops docs <topic>`** — it prints the reference as markdown to stdout, generated
-live from this project's `design-system.json` and the installed package version, so it is
-never stale and always names the project's actual tokens. (If `vitops` isn't on PATH, use
-`vp exec vitops docs <topic>`; a project not on Vite+ can use `pnpm exec` or `npx`.)
+## Look it up, rendered from this project
 
-| Run                      | When you need                                                           |
-| ------------------------ | ----------------------------------------------------------------------- |
-| `vitops docs classes`    | which class to apply — the full class vocabulary as naming rules        |
-| `vitops docs authoring`  | what a `design-system.json` field means / what's valid                  |
-| `vitops docs config`     | the three-section config: `designSystem` / `organization` / `site`      |
-| `vitops docs formats`    | tailwind vs css vs bricks output — incl. which utilities Tailwind owns  |
-| `vitops docs color`      | how the colour system works (seeded OKLCH scales, roles, dark mode)     |
-| `vitops docs scales`     | how the fluid type/space scales work                                    |
-| `vitops docs patterns`   | how pattern CSS is assembled (token cascade, override hooks, states)    |
-| `vitops docs blocks`     | EmDash Portable Text blocks and every field (needs `@getvitops/emdash`) |
-| `vitops docs components` | which tier provides a pattern (classes / `wc-*` / Astro / Bricks)       |
-| `vitops docs icons`      | semantic icon names across sets, bundle derivation, sprite delivery     |
-| `vitops docs consent`    | the consent gate — gating a tag, demand-driven prompting, the API       |
-| `vitops docs tracking`   | ad-click attribution, the `_ac` cookie, conversion notifications        |
-| `vitops docs search`     | what search engines accept, Search Console onboarding + notification    |
-| `vitops docs legal`      | how the policy / terms / cookie notice derive from config facts         |
-| `vitops docs elements`   | the custom Bricks Builder elements and their controls                   |
+Every lookup prints markdown generated from this project's config and the installed version, so it
+names the project's real tokens and is never stale. Prefix with `vp exec` (or `pnpm exec`/`npx`).
+Each takes `--json`.
 
-`vitops docs` (no topic) lists the topics; `vitops docs --all` prints everything.
+| Run                            | When you need                                                      |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `vitops docs pattern [name]`   | one pattern: its component, block, classes, HTML and CSS variables |
+| `vitops docs tokens [prefix]`  | every CSS variable you may set in `style`, with its current value  |
+| `vitops docs classes [group]`  | the class vocabulary, as naming rules                              |
+| `vitops docs config [path]`    | one field of the config (`site.chrome`, `designSystem.themes`, …)  |
+| `vitops docs blocks [type]`    | EmDash blocks and their fields (EmDash sites)                      |
+| `vitops docs components`       | which tier provides every pattern                                  |
+| `vitops docs color` / `scales` | how the colour system and the fluid scales work                    |
 
-## Other commands
+`vitops docs` with no topic lists every topic; `--all` prints everything.
 
-- `vitops generate --format <tailwind|css|bricks>` — generate the platform output.
-- `vitops generate --format design --out .` — write `DESIGN.md`, the agent-facing brief
-  (google-labs-code/design.md format: YAML token front matter + prose rationale). It
-  emits no CSS, so it composes: `--format css,design`. The live reference above is
-  richer; DESIGN.md is for handing the identity to a tool that doesn't have this skill.
-- `vitops init` / `vitops validate` — scaffold / check a config. `validate` routes on the
-  file's shape, so it checks a site config as a site config. It also resolves every
-  `var(--…)` the config authors against the tokens it emits, so a reference to a token
-  that does not exist is a build failure rather than a declaration that silently does
-  nothing.
-- `vitops lint [--src <dir>] [--fix]` — **run this after a major bump.** It finds
-  framework classes and design-system tokens in your source that resolve to nothing, and
-  it is the migration tool for anything the changelog says was renamed. `--fix` rewrites
-  pre-1.0 colour-grammar token references in one pass (several of those renames rotate, so
-  applying them one at a time compounds them); everything else it reports needs a decision
-  and is left alone. A deliberate exception is written down, not worked around: put
-  `vitops-lint-ignore` in a comment on (or above) the line, `vitops-lint-ignore-file` for a
-  whole file, or `site.lint.ignore` / `site.lint.allowClasses` in `vitops.json` for what is always
-  exempt. `--strict` (suggestions fail too) is a CI choice and still honours all of these.
-- Every subcommand takes `-h` / `--help`.
-- Judging whether a design is good, or deciding something the system doesn't cover, is in the
-  `vitops-ux-laws` skill (Laws of UX). It is not a step in ordinary styling work.
+## Commands
 
-**The config may be a `design-system.json` or the site config that embeds one.** Every
-`--input` (and the Vite plugin / Astro integration equivalent) accepts either; a site
-config holds the design system at `designSystem.themes.<name>`, selected with `--theme`.
-If this project keeps its tokens inside a `company.json` / `vitops.json`, point `--input`
-there — do not create a second file for the tooling's sake.
+- `vitops validate`: check the config. It resolves every `var(--…)` the config authors against
+  the tokens it emits, so a reference to a token that does not exist fails here.
+- `vitops lint [--fix] [--json]`: framework classes and tokens in your source that resolve to
+  nothing, plus hand-built copies of framework primitives. **Run it before calling a page done,
+  and after a major bump**: it is the migration tool for anything the changelog renamed. A
+  deliberate exception is written down (`vitops-lint-ignore` in a comment, or `site.lint` in
+  `vitops.json`), not worked around.
+- `vitops generate --format tailwind|css|design`: the platform output. `design` writes
+  `DESIGN.md`, a brief for a tool that does not have this skill.
+- `vitops agents`: relink the skills and refresh the AGENTS.md block.
 
-The default config is `vitops.json`. Older sites called it `site.json`: if a command says
-`site.json was renamed to vitops.json`, run the `git mv` it prints and update the imports and
-`input` options that name the old file.
+The config may be a `design-system.json` or the site config that embeds one, at
+`designSystem.themes.<name>` (`--theme`). Point `--input` at the file the project already has;
+never create a second one for the tooling. Judging whether a design is good is the
+`vitops-ux-laws` skill.
 
-## Which tier provides a pattern
+## Tiers compose; write one call
 
-A pattern (tree, carousel, dialog, card, …) may be provided by up to **three tiers**, and they
-**compose** rather than compete: (1) CSS framework classes, (2) a `<wc-*>` web component,
-(3) a platform wrapper that generates the markup — an Astro component or a Bricks element.
-**Run `vitops docs components`** for the full table — which tiers each pattern has, and the
-exact call to write.
+A pattern can have CSS classes (tier 1), a `<wc-*>` web component (tier 2) and a platform
+wrapper that emits the markup (tier 3: an Astro component, or an EmDash block over it).
 
-**Astro and Bricks are the same tier, not tiers 3 and 4.** Both are HTML generators built on
-the classes and elements of tiers 1 and 2 — siblings chosen by which platform you are on. No
-project uses both, and neither outranks the other.
-
-Three things to know before you write markup:
-
-- **Prefer the highest tier your stack has, and write only its call.** In Astro that is the
-  Astro component; in Bricks the element; anywhere else the classes plus the `<wc-*>` tag if
-  one exists. Hand-writing markup a component already emits is the common miss.
-- **Do not compose two tiers yourself.** Where an Astro component wraps a web component it
-  emits that tag _with the accessible fallback inside_, so `<wc-tree><Tree /></wc-tree>`
-  nests two elements on one tree. The doc records which components wrap a tag.
+- **Write only the highest tier your stack has.** Where an Astro component wraps a web component
+  it emits that tag with the accessible fallback inside, so `<wc-tree><Tree /></wc-tree>` nests
+  two elements on one tree.
 - **A `<wc-*>` element enhances markup you supply; it never renders from empty.** The slotted
-  HTML is the no-JS fallback and must be semantic and usable on its own. If you find yourself
-  wanting a component that renders from nothing, that pattern is in the wrong tier.
+  HTML is the no-JS fallback and must be semantic and usable on its own.
 
 ## Astro rendering mode
 
-Nothing vitops emits needs a server — the CSS, favicons and web-component bundles are
-build-time artifacts, and the components progressively enhance markup that is already
-complete in the HTML. So the default is static, and the rule differs by project kind:
-
-- **A plain Astro site:** keep `output: 'static'` and add `export const prerender = false`
-  only on the individual routes that genuinely need per-request work (a form `POST` handler,
-  an auth-gated page, per-visitor content). Don't switch the whole site to `output: 'server'`
-  for a couple of dynamic routes.
-- **An EmDash site:** `output: 'server'` with **route caching and no prerendering.** Public pages
-  render on demand and are cached at the edge; each route passes its EmDash `cacheHint` to
-  `setPageCache()` (`@getvitops/emdash/astro`), and a publish purges the tags it changed, so it is
-  live on the next request with no rebuild. Don't put `export const prerender = true` or
-  `getStaticPaths()` on a public route: that freezes widget areas, the design-system override and
-  content at build time. `vitopsHosting()` supplies the adapter and the cache.
-
-Note `@astrojs/sitemap` lists prerendered routes only, so an on-demand route is missing from it.
-(EmDash serves its own sitemap from the database.)
-
-## CSS an editor can set from the CMS
-
-On an EmDash site an editor can restyle without a build, so prefer these over a code change, in
-order: **(0) a token override**: the `style` field on a block takes custom properties
-(`--p-card: 2rem`), and the design-system editor sets site-wide values; **(2) an HTML block**: Tier 1
-classes, shipped `wc-*` elements, inline `svg`, and its CSS tab (unscoped, so prefix selectors with
-the section's `anchor`). Neither needs a deploy. Site CSS in `src/site.css` is for what needs server
-data or logic. The `emdash-custom-blocks` skill has the full ladder.
+Nothing vitops emits needs a server. On a plain Astro site keep `output: 'static'` and add
+`export const prerender = false` only on routes that need per-request work. An EmDash site
+renders on demand with route caching instead (the `vitops-emdash-pages` skill).
 
 ## Fonts: vitops names them, it does not load them
 
@@ -243,54 +146,6 @@ correct — but it gives up subsetting control, preload, and the `size-adjust` /
 `ascent-override` fallback metrics, which is a real CLS regression. Reach for it only
 where no provider covers the family.
 
-- `vitops legal` — render the site's privacy policy, terms of service and cookie notice
-  from a **site config** (not a `design-system.json`). `--format md|html|portable-text`
-  covers Astro content collections, WordPress/Bricks fragments and EmDash respectively;
-  `--out <dir>` writes files, otherwise it prints to stdout.
-  The documents are **derived from the config**: the analytics provider it names is the
-  one whose ID is set, the personal information it lists is what the configured forms
-  collect, the countries it names come from the providers in use. So the fix for a wrong
-  policy is a corrected config, never hand-editing the output — the next build overwrites
-  it. Declare processors the config cannot imply (payment, CRM, mail) under
-  `legal.privacyPolicy.processors`. On each one, **where it stores data and whose law reaches
-  it are separate facts**: `storage: [{ country, scope? }]` is residency, `operatorCountry` is
-  the jurisdiction that can compel access, and `country` is shorthand for both — so a Canadian
-  region run by a US company is `storage: [{ country: "Canada" }]` with
-  `operatorCountry: "the United States"`, not one string. Combining `country` with either is
-  rejected.
-  Generated from config, not legal advice — always tell the user to have it reviewed
-  before publishing.
-- `vitops search notify` — tell search engines a deploy happened, from a **site config**'s
-  `seo.indexing` block. Run `--dry` first: it prints the full plan and makes no requests.
-  **Be accurate about what this does, because the obvious assumption is wrong.** Google
-  has no API that requests indexing — the Search Console button is not exposed anywhere,
-  URL Inspection is read-only, and the sitemap ping endpoint was removed in 2023. So:
-  it resubmits the sitemap through the Search Console API, pings **IndexNow**
-  (Bing, Yandex, Naver, Seznam, Yep — _not_ Google), and `--check` verifies afterwards
-  whether Google actually indexed `seo.indexing.priorityUrls`, exiting non-zero if not.
-  Never tell a user this makes Google re-index faster; it automates the sanctioned steps
-  and makes the result visible.
-  Two things decide whether it works at all: the sitemap needs real per-page `<lastmod>`
-  (plain Astro: wire `gitLastmod()` from `@getvitops/astro` into the `sitemap` option; an
-  **EmDash** site dates CMS entries itself, and `vitops({ sitemap })` writes a git-dated
-  `pages-sitemap.xml` for `src/pages` routes only — never override EmDash's `/sitemap.xml`.
-  Without dates only added/removed pages are detectable, never an edit), and `.vitops/` must persist
-  between runs or every run submits everything. Google's **Indexing API is deliberately
-  not wired**: it is scoped to `JobPosting`/`BroadcastEvent`, and using it for ordinary
-  pages violates its terms — don't suggest it as a workaround.
-- `vitops search setup` — onboard the domains in a **site config**'s `site.searchConsole`
-  block into Google Search Console as domain properties. For each domain it ensures the
-  apex verification TXT in Cloudflare, verifies ownership (DNS_TXT, retried with backoff
-  while DNS propagates — a still-unverified domain is reported PENDING, not failed), adds
-  the `sc-domain:` property, and adds any `delegatedOwners` to the web resource. Idempotent:
-  a re-run of an onboarded domain is a no-op, and `--check` reports drift without mutating.
-  DNS is only ever created, never edited or deleted. Credentials come from the environment
-  (`CLOUDFLARE_API_TOKEN`, and `VITOPS_GOOGLE_CLIENT_ID`/`_CLIENT_SECRET`/`_REFRESH_TOKEN`),
-  never the config. Granting a Google Group **Full-User** access has no API — it is surfaced
-  as a reminder, not automated; don't tell a user the tool did it.
-- `vitops agents` — (re-)link this skill into `.agents/skills/` + `.claude/skills/` and
-  refresh the AGENTS.md pointer block. The links point into the installed package and
-  survive version bumps; re-run only if they were deleted.
-
-Consent gating of third-party tags: the `vitops-consent` skill. Ad pixels and conversions: `vitops-ads`.
-A bug, deprecation or missing pattern in the toolchain itself: `vitops-report-issue` (drafts a redacted report; never file without the person's yes).
+Consent gating: `vitops-consent`. Ad pixels and conversions: `vitops-ads`. Legal documents:
+`vitops-privacy`. Search Console and deploy notification: `vitops-search`. A bug or missing
+pattern in the toolchain itself: `vitops-report-issue`.

@@ -16,7 +16,7 @@ const organizationName = resolveOrganizationName(config) ?? 'My EmDash Site';
 
 // One sender for everything this site emails: form notifications read
 // site.notifications.email.from, and so do magic-link sign-in and invites below.
-// `vitops setup all` writes it (noreply@send.<your-domain>) and onboards that domain.
+// `vitops setup` writes it (noreply@send.<your-domain>) and onboards that domain.
 const senderEmail =
   typeof config.site?.notifications?.email === 'object'
     ? config.site.notifications.email.from
@@ -104,7 +104,7 @@ export default defineConfig({
       // not set here: it would also pin the passkey origin to whatever address
       // vitops.json names.
       // `from` is site.notifications.email.from in vitops.json, and must be on a
-      // domain onboarded with Cloudflare Email Sending (`vitops setup all`, or
+      // domain onboarded with Cloudflare Email Sending (`vitops setup`, or
       // `vitops email setup`) — usually the `send.` subdomain, not the apex (see
       // AGENTS.md's "Sender-domain onboarding"). Without it, magic link answers
       // "Email is not configured".

@@ -1,5 +1,5 @@
 /**
- * `vitops setup repo|hosting` — GitHub repo/branch policy and Cloudflare dev
+ * `vitops repo setup|hosting` — GitHub repo/branch policy and Cloudflare dev
  * resources for a scaffolded project.
  *
  * A separate subpath (`@getvitops/utils/hosting`), matching `./onboarding` and

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { sanitizeBlockCss, sanitizeInlineHtml } from './html.ts';
+import { TIERS } from '@getvitops/generator';
 
 describe('sanitizeInlineHtml: what it keeps', () => {
   it('keeps the framework’s custom elements and their options', () => {
@@ -141,4 +142,15 @@ describe('sanitizeBlockCss', () => {
     expect(result.css).toBeUndefined();
     expect(result.rejected).toBeTruthy();
   });
+});
+
+describe('TIERS html snippets', () => {
+  // `vitops docs pattern` hands these out for rung 2 (an HTML block). A snippet the sanitizer
+  // rewrites would be one an agent copies faithfully and an editor then sees change on save.
+  it.each(Object.entries(TIERS).filter(([, e]) => e.html))(
+    '%s survives the HTML block sanitizer unchanged',
+    (_name, entry) => {
+      expect(sanitizeInlineHtml(entry.html!)).toBe(entry.html);
+    },
+  );
 });

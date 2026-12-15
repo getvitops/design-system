@@ -132,7 +132,7 @@ export const DeploymentSchema = z.optional(
     type: z.optional(z.string()),
     repo: desc(
       z.optional(z.string()),
-      "`owner/name` of this site's GitHub repository. Read by the EmDash design-system-editor plugin route to auto-commit a client's admin edit back to `branch` — see AGENTS.md's \"EmDash plugin as the design-system editing surface\" section. Absent means that sync is skipped (the live override still applies); nothing else in this toolchain reads it today.",
+      "`owner/name` of this site's GitHub repository. Read by the EmDash design-system-editor plugin route to auto-commit a client's admin edit back to `branch`. Absent means that sync is skipped (the live override still applies); nothing else in this toolchain reads it today.",
     ),
     branch: desc(
       z.optional(z.string()),

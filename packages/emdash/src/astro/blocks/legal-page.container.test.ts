@@ -1,6 +1,6 @@
 /**
  * `<LegalPage>` through Astro's container API: what a visitor sees for each review state, and what
- * `vitops audit` / `setup domain --check` read back from `data-legal-review`.
+ * `vitops audit` / `domain check` read back from `data-legal-review`.
  */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vite-plus/test';

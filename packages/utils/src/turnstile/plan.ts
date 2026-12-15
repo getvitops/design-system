@@ -1,5 +1,5 @@
 /**
- * Every decision `vitops setup turnstile` makes, as one pure function.
+ * Every decision `vitops turnstile setup` makes, as one pure function.
  *
  * Pure in the load-bearing sense: no `fetch`, no `fs`, no clock, no stdin. The
  * executor (`cloudflare.ts`) lists the account's widgets and creates the missing one;

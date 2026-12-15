@@ -28,30 +28,29 @@ Claude Code is selected), records them in `skills-lock.json`, and relinks on eve
 
 `experimental_sync` is a preview command and may change; pin the `skills` version.
 
-`skills experimental_sync` only links the skills. `vitops agents sync` (the scaffold's `prepare` runs both) writes the managed pointer block into the site's `AGENTS.md`, copying each skill's `description`, so a skill's description is what an agent reads first: keep it current.
+`skills experimental_sync` only links the skills. `vitops agents sync` (the scaffold's `prepare` runs both) links the `skills/` folder of every installed `@getvitops/*` package, removes links whose target is gone, and writes the managed block into the site's `AGENTS.md`. That block holds the one rule every page needs (the two rungs for the site's stack), not a skill list: harnesses discover `.agents/skills/` and `.claude/skills/` themselves, so a skill's `description` is what an agent reads first. Keep it current.
 
-A skill the site installed or wrote itself is never replaced, so a site can override one by name. The `vitops-` and `emdash-` prefixes are reserved for toolkit skills (the templates gitignore them by prefix), so name a site's own skill without them.
+A skill the site installed or wrote itself is never replaced, so a site can override one by name. The `vitops-` prefix is reserved for toolkit skills (the templates gitignore it), so name a site's own skill without it.
 
 ## Skills
 
-Names carry scope: `emdash-*` only apply to an EmDash site, `vitops-*` to any site built with the toolchain. `vitops agents sync` lists only the ones that apply.
+Every skill here applies to any site built with the toolchain. The EmDash skills (`vitops-emdash-pages`, `vitops-emdash-contact-form`, `vitops-emdash-content-and-deploys`) ship in `@getvitops/emdash`'s `skills/` folder instead, so only a site that installs the EmDash plugin gets them, and they version with the blocks they describe.
 
-| Skill                        | Use it for                                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| `emdash-custom-blocks`       | How to build a section without blocking the editor: token override, compose, HTML block, code  |
-| `emdash-content-and-deploys` | Where content vs code is the truth, on-demand rendering, edge caching and purging              |
-| `emdash-contact-form`        | The `/api/track` route, no-JS behaviour, spam protection, privacy inventory                    |
-| `vitops-csp`                 | The Report-Only CSP and what to check before enforcing it                                      |
-| `vitops-ads`                 | Ad pixels, conversions, attribution and call-tracking numbers (`site.ads`)                     |
-| `vitops-see-the-page`        | Looking at a rendered page with `playwright-cli`                                               |
-| `vitops-report-issue`        | Reporting a toolchain bug, deprecation or gap to the public tracker, redacted and confirmed    |
-| `vitops-compliance`          | Intake and routing: which accessibility, privacy and language obligations a client may have    |
-| `vitops-accessibility`       | Everyday accessibility practice plus dated AODA / federal / Quebec / EU topic files            |
-| `vitops-privacy`             | CASL, PIPEDA, Quebec Law 25, other provinces and GDPR, tied to the consent gate and legal docs |
-| `emdash-building-pages`      | Authoring pages from `vitops_*` blocks: nesting, page opener, escape hatches, `site.chrome`    |
-| `vitops-ux-laws`             | Judging whether a design is good, or deciding what the system doesn't cover, via Laws of UX    |
+| Skill                  | Use it for                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `vitops-design-system` | Layout foundations, tokens and the `vitops docs pattern` / `docs tokens` lookups, any stack |
+| `vitops-csp`           | The Report-Only CSP and what to check before enforcing it                                   |
+| `vitops-consent`       | Gating a third-party tag, cookie, embed or `localStorage` write behind the consent banner   |
+| `vitops-ads`           | Ad pixels, conversions, attribution and call-tracking numbers (`site.ads`)                  |
+| `vitops-search`        | Search Console onboarding and `vitops search notify` after a deploy                         |
+| `vitops-see-the-page`  | Looking at a rendered page with `playwright-cli`                                            |
+| `vitops-report-issue`  | Reporting a toolchain bug, deprecation or gap to the public tracker, redacted and confirmed |
+| `vitops-compliance`    | Intake and routing: which accessibility, privacy and language obligations a client may have |
+| `vitops-accessibility` | Everyday accessibility practice plus dated AODA / federal / Quebec / EU topic files         |
+| `vitops-privacy`       | CASL, PIPEDA, Quebec Law 25, other provinces and GDPR, plus rendering the legal documents   |
+| `vitops-ux-laws`       | Judging whether a design is good, or deciding what the system doesn't cover, via Laws of UX |
 
-The `vitops-design-system` skill still ships with `@getvitops/cli` and is linked by `vitops agents`.
+`@getvitops/cli` keeps a copy of `vitops-design-system` in its `skill/` folder until 10.0, for sites that do not install this package; `agents.test.ts` fails if the two drift.
 
 ### Law skills are dated, not authoritative
 

@@ -4,7 +4,7 @@
 `/api/track` route report each conversion to the ad platform itself, instead of the browser tag. It
 survives ad blockers and lost cookies, and it can match a lead by a hashed email or phone.
 
-Only Google and Meta can do this. `vitops ads lint` fails `reporting: "server"` on any other platform.
+Only Google and Meta can do this. `vitops ads check` fails `reporting: "server"` on any other platform.
 
 ## Consent rules (not configurable)
 

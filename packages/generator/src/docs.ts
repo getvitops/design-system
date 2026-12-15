@@ -2709,7 +2709,7 @@ On EmDash the banner is replaced by a **review state**, kept per document by the
 config so the document reads differently and the hash no longer matches, so the page is not
 "reviewed" any more. The button sends the hash of the text it showed, and the server refuses (409) if
 the document changed in the meantime. \`vitops audit\` reports each page's state, and
-\`vitops setup domain --check\` reads it from the live site; both warn and neither fails.
+\`vitops domain setup --check\` reads it from the live site; both warn and neither fails.
 `;
 }
 

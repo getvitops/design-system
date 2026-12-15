@@ -1,0 +1,135 @@
+---
+/**
+ * `<FilteredList items={[{ label: 'Lawn care', href: '/services/lawn', description: '…' }]} />`
+ *
+ * A searchable list on the framework's `.filtered-list` pattern. The filter is a GET form
+ * (`role="search"`), and the list is filtered on the server from the query string (`?q=`), so it
+ * works with no JS and the filtered view is a link that can be shared. That needs the page to be
+ * rendered on demand (the EmDash default); on a prerendered page the query string is not seen at
+ * build time and the whole list shows.
+ *
+ * Matching is a case- and accent-insensitive substring test on the label and description; the
+ * matched run is marked with `.filtered-list__match`.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+
+export interface FilteredListItem {
+  label: string;
+  href?: string;
+  description?: string;
+}
+
+export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
+  items: FilteredListItem[];
+  /** Query-string parameter the filter reads and writes (default `q`). */
+  param?: string;
+  /** Accessible name of the search box. Default "Filter". */
+  label?: string;
+  placeholder?: string;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  items,
+  param = 'q',
+  label = ui(locale, 'filterLabel'),
+  placeholder,
+  class: className,
+  ...rest
+} = Astro.props;
+
+const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+// A prerendered page has no search params; reading them there throws in some Astro versions.
+let query = '';
+try {
+  query = (Astro.url.searchParams.get(param) ?? '').trim().slice(0, 100);
+} catch {
+  query = '';
+}
+const needle = fold(query);
+
+/** Split `text` around the first match, by folded index (folding keeps one char per char here). */
+function parts(text: string): [string, string, string] | undefined {
+  if (!needle) return undefined;
+  const at = fold(text).indexOf(needle);
+  return at < 0
+    ? undefined
+    : [text.slice(0, at), text.slice(at, at + needle.length), text.slice(at + needle.length)];
+}
+
+const shown = needle
+  ? items.filter((i) => fold(`${i.label} ${i.description ?? ''}`).includes(needle))
+  : items;
+const clear = new URL(Astro.url);
+clear.searchParams.delete(param);
+const inputId = `filtered-list-${param}`;
+---
+
+<div {...rest} class:list={['filtered-list', className]}>
+  <form method="get" role="search" class="cluster">
+    <div class="filtered-list__search">
+      <svg
+        class="filtered-list__search-icon"
+        viewBox="0 0 16 16"
+        width="1em"
+        height="1em"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="2"></circle>
+        <path
+          d="M10.5 10.5L14 14"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+      <input
+        id={inputId}
+        class="filtered-list__input"
+        type="search"
+        name={param}
+        value={query}
+        aria-label={label}
+        placeholder={placeholder}
+      />
+    </div>
+    <button type="submit" class="btn">
+      {ui(locale, 'filterSubmit')}
+    </button>
+    {query && (
+      <a class="link" href={`${clear.pathname}${clear.search}`}>
+        {ui(locale, 'filterClear')}
+      </a>
+    )}
+  </form>
+  {shown.length > 0 ? (
+    <ul class="filtered-list__results navlist" role="list">
+      {shown.map((item) => {
+        const m = parts(item.label);
+        const text = m ? (
+          <>
+            {m[0]}
+            <mark class="filtered-list__match">{m[1]}</mark>
+            {m[2]}
+          </>
+        ) : (
+          item.label
+        );
+        return (
+          <li>
+            {item.href ? <a href={item.href}>{text}</a> : <span>{text}</span>}
+            {item.description && <p>{item.description}</p>}
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <p class="filtered-list__empty" role="status">
+      {ui(locale, 'filterNone', { query })}
+    </p>
+  )}
+</div>

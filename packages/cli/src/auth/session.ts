@@ -57,7 +57,7 @@ export async function openCloudflareSession(
   const boot = env['VITOPS_CF_BOOTSTRAP_TOKEN'] || undefined;
   const existing = env['CLOUDFLARE_API_TOKEN'] || undefined;
 
-  // `setup all` mints once and its child steps inherit that token: they must not mint again.
+  // `vitops setup` mints once and its child steps inherit that token: they must not mint again.
   if (!boot || env[SESSION_ACTIVE])
     return existing
       ? {
@@ -174,7 +174,7 @@ export async function withCloudflareSession<T>(
  * Narrower than the session token and with no expiry, because CI keeps it. Its zone-scoped
  * permissions are pinned to the zones the site's hostnames resolve to *right now*: when the
  * client's zone is not in the account yet there is nothing to pin, those permissions are left off
- * and reported in `deferredScopes`, and `vitops setup hosting --refresh-token` mints the full set
+ * and reported in `deferredScopes`, and `vitops hosting setup --refresh-token` mints the full set
  * once the zone exists. A deploy to `workers.dev` needs none of them.
  */
 export async function mintCiToken(opts: {

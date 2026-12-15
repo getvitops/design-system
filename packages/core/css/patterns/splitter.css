@@ -221,3 +221,64 @@
 :where(wc-split-panel, wc-image-compare) {
   display: block;
 }
+
+/*
+ * The no-JS before/after switch, for `<wc-image-compare>` markup that carries one (the EmDash
+ * block always does). Without it the fallback stacks the two images, twice the height of the
+ * upgraded slider, so the page shifted when the element registered. With it both images share
+ * one grid cell, the upgraded footprint, and two radios choose which is visible: keyboard, touch
+ * and screen readers get a real, labelled choice, and the hidden image (`visibility`) leaves the
+ * accessibility tree. The labels are the server-rendered text the slider also uses, so they are
+ * translated or editor-written with no JS. `:not(:defined)` limits this to before (or without)
+ * the upgrade; after it, the switch is unslotted and the shadow root never renders it.
+ * TODO(support): `:has()` is Baseline widely available but still short of the usage line; the
+ * gate keeps an engine without it on the stacked fallback. Drop it once usage clears ~95%.
+ */
+@supports selector(:has(*)) {
+  wc-image-compare:not(:defined):has(> .image-compare__switch) {
+    display: grid;
+
+    > * {
+      grid-area: 1 / 1;
+    }
+
+    > [slot] {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
+
+    &:has(> .image-compare__switch [value='before']:checked) > [slot='after'],
+    &:has(> .image-compare__switch [value='after']:checked) > [slot='before'] {
+      visibility: hidden;
+    }
+  }
+
+  .image-compare__switch {
+    z-index: 1;
+    align-self: end;
+    justify-self: start;
+    display: flex;
+    gap: var(--space-2xs);
+    margin: var(--space-s);
+    padding: var(--space-2xs) var(--space-s);
+    border-radius: 999px;
+    background: var(--color-bg-surface);
+    color: var(--color-text-surface);
+    box-shadow: var(--shadow-sm);
+    font-size: 0.875rem;
+
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35em;
+      cursor: pointer;
+    }
+  }
+}
+
+@supports not selector(:has(*)) {
+  .image-compare__switch {
+    display: none;
+  }
+}

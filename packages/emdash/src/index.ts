@@ -61,6 +61,8 @@ export { BLOCKS } from './blocks.ts';
 export { DEVELOPER_ONLY_FIELDS, forClient, selectBlocks } from './blocks.ts';
 export { renderBlocksDoc } from './blocks-doc.ts';
 export { checkSeedBlocks } from './seed-check.ts';
+export { lintContent, HTML_BLOCK } from './content-lint.ts';
+export type { ContentIssue, ContentVocabulary } from './content-lint.ts';
 export type { SeedProblem } from './seed-check.ts';
 export { formTemplateFromBlock } from './form-template.ts';
 export type { FormTemplate, FormTemplateField } from './form-template.ts';

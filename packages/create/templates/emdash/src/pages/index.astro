@@ -12,7 +12,7 @@ import Layout from '../layouts/Layout.astro';
 
 // Rendered on demand and cached at the edge (route rules in astro.config.mjs, from vitopsHosting()).
 // Passing the query's `cacheHint` tags the response, so publishing `home` in the admin purges this
-// page and the next request shows the edit — no rebuild (.agents/skills/emdash-content-and-deploys).
+// page and the next request shows the edit — no rebuild (.agents/skills/vitops-emdash-content-and-deploys).
 // The Vitops blocks from @getvitops/emdash render automatically — EmDash merges the plugin's block
 // components into <PortableText>; <VitopsContent> is <PortableText> that also turns a `vitops_band`
 // block into a section around what follows it.

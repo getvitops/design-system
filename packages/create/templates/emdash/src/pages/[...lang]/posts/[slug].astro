@@ -95,17 +95,17 @@ const canonical = fallbackLocale
   /* The header's parts sit close together (not the rhythm's heading spacing), with room before the
      body. */
   .post__header > * {
-    margin-block: 0 0.5rem;
+    margin-block: 0 var(--space-2xs);
   }
   .post__header {
-    margin-block-end: var(--space-l, 2rem);
+    margin-block-end: var(--space-2xl);
   }
   .post__meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
+    gap: var(--space-2xs) var(--space-m);
   }
   .post__image {
-    margin-block: var(--space-l, 2rem);
+    margin-block: var(--space-2xl);
   }
 </style>

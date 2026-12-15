@@ -105,7 +105,7 @@ export function renderBlocksDoc(blocks: readonly PortableTextBlockDef[] = BLOCKS
     'reserves (`event`, `website`, `honeypot`, `_honeypot`, `cf-turnstile-response`) are renamed.',
     'It emails `site.notifications.email` and writes `site.crm` when set; with neither, the route refuses',
     'the post rather than accept a message nobody receives. Add the spam check with',
-    '`vitops setup turnstile`: once `site.security.turnstile.siteKey` is set the block renders',
+    '`vitops turnstile setup`: once `site.security.turnstile.siteKey` is set the block renders',
     '`<wc-turnstile>`, which loads Cloudflare Turnstile only when the visitor first uses the form',
     '(category `necessary`, so it is not behind the consent banner). The secret lives in the',
     '`VITOPS_TURNSTILE_SECRET` Worker secret, never in `vitops.json`. Use one form per page.',

@@ -65,7 +65,7 @@ not approved. Machine-translated legal or commercial copy is a client decision, 
 ## Toolchain
 
 - `site.locales` (keyed by BCP 47 tag, e.g. `"en"`, `"fr"`) and `site.defaultLocale` (must be one
-  of its keys) in `packages/generator/src/config.ts` record whether a French version is published.
+  of its keys) in the config schema (`vp exec vitops docs config`) record whether a French version is published.
   `fr` listed means French is available; it does not mean the whole site is translated.
 - A client who knowingly publishes without French: record who decided, when and why, as the
   accepted-risk recipe in [SKILL.md](SKILL.md) describes. There is no dedicated language field.

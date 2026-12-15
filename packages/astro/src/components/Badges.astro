@@ -2,7 +2,8 @@
 /**
  * `<Badges items={[{ label: 'New' }, { label: 'Ottawa', icon: 'map-pin', href: '/ottawa' }]} />`
  *
- * A row of short labels on the framework's `.badge` (static) or `.tag` (`kind="tag"`) pattern, in
+ * A row of short labels on the framework's `.badge` (static), `.tag` (`kind="tag"`) or `.status`
+ * (`kind="status"`: a coloured dot before the text, its colour from the item's `role`) pattern, in
  * a `.cluster` list. An item's `class` and `style` carry its own tone (`tone tone--tint` and its
  * `--tone-*` properties), so one row can show a pine label beside an amber one. An `icon` is a
  * sprite glyph drawn before the label (child order, not a modifier), read from
@@ -18,16 +19,20 @@ export interface BadgeItem {
   href?: string | undefined;
   class?: string | undefined;
   style?: string | undefined;
+  /** `kind="status"` only: the dot's role (`success`, `danger`, `warning`, `info`); blank is neutral. */
+  role?: string | undefined;
 }
 
 export interface Props extends Omit<HTMLAttributes<'ul'>, 'slot'> {
   items: BadgeItem[];
-  kind?: 'badge' | 'tag';
+  kind?: 'badge' | 'tag' | 'status';
   spriteBase?: string;
   class?: string;
 }
 
 const { items, kind = 'badge', spriteBase = '/vitops', class: className, ...rest } = Astro.props;
+/** The role variants the generator emits for `.status-dot`. */
+const STATUS_ROLES = new Set(['success', 'danger', 'warning', 'info']);
 const shown = items
   .filter((item) => item.label)
   .map((item) => ({ ...item, icon: /^[a-z0-9-]+$/.test(item.icon ?? '') ? item.icon : '' }));
@@ -44,6 +49,15 @@ const shown = items
             href={item.href || undefined}
             style={item.style || undefined}
           >
+            {kind === 'status' && (
+              <span
+                class:list={[
+                  'status-dot',
+                  STATUS_ROLES.has(item.role ?? '') && `status-dot-${item.role}`,
+                ]}
+                aria-hidden="true"
+              />
+            )}
             {item.icon && (
               <span class="icon" aria-hidden="true">
                 <svg>

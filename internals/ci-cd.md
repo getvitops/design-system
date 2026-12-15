@@ -17,14 +17,14 @@ Two unrelated deploy stories live in this repo, and they must not be confused:
 one **production** worker, with no build in the content path: pages render on demand and are cached
 at the edge, so an EmDash publish is live on the next request. Production starts on its own
 `<name>.<account>.workers.dev` hostname and gets the client's domain at cutover. An optional
-**stage** worker (`vitops setup stage`) is pulled from production onto `stage.<domain>` (or
+**stage** worker (`vitops stage setup`) is pulled from production onto `stage.<domain>` (or
 `<name>-stage.<account>.workers.dev`), with its own D1, R2, `stage` branch and `stage` GitHub
 Environment. There is no `dev` branch, no `promote` and no `backmerge`: production is the truth for
 content and for the schema, and stage is a disposable copy of it.
 
 - **Domains are future targets.** A client's domain often still serves the site we are replacing, so
   `site.environments.<env>.url` records where the environment is _going_ and `defaultUrl` (written by
-  `setup hosting` / `setup stage`) where it _is_. Until `onDomain` is `true` the environment is
+  `hosting setup` / `stage setup`) where it _is_. Until `onDomain` is `true` the environment is
   served from `defaultUrl`: canonical URLs, the sitemap, `robots.txt`, `search notify` and the image
   origin all use it (`environmentOrigin`, `@getvitops/utils/url`), and robots is forced to
   `noindex,nofollow` (`environmentRobots`), so the new site never competes with the live one. A config
@@ -38,7 +38,7 @@ content and for the schema, and stage is a disposable copy of it.
   have a `-dev` worker.
 - **Stage is synced from production, one way, guarded.** `site-sync-stage.yml` is `site-sync-dev.yml`
   with the stage names (`vitops emdash db copy|guard-stage|mark-synced --target stage`).
-  `assertSafeTarget` accepts `*-stage` beside `*-dev` and `*-rehearse-<digits>`, and `setup stage`
+  `assertSafeTarget` accepts `*-stage` beside `*-dev` and `*-rehearse-<digits>`, and `stage setup`
   copies production in only when it just created the (empty) database.
 - **A copy re-points the copied Site URL.** EmDash builds magic-link, invite and recovery links
   from its `site:url` / `emdash:site_url` settings, so a verbatim copy of production sends a stage
@@ -48,9 +48,9 @@ content and for the schema, and stage is a disposable copy of it.
   address, which makes EmDash use the request's own address (`siteUrlSql`). We deliberately don't
   set `emdash({ siteUrl })` instead: it also pins the passkey origin, so a config that lags a domain
   cutover would lock production out. Copies never target production, so this never touches it.
-- **`setup repo` provisions `main` only.** The `production` GitHub Environment is created open;
+- **`repo setup` provisions `main` only.** The `production` GitHub Environment is created open;
   `--require-approval` gates it on the admins (Pro/Team on a private repo, reported when it 403s).
-- **`setup hosting` pins what `emdash migrate` needs:** the D1 `database_id` in `wrangler.jsonc`, and
+- **`hosting setup` pins what `emdash migrate` needs:** the D1 `database_id` in `wrangler.jsonc`, and
   the account's workers.dev hostname as `environments.production.defaultUrl`.
 
 Everything below this block describes the **legacy `dev → main` model**: the static template, and
@@ -65,7 +65,7 @@ check required) and gated by a `production` GitHub Environment whose required re
 are the repo's admin collaborators — so a merge to `main` starts the prod deploy but it
 **pauses for an admin's approval** before it runs. Promotion is manual and one-directional:
 the `promote` workflow opens a `dev → main` PR with auto-merge; nothing pushes to `main`
-directly. `vitops setup repo` (absorbing the old template-local `scripts/init-github.mjs`,
+directly. `vitops repo setup` (absorbing the old template-local `scripts/init-github.mjs`,
 removed in `@getvitops/create` 0.7.0 — see "Client onboarding" above) provisions all of
 this (branch protection, both environments) at scaffold time — see
 `packages/utils/src/hosting/github.ts` for what it sets and what it can't (branch
@@ -201,7 +201,7 @@ edit to the production branch.
 Not built: per-PR preview environments, and a deliberate decision not to align EmDash sites with
 [Cloudflare Workers Previews](https://developers.cloudflare.com/workers/previews/). A Preview shares
 nothing it is not pointed at, so each one needs its own D1 and R2 seeded from production (the
-`setup stage` copy repeated per branch, with cleanup and a new name pattern for the destructive-copy
+`stage setup` copy repeated per branch, with cleanup and a new name pattern for the destructive-copy
 guard); sharing one database does not work either, because EmDash's schema lives in the database
 and a branch's schema change would migrate it under every other branch. A stable stage worker also
 keeps parity that a hostname per branch breaks: the Turnstile widget's hostnames, CRM OAuth
@@ -252,6 +252,6 @@ had run; and the templates declared `neutral`/`surface` as chromatic roles while
 
 **Verifying a change to the reusable workflows**, before running `release-workflows.yml`:
 `vp check` / `vp test run` (covers `templates.test.ts`); scaffold each template fresh in a
-scratch dir and run `vitops setup repo --dry`; push a no-op commit to `dev`
+scratch dir and run `vitops repo setup --dry`; push a no-op commit to `dev`
 and confirm the dev worker updates; run `promote` and confirm the prod job **pauses** for
 approval before publishing.

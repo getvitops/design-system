@@ -2,13 +2,13 @@
  * The site's one on-demand endpoint: contact-form posts (the `vitops_form` block) and the
  * conversion beacons (`<Tracking />`, `tel:`/`mailto:` clicks) all arrive here.
  *
- * Public pages are cached at the edge (see .agents/skills/emdash-content-and-deploys); this route
+ * Public pages are cached at the edge (see .agents/skills/vitops-emdash-content-and-deploys); this route
  * is a POST that must run on each request, so it is never cached. The Cloudflare adapter handles it
  * in the Worker beside the EmDash admin.
  *
  * Credentials are functions of the request, read from the Worker's bindings and never from
  * `vitops.json`:
- *   VITOPS_TURNSTILE_SECRET            created by `vitops setup turnstile`
+ *   VITOPS_TURNSTILE_SECRET            created by `vitops turnstile setup`
  *   EMAIL                              the `send_email` binding in wrangler.jsonc
  *   VITOPS_HUBSPOT_ACCESS_TOKEN        or VITOPS_ZOHO_* / VITOPS_JOBBER_*, when `site.crm` is set
  *   VITOPS_SENDFOX_TOKEN               or VITOPS_ZOHO_CAMPAIGNS_* / VITOPS_GOOGLE_CONTACTS_* /
@@ -210,7 +210,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const turnstileSecret = secret('VITOPS_TURNSTILE_SECRET');
   if (isForm && siteKey && !turnstileSecret) {
     console.error(
-      '[vitops] form post refused: site.security.turnstile.siteKey is set but the VITOPS_TURNSTILE_SECRET Worker secret is not (run `vitops setup turnstile`)',
+      '[vitops] form post refused: site.security.turnstile.siteKey is set but the VITOPS_TURNSTILE_SECRET Worker secret is not (run `vitops turnstile setup`)',
     );
     return Response.redirect(new URL(failed, request.url), 303);
   }

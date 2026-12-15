@@ -56,7 +56,7 @@ export function planDomain(
   if (!state && zoneAbsent)
     return {
       action: 'deferred',
-      detail: `the zone for "${domain}" is not in this Cloudflare account yet — add it, then rerun \`vitops setup all\` (or \`vitops email setup\`)`,
+      detail: `the zone for "${domain}" is not in this Cloudflare account yet — add it, then rerun \`vitops setup\` (or \`vitops email setup\`)`,
     };
 
   if (!state)
@@ -133,7 +133,7 @@ export function blockedDomains(p: EmailPlan): SendingDomainPlan[] {
   return p.domains.filter((d) => d.onboard.action === 'blocked');
 }
 
-/** Every domain waiting on its zone, for `setup all`'s deferred list. */
+/** Every domain waiting on its zone, for `vitops setup`'s deferred list. */
 export function deferredDomains(p: EmailPlan): SendingDomainPlan[] {
   return p.domains.filter((d) => d.onboard.action === 'deferred');
 }

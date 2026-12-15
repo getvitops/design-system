@@ -29,8 +29,11 @@
     "access": "public"
   },
   "dependencies": {
+    "@getvitops/config": "workspace:*",
     "@getvitops/generator": "workspace:*",
-    "@getvitops/utils": "workspace:*"
+    "@getvitops/utils": "workspace:*",
+    "@zod/mini": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {},
   "engines": {

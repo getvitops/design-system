@@ -201,3 +201,14 @@ describe('split ratios', () => {
     expect(defined).toEqual(SPLIT_RATIOS);
   });
 });
+
+describe('class:list', () => {
+  it('extracts the string literals, not the expressions', () => {
+    const src = `<div\n  class:list={['cluster', isOpen && 'bg-navvy', { 'text-primary': on }, size]}\n/>`;
+    expect(extractClasses(src).map((c) => `${c.cls}@${c.line}`)).toEqual([
+      'cluster@2',
+      'bg-navvy@2',
+      'text-primary@2',
+    ]);
+  });
+});

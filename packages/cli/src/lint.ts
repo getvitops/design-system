@@ -272,9 +272,37 @@ export function judge(
 
 const CLASS_ATTR = /(?:class|className|:class)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{`([^`]*)`\})/g;
 
+/**
+ * The string literals inside Astro's `class:list={[…]}`: `'a'`, `cond && 'b'`, `{ 'c': x }`.
+ * Only literals: an identifier is a runtime value this cannot judge, and guessing would cry wolf.
+ */
+function classListLiterals(src: string): { value: string; index: number }[] {
+  const out: { value: string; index: number }[] = [];
+  for (const m of src.matchAll(/class:list\s*=\s*\{/g)) {
+    let depth = 1;
+    let i = (m.index ?? 0) + m[0].length;
+    const start = i;
+    while (i < src.length && depth > 0) {
+      const ch = src[i];
+      if (ch === '{') depth += 1;
+      else if (ch === '}') depth -= 1;
+      i += 1;
+    }
+    const body = src.slice(start, i - 1);
+    for (const lit of body.matchAll(/'([^'\n]*)'|"([^"\n]*)"/g))
+      out.push({ value: lit[1] ?? lit[2] ?? '', index: start + (lit.index ?? 0) });
+  }
+  return out;
+}
+
 /** Extract class tokens from a source file, with line numbers. */
 export function extractClasses(src: string): { cls: string; line: number }[] {
   const out: { cls: string; line: number }[] = [];
+  for (const { value, index } of classListLiterals(src)) {
+    const line = src.slice(0, index).split('\n').length;
+    for (const tok of value.split(/\s+/))
+      if (tok && /^[@\w:[\]().%/-]+$/.test(tok)) out.push({ cls: tok, line });
+  }
   for (const m of src.matchAll(CLASS_ATTR)) {
     const value = m[1] ?? m[2] ?? m[3] ?? '';
     const line = src.slice(0, m.index).split('\n').length;

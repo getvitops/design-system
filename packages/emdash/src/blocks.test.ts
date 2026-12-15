@@ -518,3 +518,31 @@ describe('editorMode', () => {
     expect(ids(own!)).toEqual(['text']);
   });
 });
+
+describe('block field defaults', () => {
+  // A pre-filled English `initial_value` is saved into the block, so a French site's editor got
+  // "Send" or "Read more" and the renderer's locale fallback (`ui(locale, …)`) never ran. Text
+  // that a visitor reads defaults to empty; the renderer supplies the locale's word. Prose starts
+  // with a capital; configuration values (`posts`, `40rem`, `16 / 9`) do not, and stay.
+  it('pre-fill no words into a text field', () => {
+    const offenders: string[] = [];
+    const walk = (fields: readonly unknown[], where: string): void => {
+      for (const f of fields as {
+        type?: string;
+        action_id?: string;
+        initial_value?: unknown;
+        fields?: unknown[];
+      }[]) {
+        if (
+          f.type === 'text_input' &&
+          typeof f.initial_value === 'string' &&
+          /^\p{Lu}\p{L}/u.test(f.initial_value)
+        )
+          offenders.push(`${where}.${f.action_id}: ${f.initial_value}`);
+        if (Array.isArray(f.fields)) walk(f.fields, `${where}.${f.action_id}`);
+      }
+    };
+    for (const block of BLOCKS) walk(block.fields ?? [], block.type);
+    expect(offenders).toEqual([]);
+  });
+});

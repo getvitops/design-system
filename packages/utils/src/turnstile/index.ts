@@ -1,5 +1,5 @@
 /**
- * `vitops setup turnstile` — create a Cloudflare Turnstile widget and record its public site
+ * `vitops turnstile setup` — create a Cloudflare Turnstile widget and record its public site
  * key in `vitops.json`.
  *
  * A separate subpath (`@getvitops/utils/turnstile`), matching `./ads` and `./hosting`. It is
@@ -22,7 +22,7 @@ export type { TurnstileSetup, TurnstileState, WidgetSummary } from './types.ts';
 
 /**
  * The stage worker's hostname, derived from production's (`acme.team.workers.dev` →
- * `acme-stage.team.workers.dev`), so the widget already covers it when `vitops setup stage` runs
+ * `acme-stage.team.workers.dev`), so the widget already covers it when `vitops stage setup` runs
  * later and never needs editing. Only a `workers.dev` hostname has a predictable stage name.
  */
 function stageDefaultUrl(prod: string | undefined): string | undefined {

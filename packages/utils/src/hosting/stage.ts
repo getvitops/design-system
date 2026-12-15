@@ -1,5 +1,5 @@
 /**
- * `vitops setup stage` — the optional second site, pulled from production.
+ * `vitops stage setup` — the optional second site, pulled from production.
  *
  * A prod-first site has one worker. Stage is added only when someone wants somewhere to try a
  * change: its own D1 database and R2 bucket, `stage.<domain>` (or `<name>-stage.<account>.workers.dev`
@@ -83,7 +83,7 @@ export function planStage(setup: StageSetup, state: StageState): StagePlan {
       : {
           action: 'blocked',
           detail:
-            'no production domain or workers.dev subdomain to derive a stage URL from — run `vitops setup hosting` first',
+            'no production domain or workers.dev subdomain to derive a stage URL from — run `vitops hosting setup` first',
         };
 
   const workflows: Record<string, StepPlan> = {};
@@ -94,7 +94,7 @@ export function planStage(setup: StageSetup, state: StageState): StagePlan {
   }
 
   const environment: StepPlan = !state.ghReady
-    ? { action: 'blocked', detail: 'no GitHub repo wired up yet — run `vitops setup repo` first' }
+    ? { action: 'blocked', detail: 'no GitHub repo wired up yet — run `vitops repo setup` first' }
     : state.environmentPresent
       ? { action: 'skip', detail: 'stage environment already exists' }
       : { action: 'create', detail: 'create "stage" environment with no required reviewers' };
@@ -170,7 +170,7 @@ const SYNC_STAGE = `# Sync the stage site from PRODUCTION, without throwing away
 # run only REPORTS drift into the job summary; it never resets stage.
 #
 # Required: the CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets deploy uses, and STAGE_D1_ID
-# (written by \`vitops setup stage\`). For schema replay and the drift report: an EmDash API token
+# (written by \`vitops stage setup\`). For schema replay and the drift report: an EmDash API token
 # per site stored as EMDASH_TOKEN_STAGE and EMDASH_TOKEN_PROD, and the two URLs below.
 name: Sync stage from prod
 

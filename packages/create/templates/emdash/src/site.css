@@ -1,0 +1,12 @@
+/*
+ * The site's own CSS, for what neither a block nor the framework expresses.
+ *
+ * Reach for it last. Page UI comes from the patterns' blocks, tweaked through their `theme`,
+ * `className` and `style` fields; a bespoke section is an HTML block of framework classes; and a
+ * look that should change everywhere is a `vitops.json` change, not a rule here.
+ *
+ * Write it with tokens (`vp exec vitops docs tokens`), never a literal colour or size: `vitops lint`
+ * flags literal colours and variables the design system does not define. Unlayered rules beat the
+ * framework's layers, so put a rule in `@layer vitops.components` when a utility class should still
+ * win over it.
+ */

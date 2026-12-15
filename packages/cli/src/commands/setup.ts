@@ -81,7 +81,7 @@ import {
 import { legalReviewFromHtml, robotsDisagreements } from '@getvitops/utils/audit';
 import { environmentOrigin, environmentRobots, isOnDefaultHost } from '@getvitops/utils/url';
 import { enabledDocs, LEGAL_PATHS, type Config } from '@getvitops/generator';
-import { parse, msg } from '../args.ts';
+import type { Args } from '../registry/flags.ts';
 import {
   bootstrapToken,
   DEFERRED_EXIT,
@@ -96,23 +96,10 @@ import {
   type DeferredNote,
 } from '../auth/index.ts';
 import { CLOUDFLARE_TOKEN_HINT, loadCloudflareToken } from '../credentials.ts';
-import { fail, loadConfig, projectName, SITE_OPTS } from './shared.ts';
+import { fail, loadConfig, projectName } from './shared.ts';
 
-const SETUP_HELP = `vitops setup <sub> [options]
-
-  vitops setup repo    [--dry] [--check] [--public] [--require-approval]
-  vitops setup hosting [--dry] [--check] [--platform cloudflare|node] [--no-resources]
-  vitops setup stage   [--dry] [--check]   (optional stage worker, pulled from production)
-  vitops setup domain  [--dry] [--check] [--domain <apex>]
-  vitops setup turnstile [--dry] [--check] [--no-write] [--no-secret] [--rotate-secret]
-  vitops setup email   [options]   (forwards to \`vitops email setup --write-from\`)
-  vitops setup crm     [options]   (forwards to \`vitops crm connect\`)
-  vitops setup campaigns [options] (forwards to \`vitops campaigns connect\`)
-  vitops setup search  [options]   (forwards to \`vitops search setup\`)
-  vitops setup ads     [options]   (forwards to \`vitops ads setup\`)
-  vitops setup all     [--dry] [--check] [--public] [--platform <p>]
-
---dry (or --dry-run) prints the plan and stops. --check reports drift/blocked steps and exits
+/** Shared notes for `vitops setup` and every `<tool> setup`: credentials and the dry/check contract. */
+export const SETUP_NOTES = `--dry (or --dry-run) prints the plan and stops. --check reports drift/blocked steps and exits
 non-zero, mutating nothing. A custom-domain cutover is never performed: it is named as a manual
 step; see SETUP.html.
 
@@ -122,7 +109,7 @@ each run mints a one-hour session token with every scope it needs, then revokes 
 token mints the CI token. Without it, an existing CLOUDFLARE_API_TOKEN is used. Also set
 CLOUDFLARE_ACCOUNT_ID when the bootstrap token cannot list accounts.
 
-setup all never stops on a domain you do not control yet: a step that waits for the zone (or the
+vitops setup never stops on a domain you do not control yet: a step that waits for the zone (or the
 first deploy) is reported as deferred with the condition that releases it, the run exits 0, and
 rerunning it picks the step up.`;
 
@@ -194,15 +181,7 @@ async function gatherHostingState(
   };
 }
 
-async function cmdSetupRepo(argv: string[]) {
-  const a = parse(argv, {
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-    public: { type: 'boolean', default: false },
-    'require-approval': { type: 'boolean', default: false },
-    platform: { type: 'string', default: 'cloudflare' },
-    'no-resources': { type: 'boolean', default: false },
-  });
+export async function cmdSetupRepo(a: Args) {
   const platform = a.str('platform');
   if (platform !== 'cloudflare' && platform !== 'node')
     fail(`--platform "${platform}" must be cloudflare or node`);
@@ -321,14 +300,7 @@ async function cmdSetupRepo(argv: string[]) {
   if (results.some((r) => r.status === 'failed')) process.exit(1);
 }
 
-async function cmdSetupHosting(argv: string[]) {
-  const a = parse(argv, {
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-    platform: { type: 'string', default: 'cloudflare' },
-    'no-resources': { type: 'boolean', default: false },
-    'refresh-token': { type: 'boolean', default: false },
-  });
+export async function cmdSetupHosting(a: Args) {
   const platform = a.str('platform');
   if (platform !== 'cloudflare' && platform !== 'node')
     fail(`--platform "${platform}" must be cloudflare or node`);
@@ -460,7 +432,7 @@ async function cmdSetupHosting(argv: string[]) {
     results.push({
       step: 'secrets',
       status: 'blocked',
-      detail: 'no GitHub repo wired up yet — run `vitops setup repo` first',
+      detail: 'no GitHub repo wired up yet — run `vitops repo setup` first',
     });
   }
 
@@ -526,7 +498,7 @@ async function ciTokenStep(opts: {
     results.push({
       step: step_,
       status: 'blocked',
-      detail: 'no GitHub repo wired up yet — run `vitops setup repo` first',
+      detail: 'no GitHub repo wired up yet — run `vitops repo setup` first',
     });
     return;
   }
@@ -572,7 +544,7 @@ async function ciTokenStep(opts: {
   if (deferred.length)
     recordDeferred({
       step: 'hosting: CI token zone scopes',
-      detail: `${deferred.join(', ')} are not on the CI token yet — after the zone is in the account, run \`vitops setup hosting --refresh-token\``,
+      detail: `${deferred.join(', ')} are not on the CI token yet — after the zone is in the account, run \`vitops hosting setup --refresh-token\``,
     });
   for (const m of minted.plan?.missing ?? [])
     console.error(`! permission group "${m}" not found — that scope is not on the CI token`);
@@ -678,13 +650,7 @@ async function reportHostRecords(host: string | undefined): Promise<void> {
   console.log(formatHostConflicts(planHostConflicts(host, listed.records)));
 }
 
-async function cmdSetupDomain(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-    domain: { type: 'string' },
-  });
+export async function cmdSetupDomain(a: Args) {
   const wranglerPath = resolve('wrangler.jsonc');
   if (!existsSync(wranglerPath)) fail('wrangler.jsonc not found — run this from the project root');
   const raw = readFileSync(wranglerPath, 'utf8');
@@ -749,15 +715,7 @@ async function cmdSetupDomain(argv: string[]) {
  * unreadable account is reported in the plan (exit 1), not thrown, and the message says when a
  * bootstrap token means a real run would not use that token at all.
  */
-async function cmdSetupTurnstile(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-    'no-write': { type: 'boolean', default: false },
-    'no-secret': { type: 'boolean', default: false },
-    'rotate-secret': { type: 'boolean', default: false },
-  });
+export async function cmdSetupTurnstile(a: Args) {
   const input = a.path('input');
   const cfg = await loadConfig(input, a.str('site-env'));
   const dry = a.flag('dry');
@@ -912,12 +870,8 @@ async function cmdSetupTurnstile(argv: string[]) {
   if (results.some((r) => r.status === 'failed' || r.status === 'blocked')) process.exit(1);
 }
 
-/** `vitops setup stage` — add the optional stage worker, pulled from production. */
-async function cmdSetupStage(argv: string[]) {
-  const a = parse(argv, {
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-  });
+/** `vitops stage setup` — add the optional stage worker, pulled from production. */
+export async function cmdSetupStage(a: Args) {
   const name = projectName();
   const [wrangler, origin] = await Promise.all([wranglerWhoami(), originRemote()]);
   const nwo = origin ? await ghRepoNwo() : undefined;
@@ -1082,7 +1036,7 @@ async function cmdSetupStage(argv: string[]) {
   }
   console.log(
     '\nNext: create a `stage` branch and push it to deploy the stage worker. Give it its own secrets:\n' +
-      "`vitops setup turnstile --rotate-secret` (an existing widget's secret cannot be read back, so it is\n" +
+      "`vitops turnstile setup --rotate-secret` (an existing widget's secret cannot be read back, so it is\n" +
       'rotated and written to prod and stage; the old one stays valid for two hours) and\n' +
       '`vitops crm connect`. Then, in its EmDash admin, turn on Settings → General → Staging so EmDash\n' +
       'also serves noindex.',
@@ -1090,39 +1044,23 @@ async function cmdSetupStage(argv: string[]) {
   if (results.some((r) => r.status === 'failed')) process.exit(1);
 }
 
-/** Forward to the CLI's own `search setup` / `ads setup` as a child process — see
- * this module's docblock for why (their behaviour must not be re-derived). */
-function forward(sub: 'search' | 'ads', argv: string[]): boolean {
-  try {
-    execFileSync(process.execPath, [process.argv[1]!, sub, 'setup', ...argv], { stdio: 'inherit' });
-    return true;
-  } catch (err) {
-    const e = err as { status?: number };
-    if (e.status != null) return false;
-    fail(msg(err));
-  }
-}
+export type StepStatus = 'done' | 'deferred' | 'skipped' | 'failed';
 
-/** Run another `vitops` subcommand as a child and exit with its code (deferral exits 0 alone). */
-function runChild(argv: string[]): void {
-  const r = spawnSync(process.execPath, [process.argv[1]!, ...argv], { stdio: 'inherit' });
-  if (r.status === 0 || r.status === DEFERRED_EXIT) return;
-  process.exit(r.status ?? 1);
-}
-
-type StepStatus = 'done' | 'deferred' | 'skipped' | 'failed';
-
-interface AllStep {
+/** One step of `vitops setup`, as the registry hands it over. */
+export interface OrchestratedStep {
   name: string;
+  /** The `vitops` argv to run as a child. */
   argv: string[];
   /** Skipped, with this reason, when it has nothing to do for this site. */
   skip?: string | undefined;
 }
 
 /** Which optional steps this site has facts for, from the raw `vitops.json`. */
-function siteFacts(): { crm: boolean; campaigns: boolean; searchConsole: boolean; ads: boolean } {
+export function siteFacts(
+  input = 'vitops.json',
+): Record<'crm' | 'campaigns' | 'searchConsole' | 'ads', boolean> {
   try {
-    const raw = JSON.parse(readFileSync(resolve('vitops.json'), 'utf8')) as {
+    const raw = JSON.parse(readFileSync(resolve(input), 'utf8')) as {
       site?: { crm?: unknown; campaigns?: unknown; searchConsole?: unknown; ads?: unknown };
     };
     return {
@@ -1137,7 +1075,8 @@ function siteFacts(): { crm: boolean; campaigns: boolean; searchConsole: boolean
 }
 
 /**
- * The whole onboarding in one pass: repo, hosting, Turnstile, email, CRM, search, ads, domain.
+ * The whole onboarding in one pass. The steps come from the registry: every `<tool> setup` that
+ * declares a `setupStep`, in its order (`--check` runs each tool's `check` instead).
  *
  * One Cloudflare session covers every step (children inherit its token). Each step is its own
  * process so one failure cannot take down the rest, and a step that only waits for something
@@ -1145,68 +1084,7 @@ function siteFacts(): { crm: boolean; campaigns: boolean; searchConsole: boolean
  * failing, because a new client's domain is often not ours yet. Exit is 1 only when a step
  * failed; deferred and skipped steps exit 0 and a rerun resumes them.
  */
-async function cmdSetupAll(argv: string[]): Promise<void> {
-  const a = parse(argv, {
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-    public: { type: 'boolean', default: false },
-    platform: { type: 'string', default: 'cloudflare' },
-    'no-resources': { type: 'boolean', default: false },
-  });
-  const dryCheck = [...(a.flag('dry') ? ['--dry'] : []), ...(a.flag('check') ? ['--check'] : [])];
-  const hosting = [
-    ...dryCheck,
-    '--platform',
-    a.str('platform'),
-    ...(a.flag('no-resources') ? ['--no-resources'] : []),
-  ];
-  const facts = siteFacts();
-  const steps: AllStep[] = [
-    {
-      name: 'repo',
-      argv: ['setup', 'repo', ...hosting, ...(a.flag('public') ? ['--public'] : [])],
-    },
-    { name: 'hosting', argv: ['setup', 'hosting', ...hosting] },
-    { name: 'turnstile', argv: ['setup', 'turnstile', ...dryCheck] },
-    { name: 'email', argv: ['email', 'setup', '--write-from', '--no-prompt', ...dryCheck] },
-    {
-      name: 'crm',
-      argv: ['crm', 'connect', ...dryCheck],
-      skip: facts.crm
-        ? undefined
-        : 'no site.crm in vitops.json — run `vitops crm connect --provider <p>` to add one',
-    },
-    {
-      name: 'campaigns',
-      argv: ['campaigns', 'connect', ...dryCheck],
-      skip: facts.campaigns
-        ? undefined
-        : 'no site.campaigns in vitops.json — run `vitops campaigns connect --provider <p>` to add one',
-    },
-    {
-      // Creates the Google contact group / Microsoft 365 folder behind each list. A no-op for the
-      // campaign tools, and it creates things, so `--check` never runs it.
-      name: 'campaign-lists',
-      argv: ['campaigns', 'setup', ...(a.flag('dry') ? ['--dry'] : [])],
-      skip: !facts.campaigns
-        ? 'no site.campaigns in vitops.json'
-        : a.flag('check')
-          ? 'creates containers, so --check does not run it'
-          : undefined,
-    },
-    {
-      name: 'search',
-      argv: ['search', 'setup', ...dryCheck],
-      skip: facts.searchConsole ? undefined : 'no site.searchConsole domains configured',
-    },
-    {
-      name: 'ads',
-      argv: ['ads', 'setup', ...dryCheck],
-      skip: facts.ads ? undefined : 'no site.ads platforms configured',
-    },
-    { name: 'domain', argv: ['setup', 'domain', ...dryCheck] },
-  ];
-
+export async function runSetup(a: Args, steps: OrchestratedStep[]): Promise<void> {
   // No session on --dry: a dry run must not create a token, even a short-lived one.
   await withCloudflareSession(
     async (session) => {
@@ -1221,14 +1099,14 @@ async function cmdSetupAll(argv: string[]): Promise<void> {
       const outcome: { name: string; status: StepStatus; detail: string }[] = [];
       try {
         for (const step of steps) {
-          console.log(`\n── ${step.name} ──`);
+          if (!a.flag('json')) console.log(`\n── ${step.name} ──`);
           if (step.skip) {
-            console.log(`· skipped: ${step.skip}`);
+            if (!a.flag('json')) console.log(`· skipped: ${step.skip}`);
             outcome.push({ name: step.name, status: 'skipped', detail: step.skip });
             continue;
           }
           const r = spawnSync(process.execPath, [process.argv[1]!, ...step.argv], {
-            stdio: 'inherit',
+            stdio: a.flag('json') ? ['inherit', 'ignore', 'inherit'] : 'inherit',
             env: { ...process.env, VITOPS_DEFERRED_FILE: deferredFile },
           });
           const code = r.status ?? 1;
@@ -1239,7 +1117,23 @@ async function cmdSetupAll(argv: string[]): Promise<void> {
           });
         }
         const notes: DeferredNote[] = readDeferred(deferredFile);
-        printAllSummary(outcome, notes);
+        if (a.flag('json')) {
+          const ok = !outcome.some((o) => o.status === 'failed');
+          console.log(
+            JSON.stringify(
+              {
+                ok,
+                steps: outcome,
+                deferred: notes,
+                issues: outcome
+                  .filter((o) => o.status === 'failed')
+                  .map((o) => ({ code: 'STEP_FAILED', message: `${o.name}: ${o.detail}` })),
+              },
+              null,
+              2,
+            ),
+          );
+        } else printAllSummary(outcome, notes);
         if (outcome.some((o) => o.status === 'failed')) process.exitCode = 1;
       } finally {
         rmSync(dir, { recursive: true, force: true });
@@ -1261,48 +1155,8 @@ function printAllSummary(
     );
   if (notes.length) {
     console.log(
-      '\nWaiting on something that arrives later (nothing is wrong; rerun `vitops setup all` after):',
+      '\nWaiting on something that arrives later (nothing is wrong; rerun `vitops setup` after):',
     );
     for (const n of notes) console.log(`  … ${n.step}: ${n.detail}`);
-  }
-}
-
-export async function cmdSetup(argv: string[]): Promise<void> {
-  // `--dry-run` is the spelling most people reach for; the flag is `--dry` everywhere else.
-  const [sub, ...rest] = argv.map((a) => (a === '--dry-run' ? '--dry' : a));
-  switch (sub) {
-    case 'repo':
-      return cmdSetupRepo(rest);
-    case 'hosting':
-      return cmdSetupHosting(rest);
-    case 'domain':
-      return cmdSetupDomain(rest);
-    case 'turnstile':
-      return cmdSetupTurnstile(rest);
-    case 'stage':
-      return cmdSetupStage(rest);
-    case 'search':
-      if (!forward('search', rest)) process.exit(1);
-      return;
-    case 'ads':
-      if (!forward('ads', rest)) process.exit(1);
-      return;
-    case 'email':
-      return runChild(['email', 'setup', '--write-from', ...rest]);
-    case 'crm':
-      return runChild(['crm', 'connect', ...rest]);
-    case 'campaigns':
-      return runChild(['campaigns', 'connect', ...rest]);
-    case 'all':
-      return cmdSetupAll(rest);
-    case undefined:
-    case '-h':
-    case '--help':
-      console.log(SETUP_HELP);
-      return;
-    default:
-      fail(
-        `unknown "setup" subcommand "${sub}" (expected: repo | hosting | stage | domain | turnstile | email | crm | campaigns | search | ads | all). Try: vitops --help`,
-      );
   }
 }

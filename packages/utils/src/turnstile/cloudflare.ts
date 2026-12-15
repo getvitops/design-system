@@ -1,5 +1,5 @@
 /**
- * Cloudflare's Turnstile widget API — the one thing `vitops setup turnstile` writes.
+ * Cloudflare's Turnstile widget API — the one thing `vitops turnstile setup` writes.
  *
  * Verified against developers.cloudflare.com (2026-11): list is
  * `GET /accounts/{id}/challenges/widgets` (paged, `per_page` 5 to 1000), create is

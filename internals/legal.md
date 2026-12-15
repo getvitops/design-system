@@ -96,7 +96,7 @@ nothing is stored. Three consequences worth keeping:
 
 Notices, so a pending document is seen: the public page shows a warning callout (and
 `data-legal-review="pending|changed|reviewed"`), the admin has a **Legal pages** page and a dashboard widget
-listing what needs review, and `vitops audit` / `vitops setup domain --check` warn from the served
+listing what needs review, and `vitops audit` / `vitops domain setup --check` warn from the served
 attribute. They only warn: an unreviewed policy is a person's decision, not a build failure.
 
 **Each page has its own meta description, in three layers.** Without one, every legal page inherited the

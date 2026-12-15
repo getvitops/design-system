@@ -53,7 +53,7 @@ get `src/pages/404.astro` with a real 404 status.
 **Pages render on demand and are cached at the edge.** Each public route loads its entry with
 `loadEntry`/`loadEntryPage` (which tag the response with the query's `cacheHint`), so a publish in the admin purges exactly the pages it changed and the
 change is live on the next request — no rebuild. A deploy ships code only. See
-`.agents/skills/emdash-content-and-deploys`. `astro dev` never caches, so test caching against a
+`.agents/skills/vitops-emdash-content-and-deploys`. `astro dev` never caches, so test caching against a
 production build.
 
 The two legal pages are placeholders. To generate real ones from what your site
@@ -90,7 +90,7 @@ One worker, one branch:
   assign the client's domain, then to the domain. Content never needs a deploy:
   pages render on demand and are cached at the edge, so a publish in the EmDash
   admin is live on the next request.
-- **`stage`** is optional. Run `vpr init:stage` (`vitops setup stage`) when you
+- **`stage`** is optional. Run `vpr init:stage` (`vitops stage setup`) when you
   want somewhere to try a change: it creates a second worker with its own D1
   database and R2 bucket (served at `stage.<domain>`, or
   `<name>-stage.<account>.workers.dev`), copies production into it, and adds
@@ -160,7 +160,7 @@ and media in the storage backend (bucket/directory copy).
   then commit `.agents/skills/`, the `.claude/skills/` symlinks and `skills-lock.json`. Update with
   `vp dlx skills update` after an `emdash` bump.
 - **Claude Code on the web**: the SessionStart hook
-  (`.claude/hooks/session-start.sh`) installs Node 24 (matching
+  (`.claude/hooks/session-start.sh`) installs Node 26 (matching
   `devEngines`), activates the pinned pnpm, and installs dependencies in the
   remote container automatically. Point the remote environment at a feature
   branch; merging to `main` deploys production.
@@ -185,20 +185,20 @@ vpr build:css                  # regenerate the CSS manually
 
 ## Project map
 
-| Path                                   | Purpose                                                                                               |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `vitops.json`                          | Org + site config; design tokens/patterns at `designSystem.themes.default` → generated CSS            |
-| `seed/seed.json`                       | First-boot content model + starter content                                                            |
-| `src/worker.ts`                        | Worker entry (fetch + EmDash scheduled handler)                                                       |
-| `src/live.config.ts`                   | Astro live content collections wiring for EmDash                                                      |
-| `src/layouts/Layout.astro`             | Site chrome: EmDash + Vitops head tags, nav from the CMS menu                                         |
-| `src/pages/index.astro`                | Home — rendered on demand from the `home` page entry                                                  |
-| `src/pages/[...slug].astro`            | Any published `pages` entry, by slug, rendered on demand                                              |
-| `src/pages/404.astro`                  | Not-found page, served with a 404 status for any unmatched URL                                        |
-| `public/_headers`                      | Report-Only CSP for the static pages (see `.agents/skills/vitops-csp`)                                |
-| `wrangler.jsonc`                       | Cloudflare bindings (D1/R2) + cron trigger                                                            |
-| `SETUP.html`                           | Client-onboarding checklist — run `vpr sop` first (see "One-time setup")                              |
-| `.github/workflows/`                   | ci (pull requests) and deploy (push to `main`); `vitops setup stage` adds deploy-stage and sync-stage |
-| `.agents/skills/emdash-custom-blocks/` | Agent skill: when (and how) to add a block type — compose, extend, local, upstream                    |
-| `.mcp.json`                            | Astro + EmDash docs MCP servers for coding agents                                                     |
-| `.claude/hooks/`                       | Claude Code web: Node 24 + pnpm setup on session start                                                |
+| Path                                  | Purpose                                                                                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `vitops.json`                         | Org + site config; design tokens/patterns at `designSystem.themes.default` → generated CSS            |
+| `seed/seed.json`                      | First-boot content model + starter content                                                            |
+| `src/worker.ts`                       | Worker entry (fetch + EmDash scheduled handler)                                                       |
+| `src/live.config.ts`                  | Astro live content collections wiring for EmDash                                                      |
+| `src/layouts/Layout.astro`            | Site chrome: EmDash + Vitops head tags, nav from the CMS menu                                         |
+| `src/pages/index.astro`               | Home — rendered on demand from the `home` page entry                                                  |
+| `src/pages/[...slug].astro`           | Any published `pages` entry, by slug, rendered on demand                                              |
+| `src/pages/404.astro`                 | Not-found page, served with a 404 status for any unmatched URL                                        |
+| `public/_headers`                     | Report-Only CSP for the static pages (see `.agents/skills/vitops-csp`)                                |
+| `wrangler.jsonc`                      | Cloudflare bindings (D1/R2) + cron trigger                                                            |
+| `SETUP.html`                          | Client-onboarding checklist — run `vpr sop` first (see "One-time setup")                              |
+| `.github/workflows/`                  | ci (pull requests) and deploy (push to `main`); `vitops stage setup` adds deploy-stage and sync-stage |
+| `.agents/skills/vitops-emdash-pages/` | Agent skill: when (and how) to add a block type — compose, extend, local, upstream                    |
+| `.mcp.json`                           | Astro + EmDash docs MCP servers for coding agents                                                     |
+| `.claude/hooks/`                      | Claude Code web: Node 26 + pnpm setup on session start                                                |

@@ -56,7 +56,7 @@ with every relevant `@getvitops/*` package pre-wired:
   `promote` agent skill (`.agents/skills/promote/`) that opens the
   `dev → main` PR with auto-merge.
 - **AI tooling baked in** — `.mcp.json` with the Astro + EmDash docs MCP
-  servers, and a Claude Code web SessionStart hook that installs Node 24
+  servers, and a Claude Code web SessionStart hook that installs Node 26
   (matching `devEngines`) and the pinned pnpm in the remote container.
 
 The scaffolded README walks through local dev (`pnpm dev` — no Cloudflare

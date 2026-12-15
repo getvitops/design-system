@@ -342,11 +342,11 @@ const EnvironmentSchema = z.strictObject({
   ),
   defaultUrl: desc(
     z.optional(z.url()),
-    "The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops setup hosting`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.",
+    "The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops hosting setup`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.",
   ),
   onDomain: desc(
     z.optional(z.boolean()),
-    'Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops setup domain` flips it at cutover.',
+    'Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops domain setup` flips it at cutover.',
   ),
   api: desc(z.optional(z.url()), 'API origin, when different from `url`.'),
   analytics: desc(z.optional(z.boolean()), 'Whether analytics fire in this environment.'),

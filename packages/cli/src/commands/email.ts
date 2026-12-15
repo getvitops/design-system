@@ -35,11 +35,10 @@ import { normalizeEmailChannel, resolveSender } from '@getvitops/utils/notify';
 import { scanFiles } from '@getvitops/utils';
 import type { Config } from '@getvitops/generator';
 import { patchEmailFrom } from '@getvitops/utils/hosting';
-import { parse } from '../args.ts';
+import type { Args } from '../registry/flags.ts';
 import { exitDeferred, patchJsonConfig, recordDeferred } from '../auth/index.ts';
 import { CLOUDFLARE_TOKEN_HINT, loadCloudflareToken } from '../credentials.ts';
-import { fail, loadConfig, siteConfig, SITE_OPTS } from './shared.ts';
-import { EMAIL_HELP } from '../help.ts';
+import { fail, loadConfig, siteConfig } from './shared.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -136,22 +135,7 @@ async function confirm(question: string): Promise<boolean> {
  * skips. `--dry` prints the plan and mutates nothing (and needs no credential,
  * planning from scratch); `--check` reports drift and exits non-zero.
  */
-async function cmdEmailSetup(argv: string[]) {
-  const a = parse(
-    argv,
-    {
-      ...SITE_OPTS,
-      src: { type: 'string', default: 'src' },
-      dry: { type: 'boolean', default: false },
-      check: { type: 'boolean', default: false },
-      'no-prompt': { type: 'boolean', default: false },
-      timeout: { type: 'string', default: '5' },
-      // Used by `vitops setup all` on a new site: pick noreply@send.<host>, onboard it, record it.
-      'write-from': { type: 'boolean', default: false },
-    },
-    true,
-  );
-
+export async function cmdEmailSetup(a: Args) {
   const cfg = await loadConfig(a.path('input'), a.str('site-env'));
   const explicitDomain = a.positionals[0];
   const dry = a.flag('dry');
@@ -302,14 +286,7 @@ async function cmdEmailSetup(argv: string[]) {
  * Runs with no credential too — it then reports "not checked", exits 0, and a
  * CI job with no CLOUDFLARE_API_TOKEN never fails on the check itself.
  */
-async function cmdEmailCheck(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    src: { type: 'string', default: 'src' },
-    strict: { type: 'boolean', default: false },
-    skip: { type: 'boolean', default: false },
-  });
-
+export async function cmdEmailCheck(a: Args) {
   if (a.flag('skip') || process.env['VITOPS_SKIP_EMAIL_CHECK']) {
     console.log('· vitops email check: skipped (--skip / VITOPS_SKIP_EMAIL_CHECK)');
     return;
@@ -351,22 +328,5 @@ async function cmdEmailCheck(argv: string[]) {
   if (a.flag('strict')) {
     console.error('\n✖ a from domain is not onboarded (--strict)');
     process.exit(1);
-  }
-}
-
-export async function cmdEmail(argv: string[]) {
-  const [sub, ...rest] = argv;
-  switch (sub) {
-    case 'setup':
-      return cmdEmailSetup(rest);
-    case 'check':
-      return cmdEmailCheck(rest);
-    case undefined:
-    case '-h':
-    case '--help':
-      console.log(EMAIL_HELP);
-      return;
-    default:
-      fail(`unknown "email" subcommand "${sub}" (expected: setup | check). Try: vitops --help`);
   }
 }

@@ -35,7 +35,7 @@ pixel pasted into a template is invisible to all four, so don't.
   token and writes it back to `vitops.json`. It never edits or deletes a DNS record, and calls no
   platform API; the final "Verify" click stays manual (it prints a reminder).
 - `vitops ads tags` — prints the inert, gated `<script>` markup for stacks that aren't Astro.
-- `vitops ads lint` — reports gaps nothing shows at runtime: a click ID that isn't captured, tracking
+- `vitops ads check` — reports gaps nothing shows at runtime: a click ID that isn't captured, tracking
   turned off, an undeclared call-tracking processor, `reporting: "server"` on a platform that cannot
   do it. For server reporting it names the Worker secrets to set (it cannot see them). Run it before launch and when adding a platform.
 
@@ -48,7 +48,7 @@ pixel pasted into a template is invisible to all four, so don't.
   can't do, consent timing, double counting, privacy policy, and how to test. Read when the task
   involves phone numbers, `tel:` links or "calls from ads".
 
-See also the `emdash-contact-form` skill (where form conversions land and what the notification says) and the
+See also the `vitops-emdash-contact-form` skill (where form conversions land and what the notification says) and the
 `vitops-csp` skill (origins a new tag needs before the CSP is enforced).
 
 ## Conversion tracking details

@@ -158,6 +158,34 @@ describe('TIERS covers what is on disk', () => {
         expect(e.emdashExempt.length, `TIERS.${name}.emdashExempt is too thin`).toBeGreaterThan(20);
   });
 
+  /**
+   * The EmDash rule is "the pattern's block first, an HTML block only for a bespoke design", which
+   * only holds if every pattern answers "which block?". So every pattern, not only those with a web
+   * component, names its block or says why it has none, and `vitops docs pattern` can always tell
+   * an agent what to use.
+   */
+  it('every pattern has an EmDash block or says why not', () => {
+    const silent = Object.entries(TIERS)
+      .filter(([, e]) => !e.emdash?.length && !e.emdashExempt)
+      .map(([name]) => name);
+    expect(
+      silent,
+      `no \`emdash\` block and no \`emdashExempt\` reason: ${silent.join(', ')}`,
+    ).toEqual([]);
+  });
+
+  it('an `html` snippet belongs to an exempt pattern and uses its own classes', () => {
+    for (const [name, e] of Object.entries(TIERS)) {
+      if (!e.html) continue;
+      expect(e.emdashExempt, `TIERS.${name}.html on a pattern with a block`).toBeTruthy();
+      const used = [...e.html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1]!.split(/\s+/));
+      expect(
+        used.some((c) => e.css.classes.includes(c)),
+        `TIERS.${name}.html uses none of the pattern's classes`,
+      ).toBe(true);
+    }
+  });
+
   it('every pattern-bearing Astro component is in TIERS', () => {
     const pkg = JSON.parse(
       readFileSync(join(ROOT, 'packages', 'astro', 'package.json'), 'utf8'),

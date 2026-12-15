@@ -38,9 +38,11 @@ export {
 // see tiers.ts for why it can't be derived from naming convention.
 export {
   TIERS,
+  TIER_LADDER,
   TIER_NAMES,
   tierPatterns,
   tierTags,
+  type Stack,
   type Tier,
   type TierAstro,
   type TierCss,

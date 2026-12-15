@@ -1,0 +1,91 @@
+---
+/**
+ * `<Dialog id="quote" title="Request a quote" trigger={{ label: 'Get a quote' }}>…</Dialog>`
+ *
+ * A modal on the framework's `.dialog` pattern: a trigger button and a native `<dialog>` with a
+ * header (title and close button), a body and an optional `footer` slot. "Open a form in a modal"
+ * is this with `<ContactForm>` in the body.
+ *
+ * No JS of its own. The trigger is `command="show-modal"` + `commandfor` (Invoker Commands), the
+ * close button `command="close"`, and `closedby="any"` lets Escape and a click on the backdrop
+ * close it; the browser moves focus into the dialog, traps it there and returns it to the trigger.
+ * Without the Invoker Commands API the polyfill in `polyfills.js` supplies it.
+ *
+ * Slot `trigger` to supply your own opener; give it `command="show-modal" commandfor={id}`.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+
+export interface Props extends Omit<HTMLAttributes<'dialog'>, 'slot' | 'title'> {
+  id: string;
+  /** The heading, and the dialog's accessible name. */
+  title: string;
+  /** Heading level for the title (default 2). */
+  level?: 2 | 3 | 4 | 5 | 6;
+  /** The opener. Omit and slot `trigger` to supply your own. `class` defaults to `btn`. */
+  trigger?: { label: string; class?: string };
+  /** Accessible name of the close button. Default "Close". */
+  closeLabel?: string;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  id,
+  title,
+  level = 2,
+  trigger,
+  closeLabel = ui(locale, 'close'),
+  class: className,
+  ...rest
+} = Astro.props;
+const Heading = `h${level}` as 'h2';
+const titleId = `${id}-title`;
+const hasFooter = Astro.slots.has('footer');
+---
+
+<slot name="trigger">
+  {trigger && (
+    <button type="button" class={trigger.class ?? 'btn'} command="show-modal" commandfor={id}>
+      {trigger.label}
+    </button>
+  )}
+</slot>
+
+<dialog
+  {...rest}
+  id={id}
+  closedby="any"
+  aria-labelledby={titleId}
+  class:list={['dialog', className]}
+>
+  <div class="dialog__header">
+    <Heading id={titleId} class="dialog__title">
+      {title}
+    </Heading>
+    <button
+      type="button"
+      class="dialog__close"
+      command="close"
+      commandfor={id}
+      aria-label={closeLabel}
+    >
+      <svg viewBox="0 0 16 16" width="1em" height="1em" fill="none" aria-hidden="true">
+        <path
+          d="M4 4l8 8M12 4l-8 8"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+    </button>
+  </div>
+  <div class="dialog__body">
+    <slot />
+  </div>
+  {hasFooter && (
+    <div class="dialog__footer">
+      <slot name="footer" />
+    </div>
+  )}
+</dialog>

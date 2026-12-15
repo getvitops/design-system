@@ -1,5 +1,5 @@
 ---
-name: emdash-contact-form
+name: vitops-emdash-contact-form
 description: How the contact form works on this site — the on-demand `/api/track` route, no-JS behaviour, where submissions go, spam protection and Turnstile, and the privacy-policy inventory. Use when adding or changing a form, fixing submissions that don't arrive, setting up notifications, CRM or Turnstile, or touching `src/pages/api/track.ts`.
 ---
 
@@ -18,10 +18,10 @@ also answers the conversion beacons.
   its sender domain. A failed CRM write never fails the request; it is stated in the notification
   email, which is the durability floor.
 - **Spam protection:** a honeypot field, the route's origin / size / per-IP rate checks, and
-  Cloudflare Turnstile once `vitops setup turnstile` has put the public key in
+  Cloudflare Turnstile once `vitops turnstile setup` has put the public key in
   `site.security.turnstile.siteKey` and saved the Worker secret `VITOPS_TURNSTILE_SECRET` (never in
   `vitops.json`). With a key set the route fails closed if the secret is missing: a stage worker
-  added after the widget has none until `vitops setup turnstile --rotate-secret` rotates it and
+  added after the widget has none until `vitops turnstile setup --rotate-secret` rotates it and
   writes it to every worker.
   `site.security.turnstile.required` (default `true`) is the one switch: it makes a token-less post a
   refusal, which means the form needs JavaScript, and `<ContactForm>` reads the same value, so a spam
@@ -61,4 +61,4 @@ also answers the conversion beacons.
   or folder and records the id), then `vitops campaigns check`. **A contact list has no unsubscribe
   state**: the client must honour unsubscribe requests by hand, and the notification email says so.
   Microsoft 365 is app-only: restrict the app to the one mailbox or it can read every mailbox in the
-  tenant. Detail: `internals/campaigns.md` in the toolkit repo.
+  tenant. Detail: `vp exec vitops docs config site.campaigns`.

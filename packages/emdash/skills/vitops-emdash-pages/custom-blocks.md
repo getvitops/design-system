@@ -1,22 +1,17 @@
----
-name: emdash-custom-blocks
-description: Decide how to build a section without blocking the editor. Use before creating, renaming or deleting any block type or `src/components/blocks/*` renderer, and when asked to "add a block", "make an editable section" or "add a component the editors can place". Most sections need no new block type and no deploy.
----
-
 # Build a section without blocking the editor
 
 Everything an editor touches is runtime data: content, the design system, widget areas and the
 HTML blocks in a page all change from the CMS and are live on the next request, with no rebuild.
 A new block type is the most expensive way to get a section onto a page: it needs a renderer, so
 it needs a **deploy**, and **a block type cannot be renamed or deleted** once pages use it (see
-"Lifecycle"). So work down this ladder and stop at the first rung that fits.
+"Lifecycle"). So work down this ladder and stop at the first rung that fits. Rungs 1 and 2 are the two rungs in
+`SKILL.md`; 3 and 4 are what comes after them.
 
 ## 1. The ladder
 
-0. **Token override.** The `style` field on an existing block takes CSS custom properties
+1. **The pattern's block, with its escape hatches.** A token override first: the `style` field on an existing block takes CSS custom properties
    (`--p-card: 2rem`), and the design-system editor (`/design-system` in the admin) sets site-wide
-   values. If the change is a colour, a size or a spacing, this is all it is.
-1. **Compose.** The `vitops_*` blocks from `@getvitops/emdash` (cards, carousel, gallery,
+   values. If the change is a colour, a size or a spacing, this is all it is. Then compose: the `vitops_*` blocks from `@getvitops/emdash` (cards, carousel, gallery,
    accordion, details, banner, hero, marquee, image-compare, stats, steps, logos, …) resolve inside
    any block type's `portableText` field, so "a section with a heading, intro and a row of cards"
    is a section whose body holds `vitops_cards`, not a new type. Every block takes `className`
@@ -42,7 +37,7 @@ it needs a **deploy**, and **a block type cannot be renamed or deleted** once pa
    its content is structured data editors maintain field by field, hand-written HTML would drift
    between copies, and its CSS stays small (about 1 KB gzipped: framework CSS ships to every site,
    and on-demand CMS pages are never purged). Otherwise it is an option on an existing block, or a
-   scoped-CSS recipe: see `recipes.md` in the `emdash-building-pages` skill.
+   scoped-CSS recipe: see `recipes.md` next to this file.
 
 A form, a section container, a stats row, a logo grid, a CTA band and a steps list are already
 upstream: compose them (rung 1) rather than rebuilding them.

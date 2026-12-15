@@ -33,12 +33,20 @@ as a starting point, not as the current law.
 
 ## How the toolchain models privacy (pointers)
 
-Read `AGENTS.md` in the toolchain repo (and `vitops docs`) for the detail; do not duplicate it here.
+Read `vp exec vitops docs legal` and `vp exec vitops docs config` for the detail; do not duplicate it here.
 
-- **Config records facts; templates own prose.** `packages/generator/src/legal/` renders the privacy policy,
+- **Config records facts; templates own prose.** `vitops legal` (the generator's legal templates) renders the privacy policy,
   terms and cookie notice (`vitops legal`). The fix for a wrong policy is a corrected config, not a hand edit.
   On EmDash they are served at request time and carry a per-document review state (not reviewed, reviewed,
   changed since review) that an admin sets; never mark one reviewed on the client's behalf.
+- **Rendering them:** `vitops legal --format md|html|portable-text [--out <dir>]` (Astro content,
+  plain HTML, EmDash). The analytics provider named is the one whose ID is set, the personal
+  information listed is what the configured forms collect, and the countries come from the
+  providers in use. Declare what the config cannot imply (payment, CRM, mail) under
+  `legal.privacyPolicy.processors`, where **storage and jurisdiction are separate facts**:
+  `storage: [{ country, scope? }]` is residency, `operatorCountry` is the law that can compel
+  access, and `country` is shorthand for both. A Canadian region run by a US company is
+  `storage: [{ country: "Canada" }]` with `operatorCountry: "the United States"`.
 - **Jurisdictions:** only `ca` (PIPEDA-oriented) and `qc` (Quebec Law 25) exist today. Nothing for the EU, UK or
   other provinces.
 - **Consent gate:** `<wc-consent>`, `data-consent`, inert `type="text/plain"` tags, banner shown only when
@@ -48,7 +56,7 @@ Read `AGENTS.md` in the toolchain repo (and `vitops docs`) for the detail; do no
   `site.legal.privacyPolicy.processors`. A tag that runs but is not in the config is a gap.
 - **Analytics default:** Plausible (no cookies, so usually no banner); Matomo for Canadian-residency clients.
   See the analytics notes before changing either.
-- **Related skills:** `vitops-ads` (pixels, attribution cookie `_ac`), `vitops-consent`, `vitops-csp`.
+- **Related skills:** `vitops-ads` (pixels, attribution cookie `_ac`), `vitops-consent`, `vitops-csp`, `vitops-search`.
 
 ## Topic index
 

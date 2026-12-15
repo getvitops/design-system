@@ -26,12 +26,11 @@ public/vitops/
 # os / editor
 .DS_Store
 
-# agent skills linked from @getvitops/skills by `skills experimental_sync` (see skills-lock.json)
-# (the `vitops-` and `emdash-` prefixes are reserved for toolkit skills)
+# agent skills linked from the installed @getvitops/* packages by `vitops agents sync` and
+# `skills experimental_sync` (the `vitops-` prefix is reserved for toolkit skills; EmDash's own
+# `emdash-*` skills are not ours, so they are not ignored here)
 .agents/skills/vitops-*
-.agents/skills/emdash-*
 .claude/skills/vitops-*
-.claude/skills/emdash-*
 # modern-web-guidance: restored from skills-lock.json by `skills experimental_install` on `prepare`
 .agents/skills/modern-web-guidance
 .claude/skills/modern-web-guidance

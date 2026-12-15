@@ -43,7 +43,7 @@ Know what the policy does not cover before you flip it to enforcing (rename the 
   a new script, and an inline script needs its own `'sha256-…'`; the console report prints the value.
 - **A server island** (`server:defer`) adds an inline loader script and a request to the Worker;
   expect a report for the loader until you hash it. The scaffold uses none: a page that must be
-  fresh per request opts out of the cache instead (`emdash-content-and-deploys`).
+  fresh per request opts out of the cache instead (`vitops-emdash-content-and-deploys`).
 
 Run the site, browse the pages you ship with the console open, fix or allow what is reported, and
 only then enforce.

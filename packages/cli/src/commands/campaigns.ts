@@ -32,7 +32,7 @@ import {
 } from '@getvitops/utils/campaigns';
 import { zohoAccountsHost } from '@getvitops/utils/crm';
 import { listWorkerSecretNames, patchCampaigns } from '@getvitops/utils/hosting';
-import { parse } from '../args.ts';
+import type { Args } from '../registry/flags.ts';
 import {
   describeOutcomes,
   patchJsonConfig,
@@ -46,9 +46,8 @@ import {
   loadZohoCampaignsOAuth,
   loadZohoContactsOAuth,
 } from '../credentials.ts';
-import { CAMPAIGNS_HELP } from '../help.ts';
 import { needEnv, promptSecret, signIn } from './crm.ts';
-import { fail, projectName, siteConfig, SITE_OPTS } from './shared.ts';
+import { fail, projectName, runSelf, siteArgv, siteConfig } from './shared.ts';
 
 /** The Worker secrets each provider's signup reads. Must match the template's `track.ts`. */
 export const CAMPAIGN_SECRETS: Record<CampaignProvider, string[]> = {
@@ -159,8 +158,7 @@ async function fetchLive(campaigns: CampaignsConfig): Promise<LiveList[]> {
   }
 }
 
-async function cmdCampaignsCheck(argv: string[]) {
-  const a = parse(argv, SITE_OPTS);
+async function checkCampaignLists(a: Args) {
   const cfg = await siteConfig(a);
   const campaigns = cfg.site.campaigns;
   if (!campaigns) {
@@ -173,6 +171,13 @@ async function cmdCampaignsCheck(argv: string[]) {
   }
   if (Object.keys(campaigns.lists).length === 0) {
     console.log('· site.campaigns has no lists — nothing to check');
+    return;
+  }
+
+  // A check that cannot run says so and passes (see `crm check`).
+  const lacking = (CAMPAIGN_SECRETS[campaigns.provider] ?? []).filter((n) => !process.env[n]);
+  if (lacking.length) {
+    console.log(`· lists not checked — set ${lacking.join(' / ')} to read the live account`);
     return;
   }
 
@@ -206,8 +211,7 @@ async function cmdCampaignsCheck(argv: string[]) {
  * validation rejects. A list that already has an id is left alone — `check` reports one that no
  * longer exists, and recreating it here would silently orphan whatever the id pointed at.
  */
-async function cmdCampaignsSetup(argv: string[]) {
-  const a = parse(argv, { ...SITE_OPTS, dry: { type: 'boolean', default: false } });
+async function provisionCampaignLists(a: Args, soft: boolean) {
   const input = a.path('input');
   const campaigns = rawCampaigns(input);
   if (!campaigns) {
@@ -244,10 +248,12 @@ async function cmdCampaignsSetup(argv: string[]) {
   try {
     if (provider === 'google-contacts') {
       const oauth = loadGoogleContactsOAuth();
-      if (!oauth)
-        fail(
-          'run `vitops campaigns connect` first, then export the VITOPS_GOOGLE_CONTACTS_* secrets',
-        );
+      if (!oauth) {
+        const why = 'export the VITOPS_GOOGLE_CONTACTS_* secrets to create the contact groups';
+        if (!soft) fail(`run \`vitops campaigns connect\` first, then ${why}`);
+        console.log(`· lists not created — ${why}, then rerun \`vitops campaigns setup\``);
+        return;
+      }
       for (const [key, l] of todo) {
         try {
           const group = await createGoogleContactGroup(oauth, String(l['label'] ?? key));
@@ -260,7 +266,12 @@ async function cmdCampaignsSetup(argv: string[]) {
       }
     } else {
       const app = loadMicrosoft365App();
-      if (!app) fail('export VITOPS_M365_CLIENT_ID / VITOPS_M365_CLIENT_SECRET first');
+      if (!app) {
+        const why = 'export VITOPS_M365_CLIENT_ID / VITOPS_M365_CLIENT_SECRET';
+        if (!soft) fail(`${why} first`);
+        console.log(`· folders not created — ${why}, then rerun \`vitops campaigns setup\``);
+        return;
+      }
       const block = microsoftBlock(campaigns);
       for (const [key, l] of todo) {
         try {
@@ -292,19 +303,41 @@ async function cmdCampaignsSetup(argv: string[]) {
 }
 
 /**
+ * `vitops campaigns check`: the Worker holds the provider's secrets (`campaigns connect --check`)
+ * and every configured list exists in the live account.
+ */
+export async function cmdCampaignsCheck(a: Args) {
+  const secrets = runSelf(['campaigns', 'connect', '--check', ...siteArgv(a)]);
+  await checkCampaignLists(a);
+  if (secrets !== 0) process.exit(1);
+}
+
+/**
+ * `vitops campaigns setup`: connect the account if the Worker lacks its secrets, then create the
+ * contact group or folder behind every list that has no id yet. Replaces `vitops setup`'s separate
+ * connect and list steps.
+ */
+export async function cmdCampaignsSetup(a: Args) {
+  const pass = [
+    ...siteArgv(a),
+    ...(a.opt('provider') ? ['--provider', a.opt('provider')!] : []),
+    ...(a.opt('port') ? ['--port', a.opt('port')!] : []),
+  ];
+  if (a.flag('dry')) runSelf(['campaigns', 'connect', '--dry', ...pass]);
+  else if (runSelf(['campaigns', 'connect', '--check', ...pass]) !== 0) {
+    const code = runSelf(['campaigns', 'connect', ...pass]);
+    if (code !== 0) process.exit(code);
+  }
+  await provisionCampaignLists(a, true);
+}
+
+/**
  * Sign the client's account in and store the credentials as Worker secrets.
  *
  * `--dry` lists what would happen and touches nothing; `--check` reports which of the secrets each
  * worker already holds (names only; values are unreadable) and exits 1 if any is missing.
  */
-async function cmdCampaignsConnect(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    provider: { type: 'string' },
-    port: { type: 'string' },
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-  });
+export async function cmdCampaignsConnect(a: Args) {
   const input = a.path('input');
   const existing = rawCampaigns(input);
   const provider = (a.opt('provider') ?? existing?.['provider']) as CampaignProvider | undefined;
@@ -529,25 +562,4 @@ async function cmdCampaignsConnect(argv: string[]) {
     'The secrets only reach a worker that exists — if one was not deployed yet, rerun after the first deploy.',
   );
   if (failed) process.exit(1);
-}
-
-export async function cmdCampaigns(argv: string[]) {
-  const [sub, ...rest] = argv;
-  switch (sub) {
-    case 'check':
-      return cmdCampaignsCheck(rest);
-    case 'setup':
-      return cmdCampaignsSetup(rest);
-    case 'connect':
-      return cmdCampaignsConnect(rest);
-    case undefined:
-    case '-h':
-    case '--help':
-      console.log(CAMPAIGNS_HELP);
-      return;
-    default:
-      fail(
-        `unknown "campaigns" subcommand "${sub}" (expected: connect | setup | check). Try: vitops --help`,
-      );
-  }
 }

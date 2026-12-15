@@ -1,6 +1,6 @@
 ---
-name: emdash-content-and-deploys
-description: How content, caching and deploys fit together on this EmDash site — where each kind of data is the source of truth, how pages render on demand and are cached, how a publish reaches the live site with no deploy, and refreshing the dev database. Use for any deploy or build problem, stale or missing content, "my publish isn't live", scheduled posts, previews, 404s, cache purging, or refreshing dev from prod.
+name: vitops-emdash-content-and-deploys
+description: How content, caching and deploys fit together on this EmDash site — where each kind of data is the source of truth, how pages render on demand and are cached, how a publish reaches the live site with no deploy, and refreshing the stage database. Use for any deploy or build problem, stale or missing content, "my publish isn't live", scheduled posts, previews, 404s, cache purging, or refreshing stage from production.
 ---
 
 # Content and deploys
@@ -12,20 +12,23 @@ Truth runs a different direction per kind of data.
 (`vitops.json` was `site.json` before the rename. A site that still has the old name fails its
 deploy with the `git mv` to run; rename it and update the imports that name it.)
 
-| Data                                                          | Truth                                        | Moves by                                                                                                                 |
-| ------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Code, Astro pages, `vitops.json`, design system, seed, schema | git (`dev`)                                  | promote `dev → main`                                                                                                     |
-| Content: entries, media, menus, settings                      | **production** D1/R2                         | editors work there; drafts and "Publish changes" are the staging step                                                    |
-| Dev database                                                  | staging site, starts as a copy of production | the `site-sync-dev` workflow (`vitops emdash db`), one way only; keeps dev's schema, refuses to overwrite edited content |
+| Data                                                          | Truth                           | Moves by                                                                                                        |
+| ------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Code, Astro pages, `vitops.json`, design system, seed, schema | git (`main`)                    | a feature branch and a PR into `main`, which deploys production                                                 |
+| Content: entries, media, menus, settings                      | **production** D1/R2            | editors work there; drafts and "Publish changes" are the staging step                                           |
+| Stage database (optional)                                     | a disposable copy of production | `vitops stage setup` creates it; the `site-sync-stage` workflow (`vitops emdash db`) refreshes it, one way only |
 
-The dev site is where code and schema changes are developed against real content. Never promote
-its content back. A sync refuses any target not named `*-dev`, refuses when dev content changed
-since the last sync (`force` discards it; a snapshot is taken first), and replays dev's own
-collections and fields afterwards (additions only). **Promote never touches dev**: it rehearses
-core migrations on a throwaway copy of production (`<db>-rehearse-<run id>`), deletes it, and
-puts a schema diff in the PR. It copies no sessions (they are in KV). Set `EMDASH_PREVIEW_SECRET` on the dev worker, or prod preview
-links would open drafts there. The dev worker's cron trigger is dropped, so scheduled publishing
-can't be exercised on dev.
+Production is the truth for content and for the schema. The optional stage site (`vitops setup
+stage`, on `stage.<domain>` or `<name>-stage.<account>.workers.dev`) is where code and schema
+changes are tried against real content. Never promote its content back. A sync refuses any target
+not named `*-stage` (or `*-dev` on older sites), refuses when stage content changed since the last
+sync (`force` discards it; a snapshot is taken first), and replays stage's own collections and
+fields afterwards (additions only). It copies no sessions (they are in KV). Set
+`EMDASH_PREVIEW_SECRET` on the stage worker, or production preview links would open drafts there.
+The stage worker's cron trigger is dropped, so scheduled publishing can't be exercised on stage.
+
+A site scaffolded before the prod-first layout has a `dev` branch, a `-dev` worker and a `promote`
+workflow instead; the same rules apply with `dev` in place of `stage`.
 
 ## Rendering and freshness: on demand, cached at the edge
 
@@ -45,7 +48,7 @@ deploy ships code only.
   `cacheCloudflare()` on Workers, `memoryCache()` on Node) and `routeRules` (the lifetimes);
   `astro.config.mjs` passes both to `defineConfig`. The long `maxAge` only bounds staleness if a
   purge fails. `astro dev` never caches, so test caching against a production build. Astro's route
-  cache is experimental: pin versions and check a deployed `-dev` worker (`cf-cache-status`) after an
+  cache is experimental: pin versions and check a deployed stage or production worker (`cf-cache-status`) after an
   upgrade.
 - **What purges what.**
   - Publishing, editing or deleting an entry: EmDash invalidates its tags (the entry, its
@@ -111,7 +114,7 @@ search engines to 404s while the site serves `/<slug>`. The check that used to w
   follows the database's `staging` setting, so a stage worker is `Disallow: /` and production is not,
   from the same build. A `public/robots.txt` is served before any route and pins one answer into
   both workers, so `vitops()` writes none on an EmDash site and warns when one exists. Extra rules go
-  in Settings → SEO → robots.txt. `vitops setup domain --check` fetches `/robots.txt` and the home
+  in Settings → SEO → robots.txt. `vitops domain setup --check` fetches `/robots.txt` and the home
   page and warns when the config, the file and the robots meta disagree.
 - **First deploy stops at `EMDASH_TARGET_FINGERPRINT`.** The migration step refuses a target nobody
   has confirmed. The preflight step before it fails early and prints the exact

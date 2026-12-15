@@ -54,7 +54,7 @@ templates carry a review banner that names French availability.
 
 ## Where the toolchain touches it
 
-- `qc` jurisdiction in `packages/generator/src/legal/templates/*.qc.ts`: opt-in wording only under an opt-in
+- `qc` jurisdiction in the generator's legal templates (`vitops legal`): opt-in wording only under an opt-in
   consent model, the person in charge named only when configured, and the transfer-outside-Quebec assurance
   only when `impactAssessments` is attested in config (the config docs cite it as s. 17; the CAI pages read here
   say the same duty without a number). Never attest something the client has not done.

@@ -95,10 +95,24 @@ test.describe('<wc-entries> fallback', () => {
 });
 
 test.describe('<wc-image-compare> fallback', () => {
-  test('shows the "after" image, per its own documented no-JS behaviour', async ({ page }) => {
+  test('the Before / After switch picks the image, in one frame, from the keyboard', async ({
+    page,
+  }) => {
     await page.goto('/patterns');
-    const compare = page.locator('wc-image-compare').first();
-    await expect(compare.locator('img[slot="after"]')).toBeVisible();
+    const compare = page.locator('#pt-image-compare');
+    const before = compare.locator('img[slot="before"]');
+    const after = compare.locator('img[slot="after"]');
+    // One frame: both images share the same box, so the upgrade cannot change the height.
+    expect(await before.boundingBox()).toEqual(await after.boundingBox());
+    await expect(before).toBeVisible();
+    await expect(after).toBeHidden();
+
+    const group = compare.getByRole('radiogroup', { name: 'Show' });
+    await group.getByRole('radio', { name: 'Before' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(group.getByRole('radio', { name: 'After' })).toBeChecked();
+    await expect(after).toBeVisible();
+    await expect(before).toBeHidden();
   });
 });
 
@@ -360,5 +374,39 @@ test.describe('<Notifications> fallback', () => {
     expect(
       await page.locator('wc-notifications').evaluate((el) => getComputedStyle(el).position),
     ).toBe('static');
+  });
+});
+
+test.describe('<SplitLink> with no JS', () => {
+  test('the text is a link, and the caret opens a dropdown Escape closes', async ({ page }) => {
+    await page.goto('/patterns');
+    const group = page.locator('#pt-split-link');
+    await expect(group.locator('a.split-link__link')).toHaveAttribute('href', '#pt-split-link');
+    const caret = group.locator('.split-link__toggle');
+    const panel = page.locator('#pt-split-link-panel');
+    await caret.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeVisible();
+    // The panel follows its invoker in the tab order: Tab enters it, Shift+Tab returns.
+    await page.keyboard.press('Tab');
+    await expect(panel.locator('a').first()).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(caret).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(caret).toBeFocused();
+  });
+});
+
+test.describe('<Dialog> with no JS', () => {
+  test('the trigger opens the modal and Escape closes it', async ({ page }) => {
+    await page.goto('/patterns');
+    const dialog = page.locator('#pt-dialog-component');
+    await page.getByRole('button', { name: 'Dialog component' }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleName('Request a quote');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 });

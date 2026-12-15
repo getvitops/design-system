@@ -112,9 +112,27 @@ export interface TierEntry {
    * omission nobody noticed. Meaningless alongside `emdash`; the guard rejects both.
    */
   emdashExempt?: string;
+  /**
+   * The canonical markup for an exempt pattern that an EmDash HTML block can express: what
+   * `vitops docs pattern` hands an agent for rung 2. `@getvitops/emdash`'s `blocks.test.ts` checks
+   * that it comes through the HTML block's sanitizer unchanged, so a copied snippet is never
+   * silently stripped on save.
+   */
+  html?: string;
   /** The one line an agent needs: what to actually write. */
   use: string;
 }
+
+/** Reasons an exempt pattern has no block, shared so the same case reads the same everywhere. */
+const EXEMPT = {
+  layout:
+    'a layout primitive: an editor composes it inside a section body or an HTML block, and a block per primitive would turn the editor into a page builder',
+  hook: 'a styling hook other blocks and the design system apply (a class or custom properties), not something an editor places',
+  chrome:
+    'site chrome: the layout renders it in the same place on every page, and an editor-placed copy would duplicate it',
+  part: 'part of another pattern that has a block; place that block instead',
+  tooling: 'developer tooling, not page content',
+} as const;
 
 const c = (classes: string[], partial?: string, generated = false): TierCss => ({
   ...(partial ? { partial } : {}),
@@ -259,7 +277,7 @@ export const TIERS: Record<string, TierEntry> = {
       adds: 'drag handle revealing the before/after image',
     },
     bricks: 'vitops-image-compare',
-    use: '`<wc-image-compare>` with two images. Both are visible without JS.',
+    use: '`<wc-image-compare>` with two images (`slot="before"`, `slot="after"`). Without JS both are visible, stacked; add a `<div class="image-compare__switch" role="radiogroup" aria-label="…">` of two labelled radios (`value="before"`, `value="after"`, one shared unique `name`) after the images and they share one frame instead, the radios choosing which shows and the size not changing on upgrade. `vitops_imageCompare` renders that switch, labelled with its before/after fields.',
   },
   marquee: {
     emdash: ['vitops_marquee'],
@@ -279,6 +297,7 @@ export const TIERS: Record<string, TierEntry> = {
   // `generated: false`. Colour is NOT theirs: it comes from `tone`, one convention shared by
   // every block that colours anything (see its entry).
   tone: {
+    emdashExempt: EXEMPT.hook,
     css: c(['tone', 'tone--solid', 'accent'], 'patterns/tone.css'),
     use: "Add `.tone` and set `--tone-bg` / `--tone-fg` / `--tone-border` / `--tone-solid` / `--tone-on-solid` as custom properties — never a class built from a value, which Tailwind cannot see. `@getvitops/emdash`'s `resolveTone(tone, color)` writes them: role, then semantic fallbacks, then `neutral`, or a palette `color` escape hatch. `.accent` colours a run inside a heading.",
   },
@@ -513,6 +532,7 @@ export const TIERS: Record<string, TierEntry> = {
   // guards need it accounted for, and a reader needs telling the tag is not something to place.
   // `color-wheel` is the same shape: kept for the design-edit surface (harmony colours), not yet bundled.
   'color-wheel': {
+    emdashExempt: EXEMPT.tooling,
     css: c([]),
     wc: {
       tag: 'wc-color-wheel',
@@ -524,6 +544,7 @@ export const TIERS: Record<string, TierEntry> = {
     use: 'Not shipped. Registered by its own module and imported by nothing yet, so the tag is inert in a consumer project.',
   },
   'oklch-color-picker': {
+    emdashExempt: EXEMPT.tooling,
     css: c([]),
     wc: {
       tag: 'wc-oklch-color-picker',
@@ -544,16 +565,19 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`<Details>` — or hand-write `<details>`. No JS at either tier; `::details-content` animates in CSS. `<Accordion items={[{ summary, body, open }]} name schema />` is a `.accordion` group of them: `name` makes opening one close the others, `schema` adds `FAQPage` JSON-LD.',
   },
   drawer: {
+    emdashExempt: EXEMPT.chrome,
     css: c(['drawer', 'drawer--start', 'drawer--end'], 'patterns/drawer.css', true),
     astro: a('Drawer', 'css'),
     use: '`<Drawer>` — `<dialog class="drawer">` plus an Invoker Commands trigger. No JS.',
   },
   popover: {
+    emdashExempt: `${EXEMPT.part}: dropdown and split-link use it: \`vitops_splitLink\`, the nav block`,
     css: c(['popover', 'popover-trigger', 'popover-anchor'], 'patterns/popover.css', true),
     astro: a('Popover', 'css'),
     use: '`<Popover>` — native Popover API + CSS Anchor Positioning. No JS.',
   },
   navshell: {
+    emdashExempt: EXEMPT.chrome,
     css: c(
       ['navshell', 'navshell__bar', 'navshell__panel', 'navshell-toggle'],
       'patterns/navshell.css',
@@ -580,6 +604,7 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`<Cards>` — it emits `<wc-cards>` itself, so do NOT add your own wrapper. `<Subgrid>` is the same grid without the click enhancement. `<PostList posts={[{ title, href, excerpt, date, eyebrow, image }]} image={Image} />` is `<Cards>` for a list of posts: a linked heading, an excerpt and a `<time>` in the page language on shared rows; `image` is a component rendered as `<Image image={post.image} />` (EmDash passes `Image` from `emdash/ui`). In EmDash, `vitops_posts` lists a collection.',
   },
   icon: {
+    emdashExempt: `${EXEMPT.part}: icons are fields of the blocks that show them (\`startIcon\`, a badge icon)`,
     css: c(['icon', 'icon-button', 'icon-mask'], 'patterns/icon.css'),
     astro: a('Icon', 'css'),
     bricks: 'vitops-icon',
@@ -595,6 +620,8 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`.split` plus a ratio class. Pure CSS; `md-split-1-2` for the responsive form. `<Hero heading level body primary secondary split cards scrollCue>` is a page opener on it, with the image in the `media` slot (`.centered` when not split).',
   },
   centered: {
+    emdashExempt: EXEMPT.layout,
+    html: '<div class="centered"><div class="breakout">…</div></div>',
     css: c(['centered', 'spotlight', 'breakout', 'fullbleed'], 'layout.css'),
     bricks: 'vitops-centered',
     use: '`.centered` as a track grid. Children land in `measure` — give it a track child to lay out inside.',
@@ -620,9 +647,14 @@ export const TIERS: Record<string, TierEntry> = {
     use: "`.sitenav` with `--bp-*` and a drawer direction. `<details>` + Invoker Commands, no JS. In Astro: `<SiteNav {...await loadNavMenus(getMenu)} />` renders EmDash menu `primary` (the default: dropdowns from `md`, drawer below) and, if they exist, `primary-mobile` (depth-1 nav below `md`) and `primary-mega` (mega panels from `xl`) — adding the menu in the admin is the whole change. An item's `titleAttr` is its description. Per-site behaviour lives in `site.chrome.nav` — `<SiteNav {...nav} {...resolveNavOptions(site)} />` sets `compact` (`drawer` | `dropdown`: an anchored, columnar panel under the toggle), `drawerSide`, the breakpoints and depths. For a mega panel's featured column pass `megaPanel={VitopsMegaPanel}` (`@getvitops/emdash/astro`): it renders the widget area `mega-<item slug>` (or the item's `mega-area:<name>` class) and nothing when there is none. `<SiteFooter sitemap legal name config={site}>` renders `footer-sitemap` + `footer-legal` + the copyright line, plus `organization.logo` and a contact column (address, tel:/mailto: links, one location's hours, profile links) from the same config: nothing to hand-write, `contact={false}` / `logo={false}` to omit, a `brand` slot to replace the logo, `location` to pick whose hours. For a menu inside page content (a site map, a section's links, footer-style columns) use `.navlist` — plain nested lists, `--inline` / `--columns` — or, in EmDash, the `vitops_nav` block (menu, layout `list|inline|columns|subnav|sitenav`, depth 1–3, heading, tone). `.subnav` is a section's sub-navigation bar: `<nav class=\"subnav\">` holding a `.subnav__label` (the section name) and an inline `.navlist`; `.subnav--end` pushes the last link to the far end. Name each `<nav>` uniquely: the header is `Primary` and the footer `Site map` / `Legal`, and the block never reuses those.",
   },
   'split-link': {
-    css: c(['split-link', 'split-link__toggle', 'split-link__panel'], 'patterns/split-link.css'),
+    css: c(
+      ['split-link', 'split-link__link', 'split-link__toggle', 'split-link__panel'],
+      'patterns/split-link.css',
+    ),
+    astro: a('SplitLink', 'css'),
+    emdash: ['vitops_splitLink'],
     bricks: 'vitops-split-link',
-    use: '`.split-link` — a link plus a disclosure toggle. No JS.',
+    use: '`<SplitLink label href items={[{ label, href }]} />`: the text is a real link (a landing page, a table of contents) and the caret beside it opens a dropdown of related links; slot your own panel content instead of `items` if you need it. Markup: `.split-link` > `a.split-link__link` + `button.split-link__toggle[popovertarget]` + `[popover=auto].split-link__panel`, with a matching `anchor-name` / `position-anchor` pair. No JS: the popover gives Escape (focus returns to the caret), light dismiss and the tab order (Tab enters the panel, Shift+Tab returns); `deferred.js` closes it when focus leaves the group. In EmDash, the `vitops_splitLink` block. `<SiteNav>` composes the same parts with a `<details>` instead, because its items also live in the drawer.',
   },
 
   // ── CSS-only patterns ─────────────────────────────────────────────────────
@@ -656,11 +688,15 @@ export const TIERS: Record<string, TierEntry> = {
   },
   tag: {
     css: c(['tag', 'tag__remove', 'tag__icon', 'tag-list'], 'patterns/tag.css', true),
-    use: '`.tag` — an editable/dismissable label. Its group is `label`, not `tag`.',
+    astro: [...a('Tag', 'css'), ...a('Badges', 'css')],
+    emdash: ['vitops_badges'],
+    use: '`<Tag label role removeHref />` — an editable/dismissable label; `removeHref` makes the remove control a link to the URL without this tag, so it works with no JS. A row of them is `<Badges kind="tag">`, and in EmDash the `vitops_badges` block with the Tag style. Its group is `label`, not `tag`.',
   },
   status: {
-    css: c(['status', 'status-dot--pulse'], 'patterns/tag.css', true),
-    use: '`.status` with a role variant.',
+    css: c(['status', 'status-dot', 'status-dot--pulse'], 'patterns/tag.css', true),
+    astro: a('Badges', 'css'),
+    emdash: ['vitops_badges'],
+    use: '`.status` > `span.status-dot.status-dot-<role>` + the label: a state said with a coloured dot and words (the dot is `aria-hidden`; the text carries the meaning). `<Badges kind="status" items={[{ label, role }]} />` renders a row; in EmDash, `vitops_badges` with the Status style, where the tone picks the role. `.status-dot--pulse` animates the dot.',
   },
   tooltip: {
     css: c(['tooltip-trigger', 'tooltip--toggle'], 'patterns/tooltip.css', true),
@@ -670,10 +706,17 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`<Tooltip id label>text</Tooltip>` for what a control does, `<Tooltip toggle>` for a "?" that reveals more than a phrase (touch and screen readers). Not an element: the markup is `.tooltip-trigger` + a `.tooltip` popover, linked by `popovertarget` (the no-JS click toggle), and `deferred.js` adds hover, keyboard focus and Escape, a per-pair anchor, `role="tooltip"`, and `aria-describedby` (plain) or `aria-expanded` (toggletip).',
   },
   dialog: {
-    css: c(['dialog__header', 'dialog__body', 'dialog__footer'], 'patterns/dialog.css', true),
-    use: 'Native `<dialog>` plus the `.dialog__*` parts. No JS beyond `showModal()`.',
+    css: c(
+      ['dialog', 'dialog__header', 'dialog__body', 'dialog__footer'],
+      'patterns/dialog.css',
+      true,
+    ),
+    astro: a('Dialog', 'css'),
+    emdash: ['vitops_dialog'],
+    use: '`<Dialog id title trigger={{ label }}>…</Dialog>` — a trigger and a native `<dialog class="dialog">` with `.dialog__header` (title + close), `.dialog__body` and an optional `footer` slot. No JS: the trigger is `command="show-modal" commandfor`, the close button `command="close"`, and `closedby="any"` adds backdrop dismiss. "A form in a modal" is `<ContactForm>` in the body; in EmDash, the `vitops_dialog` block with its form switch on. Hand-written in an HTML block: the same markup, which the sanitizer keeps (`command`, `commandfor`, `closedby`).',
   },
   dropdown: {
+    emdashExempt: `${EXEMPT.part}: \`vitops_splitLink\`, or the nav block`,
     css: c(['dropdown--show-on-hover'], 'patterns/dropdown.css', true),
     use: 'Not a component: a dropdown is the native Popover API plus anchor positioning. A trigger with `popovertarget`, a `[popover]` panel, and `anchor-name` / `position-anchor` (`<Popover anchorName positionArea>` sets them). Add `.dropdown--show-on-hover` to the wrapper to reveal on hover as well as click. The `.dropdown-trigger` / `.dropdown-menu` / `.dropdown-icon` helpers live in `patterns/nav.css`.',
   },
@@ -695,6 +738,7 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`<Notifications />` once per layout, in the same place on every page; it emits its own `<wc-notifications>`, so do NOT wrap it. Show one with `element.show({ message, title?, tone?, duration?, actions? })` or `document.dispatchEvent(new CustomEvent("vitops:notify", { detail }))`. A server-rendered `<div class="notification" role="status">` inside it is the no-JS fallback and is adopted into the stack on upgrade. `tone` is `info`, `success`, `warning` or `danger`. For something the visitor must act on use a banner or a dialog, not this; for one message that closes itself without a stack use `.notification` in `<wc-dismissable>`.',
   },
   lightbox: {
+    emdashExempt: `${EXEMPT.part}: \`vitops_gallery\` opens it`,
     css: c(
       ['lightbox-dialog', 'lightbox-dialog__track', 'lightbox-dialog__close'],
       'patterns/lightbox.css',
@@ -704,7 +748,10 @@ export const TIERS: Record<string, TierEntry> = {
   },
   comment: {
     css: c(['comment', 'comment__author', 'comment-thread'], 'patterns/comment.css', true),
-    use: '`.comment` inside `.comment-thread`.',
+    astro: a('Comments', 'css'),
+    emdashExempt:
+      'visitor comments belong to an entry, not to its content: a post template renders `<Comments>` from `getComments()` under the body, where an editor cannot misplace or duplicate it',
+    use: '`<Comments comments={[{ author, date, body, replies }]} heading />` renders a `.comment-thread` of `.comment` articles; with EmDash, map `getComments({ collection, contentId, threaded: true })` onto it in the post template. The body is escaped text, never HTML.',
   },
   review: {
     css: c(
@@ -740,6 +787,7 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`<Tabs items={[{ label, body }]} />`, or `<Tabs>` around your own `<section><h3>…</h3>…</section>` panels. With no JS every panel is readable under its heading. `orientation="vertical"` runs the list down the side; `hash` writes the selected panel into the URL; `selected` sets the first tab. Do NOT wrap it in `<wc-tabs>`: it emits its own. By hand: `<wc-tabs class="tabs">` around `<section>`s that each open with a heading.',
   },
   nav: {
+    emdashExempt: `${EXEMPT.part}: the \`vitops_nav\` block`,
     css: c(
       [
         'menu',
@@ -756,6 +804,7 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`.menu` / `.navbar`. See `navbar` and `navshell` for the newer shells.',
   },
   masthead: {
+    emdashExempt: EXEMPT.chrome,
     css: c(
       ['masthead', 'masthead--sticky', 'masthead--glass', 'masthead--floating'],
       'patterns/masthead.css',
@@ -764,6 +813,7 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`<Masthead config={site}>` from `site.chrome.masthead` (position `static|sticky|fixed`, surface `solid|glass|transparent`, layout `full|inset|floating`, `inset` and `height` lengths — fluid ones like `clamp(3.5rem, 8cqi, 4.5rem)` are fine — elevation shadow/border, and `states`: a partial look per scroll state — `atStart`, `atEnd`, `scrollingToEnd`, `scrollingToStart`, later wins, animated — taking `layout`, `height`, `inset`, `surface`, `elevation` (or `false`) and `hidden`; e.g. a full-width banner at the top that floats once scrolled, a bar hidden until first scroll, hide-on-scroll). A prop overrides one field for a layout. A state that hides the bar at the start, or changes its size or layout, makes it `fixed`. Slots `brand` (default: `organization.logo` linked to `brandHref`, `logo={false}` to omit), default (the `<SiteNav>`), `actions`. Pure CSS: states are `scroll-state()` queries that only override a settled bar, so a browser without them (Firefox today) shows a visible, solid, elevated one. It never takes `role="banner"`: a body-level `<header>` already is the landmark, and `.banner` means the announcement bar.',
   },
   navbar: {
+    emdashExempt: `${EXEMPT.part}: the \`vitops_nav\` block (layout \`sitenav\`)`,
     css: c(['navbar', 'navbar--sticky', 'nav-items'], 'patterns/navbar.css'),
     use: '`.navbar` with `--start/--center/--end`.',
   },
@@ -779,12 +829,16 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`.table` inside `.table-wrapper`. See `entries` for the responsive-to-table pattern. `<ComparisonTable columns={[corner, …options]} rows={[{ label, cells }]} highlight={n} />` is `.table--comparison`: options as columns, features as row headers, yes/no cells as a decorative `.table__mark` with "Included"/"Not included" in `.sr-only`, one column `data-highlight`. In EmDash, `vitops_comparison`; EmDash\'s own table block covers a plain table.',
   },
   longform: {
+    emdashExempt: EXEMPT.hook,
     css: c(['longform'], 'patterns/longform.css'),
     use: "`.longform` on the wrapper of text an editor wrote (a post body, a Portable Text field): its direct `h2` children take a section-heading size instead of the page-title size of the `title` role, and lists with no class get their markers back (Tailwind's preflight removes them). A block inside keeps its own type and lists. In EmDash, `<VitopsContent>` adds it to every plain run of blocks.",
   },
   list: {
     css: c(['facet-list', 'filtered-list'], 'patterns/list.css', true),
-    use: '`.facet-list` / `.filtered-list`.',
+    astro: a('FilteredList', 'css'),
+    emdashExempt:
+      'the posts block lists entries already; a filter on it needs a query-side search rather than filtering the newest few it loaded, so it waits on that',
+    use: '`<FilteredList items={[{ label, href, description }]} />` — a searchable list: a GET search form filtered on the server from `?q=`, so it works with no JS and needs an on-demand page. `.facet-list` is the checkbox list beside it.',
   },
   'pull-quote': {
     css: c(['pull-quote', 'pull-quote__attribution'], 'patterns/pull-quote.css', true),
@@ -793,6 +847,7 @@ export const TIERS: Record<string, TierEntry> = {
     use: '`.pull-quote`. Note the type role `quote` is separate. `<Testimonial quote author role rating date schema itemName />` is a quote with attribution and optional stars. In EmDash, `vitops_testimonial` is a quote with attribution and optional stars; its `Review` JSON-LD is opt-in, because Google ignores reviews a business writes about itself.',
   },
   breadcrumbs: {
+    emdashExempt: EXEMPT.chrome,
     css: c(['breadcrumbs'], 'patterns/breadcrumbs.css'),
     astro: a('Breadcrumbs', 'css'),
     use: '`<Breadcrumbs items={[{ label, href }, …, { label }]} />`. The last item is the current page (`aria-current`, never a link). Emits the `BreadcrumbList` JSON-LD from the same items unless `schema={false}`. Hand-written: `<nav aria-label="Breadcrumb" class="breadcrumbs"><ol><li>…`. No JS.',
@@ -945,44 +1000,62 @@ export const TIERS: Record<string, TierEntry> = {
     use: 'Wrap text controls in `.form-group` or `.input-group` — a bare `<input>` gets browser defaults. For a contact or enquiry form use `<ContactForm />` (name, email, phone, message, or `fields={[{ label, type, required }]}`): a real `<form method="post">` to `createConversionRoute()` with the honeypot and, when `site.security.turnstile.siteKey` is set, Turnstile. Do not hand-write that form: the route drops a field named `phone` (it is the tel-click payload) and treats `website`/`honeypot` as bot traps, and `<ContactForm>` submits a phone as `tel`. In EmDash, `vitops_form` is the same form with editor-defined fields.',
   },
   cluster: {
+    emdashExempt: EXEMPT.layout,
+    html: '<ul class="cluster" role="list"><li>…</li><li>…</li></ul>',
     css: c(['cluster', 'cluster-between', 'cluster-start'], 'patterns/cluster.css'),
     use: '`.cluster` plus an alignment variant.',
   },
   code: {
+    emdashExempt: EXEMPT.hook,
     css: c([], 'patterns/code.css'),
     use: 'Element selectors on `pre`/`code`; no class needed.',
   },
   grouped: {
+    emdashExempt: EXEMPT.layout,
+    html: '<div class="group-inline"><a class="btn" href="#">…</a><a class="btn" href="#">…</a></div>',
     css: c(['group', 'group-inline', 'bordered'], 'patterns/grouped.css'),
     use: '`.group-inline` / `.group-block` to join adjacent controls.',
   },
   'horizontal-scroll': {
+    emdashExempt: EXEMPT.layout,
     css: c(['horizontal-scroll'], 'patterns/horizontal-scroll.css'),
     use: '`.horizontal-scroll` for a snap strip.',
   },
   masonry: {
+    emdashExempt: EXEMPT.layout,
+    html: '<div class="masonry"><div class="masonry__item">…</div><div class="masonry__item">…</div></div>',
     css: c(['masonry', 'masonry__item'], 'patterns/masonry.css'),
     use: '`.masonry` — CSS columns based.',
   },
   media: {
+    emdashExempt: EXEMPT.layout,
+    html: '<div class="media"><div class="media__figure">…</div><div class="media__body">…</div></div>',
     css: c(['media', 'media__figure', 'tile'], 'patterns/media.css'),
     use: '`.media` for a figure/body pair; `.tile` for the stacked form.',
   },
-  overlay: { css: c(['overlay'], 'patterns/overlay.css'), use: '`.overlay` for a scrim.' },
+  overlay: {
+    emdashExempt: EXEMPT.hook,
+    css: c(['overlay'], 'patterns/overlay.css'),
+    use: '`.overlay` for a scrim.',
+  },
   reveal: {
+    emdashExempt: EXEMPT.hook,
     css: c(['reveal', 'reveal-fade', 'reveal-h'], 'patterns/reveal.css'),
     use: '`.reveal` — scroll-driven, no JS. `.reveal-h` animates `height: auto` through the page-wide `interpolate-size` (set on `:root` by the animation engine).',
   },
   'scroll-based': {
+    emdashExempt: EXEMPT.hook,
     css: c(['parallax', 'scroll-progress', 'scroll-spy'], 'patterns/scroll-based.css'),
     use: 'Scroll-timeline driven; no JS.',
   },
   'scroll-target': {
+    emdashExempt: EXEMPT.chrome,
     css: c(['scroll-target-group', 'toc-sidebar'], 'patterns/scroll-target.css'),
     astro: a('Toc', 'css'),
     use: '`<Toc headings={headings} />` (Astro\'s `MarkdownHeading[]`) or `.scroll-target-group` by hand. The current section is `:target-current` where `scroll-target-group` exists (Chromium); elsewhere `polyfills.js` loads an IntersectionObserver that sets `.is-current` + `aria-current="location"`.',
   },
   'scroll-edges': {
+    emdashExempt: EXEMPT.chrome,
     css: c(
       ['scroll-edges', 'scroll-edges__start', 'scroll-edges__end'],
       'patterns/scroll-edges.css',
@@ -991,27 +1064,34 @@ export const TIERS: Record<string, TierEntry> = {
     use: "`<ScrollEdges>` (or `.scroll-edges` with the two `aria-hidden` `.scroll-edges__start` / `__end` children by hand) for a horizontally scrolling strip that fades at an edge while there is more that way. The scroll-state vocabulary is the masthead's (`at-start`, `at-end`) on the inline axis; hooks `--scroll-edges-fade`, `--scroll-edges-bg`, `--scroll-edges-<state>-fade-opacity`. `scroll-state()` cannot style the scroller itself, so the fades are sticky child elements. Without it (Firefox today) both fades stay on. Give a strip with nothing focusable in it `focusable` + a `label`.",
   },
   'scroll-button': {
+    emdashExempt: EXEMPT.chrome,
     css: c(['back-to-top', 'scroll-cue', 'scroll-cue__end'], 'patterns/scroll-button.css'),
     astro: [...a('BackToTop', 'css'), ...a('ScrollCue', 'css')],
     use: '`<BackToTop />` (or `site.chrome.backToTop`, rendered by `<SiteFooter config>`) for a floating link that shows once the page has scrolled; `<ScrollCue />` as the LAST child of a `position: relative` hero, a chevron to the end of that section that hides once scrolling starts. Plain `<a href="#…">`; hiding is a `scroll-state()` query, so a browser without it (Firefox today) shows both always. The hero block has a `scrollCue` toggle.',
   },
   separator: {
+    emdashExempt: EXEMPT.layout,
+    html: '<hr class="separator" />',
     css: c(['separator', 'separator__text', 'separator__ornament'], 'patterns/separator.css'),
     use: '`.separator`, optionally with text or an ornament.',
   },
   stack: {
+    emdashExempt: EXEMPT.layout,
     css: c(['stack', 'stack__card'], 'patterns/stack.css'),
     use: '`.stack` for overlapping cards.',
   },
   sticky: {
+    emdashExempt: EXEMPT.hook,
     css: c(['sticky', 'sticky-header', 'sticky-nav'], 'patterns/sticky.css'),
     use: '`.sticky-header` etc. Pure CSS.',
   },
   svg: {
+    emdashExempt: EXEMPT.hook,
     css: c(['svg-container', 'svg-shape', 'svg-animated'], 'patterns/svg.css'),
     use: '`.svg-*` helpers for inline SVG.',
   },
   'text-effects': {
+    emdashExempt: EXEMPT.hook,
     css: c(
       ['typing', 'text-highlight', 'text-gradient-animate', 'text-stagger'],
       'patterns/text-effects.css',
@@ -1022,6 +1102,43 @@ export const TIERS: Record<string, TierEntry> = {
 
 /** Pattern names, sorted — a stable order for docs and tests. */
 export const TIER_NAMES: readonly string[] = Object.keys(TIERS).sort();
+
+/** The kind of site an agent is working in. Decides which rung-one tier applies. */
+export type Stack = 'emdash' | 'astro' | 'other';
+
+/**
+ * The rule an agent follows for page UI, per stack: two rungs, in order. Rendered into a site's
+ * AGENTS.md block (`vitops agents`) and repeated by the page skills, which a test holds to this.
+ *
+ * Two rungs and no more, on purpose. A longer ladder (token override, compose, HTML, site code,
+ * upstream) read as a menu, and agents picked from the middle of it. The first rung is the
+ * pattern's own wrapper with its escape hatches; the second is the framework's vocabulary in raw
+ * markup, for a design no wrapper can express. Everything else is either a design-system edit (the
+ * whole site's look) or code that needs a person.
+ */
+export const TIER_LADDER: Record<Stack, { rungs: readonly [string, string]; rule: string }> = {
+  emdash: {
+    rungs: [
+      "The pattern's EmDash block (`vitops_*`). Minor tweaks use its escape hatches: `theme`, `className` (existing classes), `style` (defined CSS variables only).",
+      'An HTML block built from framework classes and `wc-*` elements, only for a bespoke design no block can express.',
+    ],
+    rule: "Templates use the same patterns' Astro components. No new CSS files, components or literal colours for page UI.",
+  },
+  astro: {
+    rungs: [
+      "The pattern's Astro component (`@getvitops/astro`). Minor tweaks use `class` (existing classes) and `style` (defined CSS variables only).",
+      'Markup built from framework classes and `wc-*` elements, only for a bespoke design no component can express.',
+    ],
+    rule: 'No new CSS files, components or literal colours for page UI.',
+  },
+  other: {
+    rungs: [
+      "The pattern's framework classes and `wc-*` element, as `vitops docs pattern <name>` prints them. Minor tweaks use `style` (defined CSS variables only).",
+      'Markup built from framework classes, only for a bespoke design no pattern covers.',
+    ],
+    rule: 'No new CSS files or literal colours for page UI.',
+  },
+};
 
 /** Every `wc-*` tag the manifest knows, whether shipped in `elements.js` or not. */
 export function tierTags(): { tag: string; registered: boolean; pattern: string }[] {

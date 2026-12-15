@@ -106,7 +106,10 @@ export class WCConfigPreview extends HTMLElement {
     this.replaceChildren(label, reset, status);
     source.addEventListener('config-change', this.#onChange);
     this.#ready = true;
-    this.#schedule();
+    // No render here: before the first edit the page already shows exactly the built values, so a
+    // render would only download the generator on every visit to repeat them. It also made a
+    // refused first edit look applied, because a refusal keeps the last good CSS, and that CSS
+    // was the load-time render's.
     return true;
   }
 

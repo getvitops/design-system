@@ -26,11 +26,11 @@ Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change
 **Breaking / behaviour changes**
 
 - **The generated `site.webmanifest` no longer makes a site installable** (`@getvitops/utils`, `vite`, `astro`, `generator`). It now says `display: "browser"`: name, icons and theme colours stay, but Chromium and Edge no longer offer an install prompt. **Migration:** a site that relied on being installable sets `site.webmanifest.installable: true` in `vitops.json`, or passes `webmanifest: { installable: true }` to `vitops()`.
-- **A stage or dev database copy now points EmDash's Site URL at its own environment** (`@getvitops/cli`, `utils`). `vitops emdash db copy --target stage|dev` (and `setup stage` and the sync workflows) used to keep production's `site:url`, so the stage site's magic links went to production while production's passkeys did not work on stage, and nobody could sign in. The copy now rewrites `site:url` and `emdash:site_url` to the target's address from `site.environments`, or deletes them when none is set. Production is never a copy target. **Migration for a stage site that is locked out now:** rerun the copy, or run `npx wrangler d1 execute <name>-stage --remote --command "DELETE FROM options WHERE name IN ('site:url', 'emdash:site_url');"`, then sign in by magic link and register a passkey on stage.
+- **A stage or dev database copy now points EmDash's Site URL at its own environment** (`@getvitops/cli`, `utils`). `vitops emdash db copy --target stage|dev` (and `stage setup` and the sync workflows) used to keep production's `site:url`, so the stage site's magic links went to production while production's passkeys did not work on stage, and nobody could sign in. The copy now rewrites `site:url` and `emdash:site_url` to the target's address from `site.environments`, or deletes them when none is set. Production is never a copy target. **Migration for a stage site that is locked out now:** rerun the copy, or run `npx wrangler d1 execute <name>-stage --remote --command "DELETE FROM options WHERE name IN ('site:url', 'emdash:site_url');"`, then sign in by magic link and register a passkey on stage.
 
 **Added**
 
-- **`vitops setup turnstile --rotate-secret`** rotates an existing widget's secret with Cloudflare's two-hour grace period and writes it to every site worker, production and stage, so a stage worker added after the widget gets `VITOPS_TURNSTILE_SECRET`. Without the flag an existing widget keeps its secret; Cloudflare allows one rotation every two hours.
+- **`vitops turnstile setup --rotate-secret`** rotates an existing widget's secret with Cloudflare's two-hour grace period and writes it to every site worker, production and stage, so a stage worker added after the widget gets `VITOPS_TURNSTILE_SECRET`. Without the flag an existing widget keeps its secret; Cloudflare allows one rotation every two hours.
 - **Account-owned bootstrap tokens**: `VITOPS_CF_BOOTSTRAP_TOKEN` may be an account-owned token (Account API Tokens: Edit) as well as a user-owned one; minting falls back to the account endpoint when `CLOUDFLARE_ACCOUNT_ID` is set.
 - **Meta descriptions for legal pages** (`@getvitops/generator`, `cli`, `emdash`): each document gets its own description, from the EmDash Legal pages admin, then `site.legal.<document>.description` (a `Localizable`), then a generated English and French default (`legalDescription()`). It is not part of the review hash. `@getvitops/emdash/astro` adds `entryDescription(data)` for an entry's SEO-panel description. **Existing EmDash sites** pass a description to `<Layout>` by hand; the `@getvitops/emdash` changelog has the lines.
 - **The EmDash template moves to EmDash 1.7.1** (`@getvitops/create`) and `src/worker.ts` exports `EmDashWorker` as the default, which EmDash 1.7 needs to purge the cache for scheduled publishes. **Existing sites:** bump `emdash` and `@emdash-cms/cloudflare` to `^1.7.1`, change `src/worker.ts` to `export { EmDashWorker as default, PluginBridge } from '@emdash-cms/cloudflare/worker';`, and run `npx emdash media repair-usage --all --url <site>` once. The deploy scripts already run `emdash migrate` for the new migrations.
@@ -39,7 +39,7 @@ Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change
 
 - `vitopsPageCss()` and `vitopsPreloadElements()` no longer hang every page when their manifest is missing, as in `astro dev` (production was not affected). Their own fetches carry an `x-vitops-subrequest` header and pass through; a custom `fetch` given to `vitopsPageCss()` should forward its new second argument.
 - `vitops emdash prepare-db` retries the home-page check for up to 30 seconds while the dev server restarts after optimising dependencies, instead of failing with "fetch failed".
-- `vitops setup turnstile --dry` no longer crashes on a stale `CLOUDFLARE_API_TOKEN`; an unreadable account is a blocked row in the plan.
+- `vitops turnstile setup --dry` no longer crashes on a stale `CLOUDFLARE_API_TOKEN`; an unreadable account is a blocked row in the plan.
 
 ## 9.0.0-alpha.17 (+ `@getvitops/emdash` 2.0.0-alpha.18, `@getvitops/create` 0.9.0-alpha.14, `@getvitops/skills` 0.1.0-alpha.8) — alpha channel
 
@@ -54,7 +54,7 @@ Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change
 - **`[hidden]` always hides** (`@getvitops/core`; **css/bricks only**, tailwind already had it from preflight). An `!important` base rule no component `display` can override; `hidden="until-found"` still works. **Migration:** none; delete any `[hidden]{display:none}` patch you added.
 - **Editor-written text gets body-sized headings** (`@getvitops/core` CSS, **all formats**; `@getvitops/emdash`). `<VitopsContent>` and the legal pages add the new `.longform` wrapper, so a page body's `h2` is smaller than before and unclassed lists get their markers back. **Migration:** `<VitopsContent longform={false}>` keeps the old sizes.
 - **Server-rendered components and web components write their default text in the page's language** (`@getvitops/astro`, `core`; **no CSS change**). English pages are unchanged string for string; a French page gets French. The French wording has not been reviewed by a translator.
-- **New scaffolds only** (`@getvitops/create`): the EmDash template is prod-first (`ci.yml` + `deploy.yml` on `main`, no `dev` branch, optional stage worker via `vitops setup stage`) and no longer seeds placeholder `/privacy`, `/terms` and `/cookies` pages (they are generated from `site.legal`). Existing sites need no change; each package changelog has the steps to adopt either.
+- **New scaffolds only** (`@getvitops/create`): the EmDash template is prod-first (`ci.yml` + `deploy.yml` on `main`, no `dev` branch, optional stage worker via `vitops stage setup`) and no longer seeds placeholder `/privacy`, `/terms` and `/cookies` pages (they are generated from `site.legal`). Existing sites need no change; each package changelog has the steps to adopt either.
 - **`vitops()` no longer writes `public/robots.txt` on an EmDash site** (`@getvitops/astro`), because EmDash serves its own per database; it warns when one exists.
 
 **Added**
@@ -63,14 +63,14 @@ Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change
 - **Meta Conversions API** (`createConversionRoute({ metaCapi })`, `site.ads.meta.reporting: "server"`), with the same consent rules and an `event_id` for de-duplication. Not yet verified against a live pixel. `vitops ads setup|lint` name the Worker secrets for server reporting. The EmDash template wires both platforms when `reporting` is `"server"`.
 - **Durable lead log**: `site.notifications.persist` keeps each submission with its consent evidence in the site database, with a Leads admin page (search by email, CSV export, delete, erase an address) and retention (default 730 days) that the privacy policy states for you.
 - **Legal pages in the platform** (`vitopsEmdash({ legal: true })`): generated per request from `site.legal`, with a review state an admin clears and that editing the config resets.
-- **Prod-first environments and one-pass onboarding**: `site.environments.<env>.defaultUrl` / `onDomain` (served and `noindex` on the `workers.dev` host until cutover); `vitops setup all` runs every step with a `deferred` outcome for what arrives later; a bootstrap token mints short-lived Cloudflare tokens; `vitops crm connect`, `setup email`, `setup crm`, `setup stage`.
+- **Prod-first environments and one-pass onboarding**: `site.environments.<env>.defaultUrl` / `onDomain` (served and `noindex` on the `workers.dev` host until cutover); `vitops setup` runs every step with a `deferred` outcome for what arrives later; a bootstrap token mints short-lived Cloudflare tokens; `vitops crm connect`, `email setup`, `crm setup`, `stage setup`.
 - **Per-page CSS for on-demand pages** (**tailwind only**): `vitopsPageCss()` middleware inlines only the pattern rules a page can match beside a shared core file. The EmDash template uses it; existing sites add it to `src/middleware.ts`.
 - **New blocks and patterns** (`@getvitops/core` CSS **all formats**, `emdash`, `astro`): `vitops_comparison` / `<ComparisonTable>` (`.table--comparison`), a timeline variant of steps (`.steps--timeline`), `vitops_posts` / `<PostList>` plus post pages in the template, the sub-navigation bar (`.subnav`), `.tag-select` / `<TagSelect>` and a tag look for form choices, a `radio` form field, `.card__icon`, a `flat` layout for `vitops_section`, and a `menu` / `auto` variant for `<wc-color-scheme-toggle>`.
 - **Block markup as Astro components** (`@getvitops/astro`): `<Callout>`, `<Steps>`, `<InlineText>`, `<TextBody>`, `<Pricing>`, `<Badges>`, `<Logos>`, `<Banner>`, `<Accordion>`, `<Testimonial>`, `<Hero>`, `<Flow>`, `<Embed>`, `<ActionLink>`. The EmDash blocks render through them; their markup is the same apart from the order of some root classes and styles.
 - **Safer client editing** (`@getvitops/emdash`): `editorMode: 'client'` hides the raw `className` and `style` fields; the palette colour is a select of the site's hues; callout and stats sizes are named fields instead of CSS recipes.
 - **Campaign providers**: `google-contacts`, `microsoft-365` and `zoho-contacts`, and Zoho Campaigns' Canadian data centre (`dataCenter: "ca"`).
 - **`vitops lint` exemptions**: `vitops-lint-ignore` comments, `site.lint.ignore` and `site.lint.allowClasses`.
-- **Skills**: `vitops-ux-laws`; `emdash-building-pages` warns that an API or MCP update replaces a whole field.
+- **Skills**: `vitops-ux-laws`; `vitops-emdash-pages` warns that an API or MCP update replaces a whole field.
 
 **Fixed**
 
@@ -99,7 +99,7 @@ Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change
   - `.list--marker` with `--list-marker`, `--callout-text-measure`, `--callout-title-size`, `--details-marker-color`.
 - **`vitops_flow` block and the `.flow` pattern** (`@getvitops/emdash`, `core`, `generator`; **all formats**, about 0.5 KB gzipped). Boxed steps joined by a labelled connector line; it wraps onto new lines by itself, and `flow--column` forces a column with down arrows.
 - **`.logo` primitive, `<Logo>` and the `vitops_logo` block** (`@getvitops/core`, `astro`, `emdash`, `generator`; **all formats**). One brand mark, an image and a name, placed in a `.logos` row, a marquee, a banner or a footer. `vitops_logos` renders each entry through `<Logo>` and gains a per-entry `nameDisplay` (`visible` | `hidden` | `tooltip`); the tooltip name dismisses on Escape through `deferred.js`. **Migration:** none; existing `vitops_logos` content renders as before, and a linked entry's `<a>` now carries `class="logo"`.
-- **`@getvitops/skills`:** `emdash-building-pages` gains `recipes.md` (block options and scoped-CSS recipes for status rows, mock window frames and multi-column flows); `emdash-custom-blocks` states the bar for a new block and the HTML-block ladder.
+- **`@getvitops/skills`:** `vitops-emdash-pages` gains `recipes.md` (block options and scoped-CSS recipes for status rows, mock window frames and multi-column flows); `vitops-emdash-pages` states the bar for a new block and the HTML-block ladder.
 
 **Fixed**
 
@@ -188,7 +188,7 @@ Prerelease on the `alpha` dist-tag; not on `latest`. `@getvitops/config`, `gener
   - `@getvitops/emdash`: `<VitopsContent>` wraps each run of plain blocks (before, between or after bands) in `<div class="centered rhythm">`.
   - `@getvitops/create`: both templates render `<main id="main">`; their pages put `centered` on the page content. Existing sites keep their layout until `--fix` is run.
   - `@getvitops/core` (**all formats**): the `.centered > .section { grid-column: fullbleed }` rule added in alpha.10 is removed. A layout that still has `<main class="centered">` holds its sections to the reading width again until migrated.
-  - `@getvitops/skills`: `emdash-building-pages` explains the rule.
+  - `@getvitops/skills`: `vitops-emdash-pages` explains the rule.
 
 ## `@getvitops/emdash` 2.0.0-alpha.11 — alpha channel
 
@@ -249,7 +249,7 @@ The release candidate for 9.0: Astro 7.4 is the floor, `tailwind` is the default
 **Templates and tooling**
 
 - Both templates move to **Vite+ 1.7** (`vite-plus ^1.7.0` and `vite: npm:@voidzero-dev/vite-plus-core@^8.3.8000`, which must move together) and to current ranges for `astro ^7.4.13`, `wrangler`, `playwright`, `emdash`, `@astrojs/cloudflare`, `@astrojs/react` and Tailwind. `@cloudflare/workers-types` moves from 4.x to 5.x together with `wrangler`. The repo's own catalog moved to the same levels, including `zod` 4.6.7. TypeScript 7 is not yet the template floor: `astro check` does not support it before TypeScript 7.1.
-- `emdash-building-pages` now says how to choose a section's width and layout, and the `vitops-consent` and `emdash-contact-form` skills describe the new behaviour.
+- `vitops-emdash-pages` now says how to choose a section's width and layout, and the `vitops-consent` and `vitops-emdash-contact-form` skills describe the new behaviour.
 
 `@getvitops/vite`, `@getvitops/config`: no consumer-facing change. Per-package detail ships in each package's `CHANGELOG.md`.
 
@@ -316,14 +316,14 @@ Site chrome, call-tracking numbers, a leaner scaffold `AGENTS.md`, and a plainer
 
 ### Breaking
 
-- **`@getvitops/skills`: skills are renamed by scope.** `custom-blocks` → `emdash-custom-blocks`, `content-and-deploys` → `emdash-content-and-deploys`, `contact-form` → `emdash-contact-form`, `csp` → `vitops-csp`, `see-the-page` → `vitops-see-the-page`, `ads` → `vitops-ads`. The `vitops-` and `emdash-` prefixes are reserved for toolkit skills. Migration: `vp install` relinks; in `.gitignore` replace the per-skill `.agents/skills/<name>` and `.claude/skills/<name>` lines with `.agents/skills/vitops-*`, `.agents/skills/emdash-*` and the same two under `.claude/skills/`. A site's own skill must not use those prefixes. `vitops agents sync` now lists (and links) `emdash-*` skills only when `emdash` is a dependency.
-- **Scaffolded `AGENTS.md` is much shorter** (EmDash 212 → ~70 lines, static 141 → ~50); the removed guidance lives in skills (`emdash-building-pages` is new, `vitops-consent` is split out of `vitops-design-system`). Existing sites keep their own file; the managed block at the top is rewritten by `vitops agents sync` (no version stamp, summaries cut at a clause, `vp exec vitops docs`).
+- **`@getvitops/skills`: skills are renamed by scope.** `custom-blocks` → `vitops-emdash-pages`, `content-and-deploys` → `vitops-emdash-content-and-deploys`, `contact-form` → `vitops-emdash-contact-form`, `csp` → `vitops-csp`, `see-the-page` → `vitops-see-the-page`, `ads` → `vitops-ads`. The `vitops-` and `emdash-` prefixes are reserved for toolkit skills. Migration: `vp install` relinks; in `.gitignore` replace the per-skill `.agents/skills/<name>` and `.claude/skills/<name>` lines with `.agents/skills/vitops-*`, `.agents/skills/emdash-*` and the same two under `.claude/skills/`. A site's own skill must not use those prefixes. `vitops agents sync` now lists (and links) `emdash-*` skills only when `emdash` is a dependency.
+- **Scaffolded `AGENTS.md` is much shorter** (EmDash 212 → ~70 lines, static 141 → ~50); the removed guidance lives in skills (`vitops-emdash-pages` is new, `vitops-consent` is split out of `vitops-design-system`). Existing sites keep their own file; the managed block at the top is rewritten by `vitops agents sync` (no version stamp, summaries cut at a clause, `vp exec vitops docs`).
 - **Templates: the 3-day release cooldown has no third-party exemptions.** `vite-plus`, `vite` (the `vite-plus-core` alias) are `^1.5.1` (the fix for a critical security bug in 1.5.0) and `emdash`, `@emdash-cms/cloudflare` are `^1.4.0`, instead of `latest` behind an exemption; only `@getvitops/*` is exempt. The old setup failed `vp create` with `ERR_PNPM_NO_MATURE_MATCHING_VERSION` whenever vite-plus had just pinned a fresh `@oxc-project/*`. Migration: reduce `minimumReleaseAgeExclude` to `'@getvitops/*'`, set the `catalog` and `package.json` entries to those ranges.
 
 ### Added
 
 - **`site.chrome`** (`@getvitops/config`): `masthead` (position, behaviour, surface, tone, layout, width, elevation, fluid `height` and `inset`) and `nav` (`compact`, `drawerSide`, breakpoints, depths), read by the new `<Masthead>` and by `<SiteNav>` (`compact="dropdown"`, `drawerSide`, `megaDepth`, `megaPanel`). `@getvitops/emdash` adds `VitopsMegaPanel` (mega panel column from the widget area `mega-<slug>`). Scroll effects are `scroll-state()` container queries that only subtract from a solid, visible bar, so browsers without them (Firefox today) show that bar. CSS: **all formats**. The EmDash template renders through `<Masthead>`.
-- **Call tracking numbers:** `site.ads.google.callTracking` (Google website call conversions) and `site.tracking.phoneNumbers` (per-platform numbers); the `tel:` beacon records which number was shown. `vitops ads lint` checks the provider against the privacy-policy processors. New `vitops-ads` skill.
+- **Call tracking numbers:** `site.ads.google.callTracking` (Google website call conversions) and `site.tracking.phoneNumbers` (per-platform numbers); the `tel:` beacon records which number was shown. `vitops ads check` checks the provider against the privacy-policy processors. New `vitops-ads` skill.
 - **`playwright-cli`** is how agents look at rendered pages: both templates add `playwright`, run `playwright cli install --skills` on `prepare`, and deny browser MCP servers; new `vitops-see-the-page` skill.
 
 ### Fixed
@@ -1001,7 +1001,7 @@ policy.
   with the library URL on `data-src`, so an undecided visitor's page issues no third-party request.
   For Bricks, WordPress, Eleventy: any stack without the Astro integration.
 
-- **`vitops ads lint`** reports what is invisible at runtime: a click ID the platform stamps that
+- **`vitops ads check`** reports what is invisible at runtime: a click ID the platform stamps that
   attribution does not capture, a pixel while `site.tracking` is off, a property with no tag id.
 
 - **`<Ads />` in `@getvitops/astro`**, plus `environments.<env>.ads` (defaults to `analytics`, then

@@ -17,7 +17,7 @@ import Layout from '../layouts/Layout.astro';
 
 // Rendered on demand and cached at the edge: every published entry in `pages` is served at its slug,
 // and a publish purges the tags the query returns, so an edit in the admin is live on the next
-// request (see .agents/skills/emdash-content-and-deploys). A slug with no entry rewrites to the
+// request (see .agents/skills/vitops-emdash-content-and-deploys). A slug with no entry rewrites to the
 // 404 page; the cache hint is set first, so publishing that entry purges the cached 404.
 const defaultLocale = config.site?.defaultLocale ?? 'en';
 // On a bilingual site `/fr/a-propos` arrives here as `fr/a-propos`; the entry's slug is `a-propos`,

@@ -82,7 +82,7 @@ export interface HostRecord {
 
 /**
  * List every record at one hostname, any type (`GET /zones/:id/dns_records?name=`). Read-only:
- * `setup domain` uses it to say which records stand in the way of a Workers custom domain.
+ * `domain setup` uses it to say which records stand in the way of a Workers custom domain.
  */
 export async function listHostRecords(
   token: string,

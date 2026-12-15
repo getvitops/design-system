@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import { resolveConfig, validateConfig } from '@getvitops/generator';
+import { resolveConfig, TIER_LADDER, validateConfig } from '@getvitops/generator';
 import { LEGAL_PATHS, enabledDocs } from '@getvitops/generator/legal';
 // @ts-ignore — a cross-package source import; `allowImportingTsExtensions` is off here.
 import { CONSENT_STUB, THEME_SCRIPT } from '../astro/src/inline-scripts.ts';
@@ -478,7 +478,7 @@ describe.each(templateNames.filter((n) => n !== 'emdash'))('%s promote.yml permi
 
 /**
  * The emdash template is prod-first: one `main` branch deploying one production worker, with an
- * optional stage worker added by `vitops setup stage`. These pin the wiring that would quietly
+ * optional stage worker added by `vitops stage setup`. These pin the wiring that would quietly
  * bring the old dev → main flow back.
  */
 describe('emdash prod-first workflows', () => {
@@ -506,7 +506,7 @@ describe('emdash prod-first workflows', () => {
     expect(pkg).toContain('vitops emdash wrangler --env stage');
   });
 
-  it('declares production only; stage is added by `vitops setup stage`', () => {
+  it('declares production only; stage is added by `vitops stage setup`', () => {
     const cfg = JSON.parse(readFileSync(join(TEMPLATES, 'emdash', 'vitops.json'), 'utf8')) as {
       site: { environments: Record<string, unknown> };
     };
@@ -674,16 +674,10 @@ describe.each(templateNames)('template %s AGENTS.md stays lean', (name) => {
     expect(text.split('\n').length).toBeLessThanOrEqual(BUDGET[name] ?? 55);
   });
 
-  it('lists a skill only if it exists and applies to this template', () => {
-    const SKILLS = join(import.meta.dirname, '..', 'skills', 'skills');
-    const listed = [...text.matchAll(/^- \[([\w-]+)\]\(\.agents\/skills\//gm)].map((m) => m[1]!);
-    expect(listed.length).toBeGreaterThan(0);
-    const known = new Set([...readdirSync(SKILLS), 'vitops-design-system']);
-    for (const skill of listed) {
-      expect(known.has(skill), `${skill} is not a shipped skill`).toBe(true);
-      if (name === 'static') expect(skill.startsWith('emdash-'), `${skill} on static`).toBe(false);
-    }
-    if (name === 'emdash') expect(listed).toContain('emdash-building-pages');
+  it('states the two rungs for its stack, and never EmDash guidance on a static site', () => {
+    const stack = name === 'emdash' ? 'emdash' : 'astro';
+    for (const rung of TIER_LADDER[stack].rungs) expect(text).toContain(rung);
+    if (name === 'static') expect(text).not.toMatch(/vitops_|HTML block|emdash-/);
   });
 
   it('carries no version stamp, which would churn the file on every release', () => {

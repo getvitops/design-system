@@ -59,6 +59,13 @@
   }
 }
 
+/* ── Status — a label led by its dot (`<Badges kind="status">`) ─────────────── */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
 /* ── Status dot pulse — modifier + keyframe over the generated .status-dot ─── */
 .status-dot--pulse {
   /* Persistent motion: only for visitors who have not asked for less (WCAG 2.3.3). The dot is still

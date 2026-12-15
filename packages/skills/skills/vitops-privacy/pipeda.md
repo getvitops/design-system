@@ -55,7 +55,7 @@ a client their site "is PIPEDA compliant".
 
 ## In the toolchain
 
-- `ca` jurisdiction templates (`packages/generator/src/legal/templates/*.ca.ts`) are the PIPEDA-oriented set.
+- `ca` jurisdiction templates (`vitops legal`) are the PIPEDA-oriented set.
   They carry a review banner; keep it.
 - Consent mechanics: `vitops-consent` skill. Plausible (cookieless) is the company default analytics.
 - Third-party processors that are not derivable go in `site.legal.privacyPolicy.processors`.

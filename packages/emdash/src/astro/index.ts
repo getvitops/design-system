@@ -8,6 +8,8 @@
  * `defineBlockComponents` / `<Blocks components={…}>`. EmDash does not merge it.
  */
 import Badges from './blocks/Badges.astro';
+import SplitLink from './blocks/SplitLink.astro';
+import Dialog from './blocks/Dialog.astro';
 import { resolveTheme } from './blocks/tone.ts';
 export { rootAttrs } from './blocks/attrs.ts';
 export { DESIGN_SAVE_PATH, DESIGN_TAG, designSavePurge, setPageCache } from './cache.ts';
@@ -92,6 +94,8 @@ export const blockComponents = {
   vitops_reviews: Reviews,
   vitops_nav: Nav,
   vitops_badges: Badges,
+  vitops_splitLink: SplitLink,
+  vitops_dialog: Dialog,
   vitops_widgetArea: WidgetArea,
 };
 

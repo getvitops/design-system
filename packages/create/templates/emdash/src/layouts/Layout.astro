@@ -17,6 +17,8 @@ import config from '../../vitops.json' with { type: 'json' };
 // rendered through this layout get it — keeps it out of /_emdash/admin, while
 // EmDash previews (rendered through this layout) keep it.
 import '../styles/tailwind.css';
+// After the framework, so the site's rules can build on it (see the file's header).
+import '../site.css';
 // Single source of truth for the brand mark — the same file the favicon set
 // is generated from. `?raw` inlines it at build time (no extra request).
 import logo from '../assets/logo.svg?raw';
@@ -188,7 +190,7 @@ const orgName = config.organization?.name || siteTitle;
 
     <style>
       .brand {
-        gap: 0.55rem;
+        gap: var(--space-2xs);
         text-decoration: none;
         color: inherit;
       }
@@ -200,7 +202,7 @@ const orgName = config.organization?.name || siteTitle;
       }
 
       .header-end {
-        gap: var(--space-s, 0.75rem);
+        gap: var(--space-s);
       }
     </style>
   </body>

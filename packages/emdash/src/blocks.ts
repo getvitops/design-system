@@ -157,7 +157,8 @@ export function commonFields(): BlockKitFieldDef[] {
     {
       type: 'text_input',
       action_id: 'style',
-      label: 'CSS custom properties, e.g. --p-card: 2rem; --tone-bg: #fee',
+      label:
+        'CSS variables the design system defines (vitops docs tokens), e.g. --p-card: 2rem; --tone-bg: var(--color-bg-surface-muted)',
     },
   ];
 }
@@ -280,12 +281,9 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         placeholder: '16:9',
       },
       { type: 'text_input', action_id: 'beforeAlt', label: 'Before alt text' },
-      {
-        type: 'text_input',
-        action_id: 'beforeLabel',
-        label: 'Before label',
-        initial_value: 'Before',
-      },
+      // No `initial_value`: an empty label falls back to the site locale's word (ui('before')),
+      // where a pre-filled English default would be saved into every French site's block.
+      { type: 'text_input', action_id: 'beforeLabel', label: 'Before label (default: Before)' },
       {
         type: 'media_picker',
         action_id: 'after',
@@ -293,7 +291,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         mime_type_filter: 'image/',
       },
       { type: 'text_input', action_id: 'afterAlt', label: 'After alt text' },
-      { type: 'text_input', action_id: 'afterLabel', label: 'After label', initial_value: 'After' },
+      { type: 'text_input', action_id: 'afterLabel', label: 'After label (default: After)' },
     ],
   },
   {
@@ -303,7 +301,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     placeholder: 'Text with a copy-to-clipboard button',
     fields: [
       { type: 'text_input', action_id: 'text', label: 'Text to copy', multiline: true },
-      { type: 'text_input', action_id: 'label', label: 'Button label', initial_value: 'Copy' },
+      { type: 'text_input', action_id: 'label', label: 'Button label (default: Copy)' },
       {
         type: 'select',
         action_id: 'display',
@@ -385,8 +383,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'label',
-        label: 'Accessible name',
-        initial_value: 'Carousel',
+        label: 'Accessible name (default: Carousel)',
       },
       {
         type: 'number_input',
@@ -417,8 +414,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'label',
-        label: 'Accessible name',
-        initial_value: 'Gallery',
+        label: 'Accessible name (default: Gallery)',
       },
       {
         type: 'repeater',
@@ -497,8 +493,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           {
             type: 'text_input',
             action_id: 'linkLabel',
-            label: 'Link text',
-            initial_value: 'Read more',
+            label: 'Link text (default: Read more)',
           },
           {
             type: 'text_input',
@@ -865,8 +860,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           {
             type: 'text_input',
             action_id: 'linkLabel',
-            label: 'Link text',
-            initial_value: 'Learn more',
+            label: 'Link text (default: Learn more)',
           },
         ],
       },
@@ -972,8 +966,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'label',
-        label: 'Accessible name',
-        initial_value: 'Partners',
+        label: 'Accessible name (default: Partners)',
       },
       { type: 'text_input', action_id: 'kicker', label: 'Line above the row (optional)' },
       { type: 'text_input', action_id: 'note', label: 'Closing note under the row (optional)' },
@@ -1593,12 +1586,11 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           },
         ],
       },
-      { type: 'text_input', action_id: 'submitLabel', label: 'Button text', initial_value: 'Send' },
+      { type: 'text_input', action_id: 'submitLabel', label: 'Button text (default: Send)' },
       {
         type: 'text_input',
         action_id: 'successMessage',
-        label: 'Message after sending',
-        initial_value: 'Thanks. Your message has been sent.',
+        label: 'Message after sending (default: Thanks. Your message has been sent.)',
       },
       { type: 'text_input', action_id: 'errorMessage', label: 'Message if sending fails' },
       {
@@ -1650,8 +1642,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'label',
-        label: 'Name for the group (read by screen readers)',
-        initial_value: 'Customer reviews',
+        label: 'Name for the group (read by screen readers) (default: Customer reviews)',
       },
       {
         type: 'text_input',
@@ -1784,7 +1775,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     ],
   },
   {
-    /** A row of static labels (`badge`) or editable/dismissable ones (`tag`). */
+    /** A row of static labels (`badge`), editable/dismissable ones (`tag`) or states (`status`). */
     type: 'vitops_badges',
     label: 'Badges',
     icon: 'tag',
@@ -1823,9 +1814,79 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Badge (static label)', value: 'badge' },
           { label: 'Tag', value: 'tag' },
+          {
+            label: 'Status (a coloured dot: the tone picks success, danger, warning or info)',
+            value: 'status',
+          },
         ],
       },
       ...toneFields(),
+    ],
+  },
+  {
+    /**
+     * A link to a landing page with a caret that opens a dropdown of related links (`split-link`).
+     * The link and the caret are separate controls, so the landing page stays one click away.
+     */
+    type: 'vitops_splitLink',
+    label: 'Split link',
+    icon: 'link',
+    placeholder: 'A link with a dropdown of related links',
+    fields: [
+      { type: 'text_input', action_id: 'label', label: 'Link text' },
+      { type: 'text_input', action_id: 'href', label: 'Link URL (the landing page)' },
+      {
+        type: 'repeater',
+        action_id: 'items',
+        label: 'Dropdown links',
+        fields: [
+          { type: 'text_input', action_id: 'label', label: 'Label' },
+          { type: 'text_input', action_id: 'href', label: 'URL' },
+        ],
+      } as BlockKitFieldDef,
+      {
+        type: 'text_input',
+        action_id: 'toggleLabel',
+        label: 'Name of the dropdown button for screen readers (default: More in <link text>)',
+      },
+    ],
+  },
+  {
+    /**
+     * A button that opens a modal (`dialog`): a title, text, and optionally the site's contact form.
+     * Native `<dialog>` opened with Invoker Commands, so it needs no script of its own.
+     */
+    type: 'vitops_dialog',
+    label: 'Dialog',
+    icon: 'layout',
+    placeholder: 'A button that opens a modal',
+    fields: [
+      { type: 'text_input', action_id: 'triggerLabel', label: 'Button text' },
+      {
+        type: 'select',
+        action_id: 'triggerVariant',
+        label: 'Button style',
+        initial_value: 'btn',
+        options: [
+          { label: 'Button', value: 'btn' },
+          { label: 'Call to action', value: 'cta' },
+          { label: 'Link', value: 'link' },
+        ],
+      },
+      { type: 'text_input', action_id: 'title', label: 'Dialog title' },
+      levelField('2'),
+      {
+        type: 'text_input',
+        action_id: 'body',
+        label: 'Text (blank line between paragraphs; - for a list)',
+        multiline: true,
+      },
+      {
+        type: 'toggle',
+        action_id: 'form',
+        label: "Show the site's contact form under the text",
+        initial_value: false,
+      },
     ],
   },
   {

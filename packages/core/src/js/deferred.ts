@@ -1,3 +1,4 @@
+import { initSplitLinks } from './split-link.ts';
 import { initTooltips } from './tooltip.ts';
 
 // Scroll-driven animation support is feature-detected by animation.css itself
@@ -113,6 +114,7 @@ function setHorizontalScrollTrackWidth(container: Element): void {
 }
 
 initTooltips();
+initSplitLinks();
 
 // Close open dialogs when clicking same-document fragment links inside them
 document.addEventListener('click', (e) => {

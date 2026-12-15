@@ -122,6 +122,14 @@ test.describe('elements keep working after a DOM move', () => {
     expect(Number(await handle.getAttribute('aria-valuenow'))).toBeGreaterThan(first);
   });
 
+  test('<wc-image-compare> drops its no-JS switch once upgraded', async ({ page }) => {
+    await open(page);
+    const compare = page.locator('#pt-image-compare');
+    await expect(compare.locator('[part="handle"]')).toBeVisible();
+    // Unslotted, so the shadow root never renders it: no script has to remove it.
+    await expect(compare.locator('.image-compare__switch')).toBeHidden();
+  });
+
   test('<wc-image-compare> still follows a pointer drag', async ({ page }) => {
     await open(page);
     const compare = page.locator('wc-image-compare').first();

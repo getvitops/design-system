@@ -1,13 +1,35 @@
 ---
-name: emdash-building-pages
-description: Use when authoring or changing a page's layout or content on this EmDash site — composing `vitops_*` blocks, nesting sections, page openers and heroes, widget areas, block `theme`/`anchor`/`className`/`style`, heading levels, card grids, or the header (`site.chrome`, `<Masthead>`, mega menu panels).
+name: vitops-emdash-pages
+description: Use when authoring or changing a page's layout or content on this EmDash site — choosing between a `vitops_*` block and an HTML block, block `theme`/`anchor`/`className`/`style`, nesting sections, page openers and heroes, widget areas, heading levels, card grids, the header (`site.chrome`, `<Masthead>`, mega menus), or before creating any block type.
 ---
 
 # Building pages
 
-Reference, rendered from this project: `vp exec vitops docs blocks` (every block and field),
-`vp exec vitops docs components` (every pattern, which tiers provide it and which block renders it),
-`vp exec vitops docs classes` (class vocabulary), `vp exec vitops docs config` (`site.chrome`).
+## Two rungs, in this order
+
+1. **The pattern's EmDash block** (`vitops_*`). Minor tweaks go through its escape hatches:
+   `theme` (a backdrop from the site's colour roles), `className` (classes that already exist) and
+   `style` (CSS custom properties the design system defines, never a literal colour).
+2. **An HTML block built from the framework**: framework classes and `wc-*` elements. Only for a
+   bespoke design no block can express.
+
+A change to how the whole site looks is a design-system edit (`vitops.json`, or the admin's design
+system editor), not page work. Templates use the same patterns' Astro components. Never a new CSS
+file, a new component or a literal colour for page UI. When neither rung fits, read
+`custom-blocks.md` (next to this file) before touching code: it has what comes after the two rungs
+(widget areas, site code, upstreaming) and the rules for a block type.
+
+Look up before writing, rendered from this project:
+
+- `vp exec vitops docs pattern <name>`: the block, its fields and escape hatches, the Astro
+  component and the HTML-block snippet for one pattern (no name lists them all).
+- `vp exec vitops docs tokens [prefix]`: every CSS variable a `style` field may set.
+- `vp exec vitops docs blocks [type]`, `vp exec vitops docs classes [group]`,
+  `vp exec vitops docs config <path>` (`site.chrome`, for example).
+
+Check after writing: `vp exec vitops emdash lint-content --file <export.json>` reports a `className`
+or `style` variable that resolves to nothing, a literal colour, and an HTML block that rebuilds a
+pattern which has a block. `vp exec vitops lint` does the same for the site's own code and CSS.
 
 ## Blocks
 
@@ -61,11 +83,11 @@ Reference, rendered from this project: `vp exec vitops docs blocks` (every block
   custom properties only. Its **CSS tab** is emitted unscoped after the markup, so prefix selectors
   with a section `anchor` (`#promo .card { … }`). Never script or `on*`; a CSS field with `url(`,
   `@import`, `@font-face`, a `\` escape or `<` is dropped whole. The admin preview is narrower than
-  the live page (no `wc-*`, no `svg`), so check the live page. The `emdash-custom-blocks` skill has
+  the live page (no `wc-*`, no `svg`), so check the live page. `custom-blocks.md` has
   the full rules.
 - Override a block per site with `<PortableText components={{ type: { 'vitops_cards': MyCards } }} />`;
-  hide one with `vitopsEmdash({ blocks: { exclude: [...] } })`. Before adding a block **type**, work
-  down the ladder in the `emdash-custom-blocks` skill: a token override, composing blocks, an HTML
+  hide one with `vitopsEmdash({ blocks: { exclude: [...] } })`. Before adding a block **type**, read
+  `custom-blocks.md`: a token override, composing blocks, an HTML
   block or a widget area almost always fit, and none of them needs a deploy. Types can't be renamed
   or deleted once pages use them.
 - **One `<h1>` per page.** The template's page routes render the title as an `<h1>`, and a hero's
@@ -142,3 +164,13 @@ itself, so anchors clear it. Nav tiers are menus: `primary`, optional `primary-m
 `primary-mega`. For the mega panel's featured column, create a widget area named
 `mega-<item url slug>` (e.g. `mega-services`), or put `mega-area:<name>` in the menu item's CSS
 classes.
+
+## Rendering mode
+
+An EmDash site is `output: 'server'` with **route caching and no prerendering.** Public pages
+render on demand and are cached at the edge; each route passes its EmDash `cacheHint` to
+`setPageCache()` (`@getvitops/emdash/astro`), and a publish purges the tags it changed, so it is
+live on the next request with no rebuild. Don't put `export const prerender = true` or
+`getStaticPaths()` on a public route: that freezes widget areas, the design-system override and
+content at build time. `vitopsHosting()` supplies the adapter and the cache. `@astrojs/sitemap`
+lists prerendered routes only; EmDash serves its own sitemap from the database.

@@ -41,6 +41,10 @@
       "types": "./dist/legal/index.d.mts",
       "import": "./dist/legal/index.mjs"
     },
+    "./tiers": {
+      "types": "./dist/tiers.d.mts",
+      "import": "./dist/tiers.mjs"
+    },
     "./icons-sprite": {
       "types": "./dist/icons-sprite.d.mts",
       "import": "./dist/icons-sprite.mjs"

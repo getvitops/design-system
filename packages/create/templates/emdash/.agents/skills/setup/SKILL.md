@@ -14,7 +14,7 @@ gates, and where to stop. It does not restate the steps; read `SETUP.html`
 1. **Preview the whole sequence first.**
 
    ```bash
-   vp exec vitops setup all --dry
+   vp exec vitops setup --dry
    ```
 
    Read the plan before doing anything. It names every step it would take and
@@ -24,7 +24,7 @@ gates, and where to stop. It does not restate the steps; read `SETUP.html`
 2. **Run it.**
 
    ```bash
-   vp exec vitops setup all
+   vp exec vitops setup
    ```
 
    Re-run `vp exec vitops setup --check` after each leg rather than retrying on
@@ -38,14 +38,14 @@ gates, and where to stop. It does not restate the steps; read `SETUP.html`
 
 ## Hard stops — ask the human, do not attempt
 
-- **The agency bootstrap token.** `vitops setup all` mints its own one-hour
+- **The agency bootstrap token.** `vitops setup` mints its own one-hour
   Cloudflare token and the CI token from `VITOPS_CF_BOOTSTRAP_TOKEN` (a token
   whose only permission is "API Tokens: Edit"). If it is not set and there is no
   `CLOUDFLARE_API_TOKEN` either, ask the user for one; do not create tokens by
   hand-driving the dashboard. Never print a token, and never put one in a file.
-- **The domain cutover** (`vitops setup domain`, stage 4b in `SETUP.html`).
+- **The domain cutover** (`vitops domain setup`, stage 4b in `SETUP.html`).
   Uncommenting the custom-domain route and deploying overwrites the zone's DNS
-  record at that instant — it takes an existing live site down. `setup domain`
+  record at that instant — it takes an existing live site down. `domain setup`
   only ever plans and checks this; it never applies it, and neither should
   you. Report the plan and hand the actual cutover to the user.
 - **Google's approval for the Business Profile API** (only for a site that shows
@@ -64,8 +64,8 @@ gates, and where to stop. It does not restate the steps; read `SETUP.html`
 A step reported as **deferred** (the sender email, DNS checks, the CI token's zone
 permissions, the default URL) is waiting for something that arrives later: usually
 the client's domain joining the Cloudflare account, or the first deploy. Nothing
-is wrong and `setup all` exits 0. Report the listed release condition to the user
-and rerun `vp exec vitops setup all` once it holds. Do not try to force a deferred
+is wrong and `vitops setup` exits 0. Report the listed release condition to the user
+and rerun `vp exec vitops setup` once it holds. Do not try to force a deferred
 step.
 
 ## If something is blocked

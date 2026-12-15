@@ -49,13 +49,13 @@ existing `CLOUDFLARE_API_TOKEN` is used as before, and the CI token step is `blo
 out. Branch protection and the `production` environment 403 on a private repo without GitHub
 Pro/Team — also `blocked`, carrying the manual Settings path, never a failure.
 
-**`deferred` is a third outcome, and `setup all` never blocks on a domain we do not control.** A
+**`deferred` is a third outcome, and `vitops setup` never blocks on a domain we do not control.** A
 new client often arrives with a live site on a domain that is not in our Cloudflare account.
 `blocked` means a person must act; `deferred` means the step needs a fact that arrives on its own
 (the zone joining the account, the first deploy creating the worker, the account's workers.dev
-subdomain becoming readable). `setup all` runs each step as a child process, so one failure cannot
+subdomain becoming readable). `vitops setup` runs each step as a child process, so one failure cannot
 stop the rest; a deferral crosses the boundary through `VITOPS_DEFERRED_FILE` (and exit 75 under
-`setup all`, 0 alone), and the summary lists each with the condition that releases it. Exit is 1
+`vitops setup`, 0 alone), and the summary lists each with the condition that releases it. Exit is 1
 only when a step failed, and a rerun resumes. Steps that need no domain (repo, hosting, Turnstile,
 CRM, ads facts) always run; those that need the zone (sender email, DNS checks, Search Console TXT,
 routes) defer. Turnstile covers the production domain, `stage.<domain>` and both workers.dev
@@ -63,7 +63,7 @@ hostnames from the start, so cutover never edits the widget; an existing widget 
 _extended_ (`addWidgetDomains` reads the widget, PUTs the union, never removes). Its secret is the
 exception to "adopt, don't recreate": Cloudflare shows it only at creation or rotation, and a
 Worker secret cannot be read back, so a stage worker added after the widget can only get it
-through `setup turnstile --rotate-secret`. That is the one rotate verb, never implicit, always with
+through `turnstile setup --rotate-secret`. That is the one rotate verb, never implicit, always with
 the two-hour grace period (`invalidate_immediately: false`) so production keeps verifying until the
 new value lands. `--dry`/`--check` mint no session and read with `CLOUDFLARE_API_TOKEN` alone, so an
 unreadable account is a blocked row in the plan, not a crash. Known gap: a
@@ -74,11 +74,11 @@ stays unset until the zone exists; there is no agency fallback sender.
 workers.dev-vs-custom-domain choice is expressed by three facts an environment already carries:
 `url` is the **target** (`https://<domain>`, written before the client's domain is under our
 control), `defaultUrl` is where the worker is served now (`https://<name>.<sub>.workers.dev`,
-written by `setup hosting`), and `onDomain` (default `false`) says whether the target is live. Until
+written by `hosting setup`), and `onDomain` (default `false`) says whether the target is live. Until
 `onDomain` is `true` the site uses `defaultUrl` for canonical, sitemap and OG URLs and is `noindex`
 (`isOnDefaultHost`), so it never competes with the site it replaces. A separate `workersDev` flag
 would be a second source of truth for something derivable, and `site.deployment` is documented as
-"informational for tooling": it declines to model platform mechanics. Instead `vitops setup domain`
+"informational for tooling": it declines to model platform mechanics. Instead `vitops domain setup`
 plans and checks the _consistency_ between `wrangler.jsonc`'s `workers_dev`/`routes` state and the
 config (`planDomainConsistency`), catching a live workers.dev site whose `<link rel=canonical>`
 points at a domain it is not on yet, and a cut-over site still advertising the workers.dev origin.
@@ -88,7 +88,7 @@ reviewed, and lists the zone's `A`/`AAAA`/`CNAME` records at the target hostname
 so the person doing the cutover knows which to delete and which (`MX`, `TXT`) to leave. That is
 read-only, and a zone that is not in the account yet is `deferred`, not an error.
 
-**`vitops setup domain` never performs the cutover itself** — it only plans and checks. Setting
+**`vitops domain setup` never performs the cutover itself** — it only plans and checks. Setting
 `routes[].custom_domain: true` in `wrangler.jsonc` makes Cloudflare create/overwrite the zone's DNS
 record on the next deploy, which is the instant an existing live site at that domain goes dark.
 That is the one irreversible-feeling step in the whole sequence, and it stays a human's call, made

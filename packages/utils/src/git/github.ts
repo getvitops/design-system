@@ -6,7 +6,7 @@
  *
  * `fetch`-only, no `gh` CLI — a deployed Cloudflare Worker has neither a
  * filesystem nor `child_process`, so this can't shell out the way
- * `packages/utils/src/hosting/github.ts` does for a local `vitops setup repo`
+ * `packages/utils/src/hosting/github.ts` does for a local `vitops repo setup`
  * run. Same "injected `fetchImpl`, structured result, never throws" shape as
  * `onboarding/cloudflare.ts` and `security/turnstile.ts` — a Worker route
  * calling this has already decided a commit failure must degrade (the
@@ -15,7 +15,7 @@
  * The token is a fine-grained PAT scoped to one repository with `Contents:
  * Read and write` only — an env var (`VITOPS_GITHUB_TOKEN`), never config,
  * the same rule every other credential in this toolchain follows. Branch
- * protection on `main` (provisioned by `vitops setup repo`) is the real
+ * protection on `main` (provisioned by `vitops repo setup`) is the real
  * backstop against this token being used for anything beyond the integration
  * branch it's meant to commit to, regardless of what it nominally permits.
  */

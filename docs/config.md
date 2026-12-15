@@ -293,8 +293,8 @@ Deploy environments (production, dev, …): URL, API origin, analytics toggle, r
 
 - `<name>` (object)
   - `url` (string, required) — Target origin of this environment: the domain it is (or will be) served on. May name a domain the site does not control yet.
-  - `defaultUrl` (string) — The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops setup hosting`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.
-  - `onDomain` (boolean) — Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops setup domain` flips it at cutover.
+  - `defaultUrl` (string) — The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops hosting setup`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.
+  - `onDomain` (boolean) — Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops domain setup` flips it at cutover.
   - `api` (string) — API origin, when different from `url`.
   - `analytics` (boolean) — Whether analytics fire in this environment.
   - `ads` (boolean) — Whether `site.ads` pixels fire in this environment. Defaults to `analytics`, then true — a preview deployment sending pageviews is survivable, one firing conversion pixels is not, so this can be turned off on its own.

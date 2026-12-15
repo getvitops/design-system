@@ -52,6 +52,22 @@ describe('@getvitops/astro `files`', () => {
     for (const f of entries) expect(existsSync(resolve(ROOT, f)), f).toBe(true);
   });
 
+  // An `exports` entry the list does not name resolves here and is missing from the tarball: the
+  // consumer gets "Cannot find module '@getvitops/astro/components/X.astro'".
+  it('ships every source file its `exports` map points at', () => {
+    const { exports } = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
+      exports: Record<string, unknown>;
+    };
+    const targets = Object.values(exports).flatMap(function flatten(v: unknown): string[] {
+      if (typeof v === 'string') return [v];
+      return v && typeof v === 'object' ? Object.values(v).flatMap(flatten) : [];
+    });
+    const missing = targets
+      .map((t) => t.replace(/^\.\//, ''))
+      .filter((t) => t.startsWith('src/') && !ships(t));
+    expect(missing).toEqual([]);
+  });
+
   it('ships every module a shipped .astro or .ts file imports by a relative path', () => {
     const missing: string[] = [];
     for (const f of entries.filter((e) => /\.(astro|ts)$/.test(e))) {

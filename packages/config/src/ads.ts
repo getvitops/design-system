@@ -10,7 +10,7 @@ export const AdProviderSchema = z.enum(AD_PROVIDERS);
  * Facts, not prose — the same rule the legal block follows. This records *which*
  * account and *which* tag id, and the platform capability table decides what can be
  * done about them. It is also what finally lets the rest of the toolchain see an ad
- * pixel: the generated cookie notice discloses its cookies, `vitops ads lint`
+ * pixel: the generated cookie notice discloses its cookies, `vitops ads check`
  * checks its click ID is captured, and the consent gate is handed the cookie names
  * to clear on revoke. A pixel pasted into a template is invisible to all three.
  */

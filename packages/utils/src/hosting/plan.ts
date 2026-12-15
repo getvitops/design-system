@@ -209,7 +209,7 @@ export function plan(setup: HostingSetup, state: HostingState): HostingPlan {
   };
 }
 
-/** Every deferred step, with its release condition: what `setup all` lists instead of failing. */
+/** Every deferred step, with its release condition: what `vitops setup` lists instead of failing. */
 export function deferredSteps(p: HostingPlan): { name: string; detail: string }[] {
   return [
     ['repo', p.repo],

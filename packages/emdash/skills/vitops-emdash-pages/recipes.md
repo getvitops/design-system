@@ -33,7 +33,7 @@ yours:
 ```html
 <ul class="list list--divided" role="list" id="renewals">
   <li class="list__item">
-    <span class="mark mark--date"><small>Dec</small>1</span>
+    <span class="mark mark--date"><small class="font-eyebrow">Dec</small>1</span>
     <span class="list__content">Microsoft 365</span>
     <span class="list__trailing tag">Renews</span>
   </li>
@@ -44,16 +44,14 @@ yours:
 #renewals .mark {
   display: grid;
   place-content: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  border-radius: 0.6rem;
+  inline-size: var(--space-4xl);
+  block-size: var(--space-4xl);
+  border-radius: var(--br-panel);
   line-height: 1.05;
   font-weight: 600;
   background: var(--color-bg-surface-muted);
 }
 #renewals .mark small {
-  font-size: 0.625rem;
-  text-transform: uppercase;
   color: var(--color-text-success);
 }
 ```
@@ -64,47 +62,53 @@ A mono time column is the same row with `<time>` first and `font-family: var(--f
 
 ```html
 <figure class="frame" id="demo">
-  <figcaption class="frame__bar"><i></i><i></i><i></i><span>yourbusiness.ca/tips</span></figcaption>
+  <figcaption class="frame__bar font-caption">
+    <i></i><i></i><i></i><span>yourbusiness.ca/tips</span>
+  </figcaption>
   <div class="frame__body"><!-- headings, paragraphs, a .btn --></div>
 </figure>
 ```
 
 ```css
 #demo {
-  border: 1px solid var(--color-border-surface-muted);
-  border-radius: 0.75rem;
+  border: var(--b-panel);
+  border-radius: var(--br-panel);
   overflow: hidden;
   margin: 0;
 }
 #demo .frame__bar {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.625rem 0.875rem;
+  gap: var(--space-2xs);
+  padding: var(--space-xs) var(--space-s);
   background: var(--color-bg-surface-muted);
-  font-size: 0.75rem;
 }
 #demo .frame__bar i {
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: 50%;
+  inline-size: var(--space-2xs);
+  block-size: var(--space-2xs);
+  border-radius: var(--br-circle);
   background: currentColor;
   opacity: 0.35;
 }
 #demo .frame__bar span {
-  margin-inline-start: 0.5rem;
-  padding: 0.125rem 0.75rem;
-  border-radius: 999px;
+  margin-inline-start: var(--space-2xs);
+  padding-inline: var(--space-s);
+  border-radius: var(--br-badge-group);
   background: var(--color-bg-surface);
 }
 #demo .frame__body {
-  padding: 1.25rem;
+  padding: var(--space-l);
 }
 ```
 
-For a mock on a **light** page (an email or a post on white), set the colours inside the frame yourself
-(`#demo .frame__body { background: #fff; color: #1a2230; }`): text that inherits the site's light-on-dark
-colours is unreadable there, and nothing flags it.
+For a mock on a **light** page (an email or a post on white) inside a dark section, give the frame body
+its own surface pair (`#demo .frame__body { background: var(--color-bg-surface); color:
+var(--color-text-surface); }`): text that inherits the section's light-on-dark colours is unreadable
+there, and nothing flags it. Use the pair, never a literal `#fff`: the two tokens pass the contrast
+check together and flip together in dark mode.
+
+Every value above is a token (`vp exec vitops docs tokens`). Copy the shape, not literal numbers:
+`vitops emdash lint-content` flags a literal colour in a block's `style`.
 
 ## Recipe: a multi-column flow (what they search, ad group, where they land)
 

@@ -373,16 +373,37 @@ export class WCCarousel extends BaseElement {
    * Move by whole slides.
    *
    * The previous version scrolled by `clientWidth`, which overshoots whenever
-   * `--carousel-slide-size` is not `100%`. Scrolling a specific slide into view
-   * also honours `scroll-padding-inline` and the snap alignment for free, and
-   * needs no RTL sign logic.
+   * `--carousel-slide-size` is not `100%`. Centring a specific slide lets the
+   * track's scroll snap settle it on its alignment, and needs no RTL sign logic.
    */
   #step(delta: number): void {
     const children = this.#trackChildren();
     if (!children.length) return;
     const next = this.#currentIndex() + delta;
     const target = children[Math.max(0, Math.min(children.length - 1, next))];
-    target?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
+    if (target) this.#centre(target, scrollBehavior());
+  }
+
+  /**
+   * Scroll the TRACK, and only the track, until `slide` is centred in it.
+   *
+   * This used to be `slide.scrollIntoView({ inline: 'center', block: 'nearest' })`,
+   * but `scrollIntoView` scrolls every scrollable ancestor, the page included: a
+   * looping carousel partly below the fold pulled the window down by the
+   * carousel's overhang the moment it positioned itself on its first real slide
+   * (a 0.2 layout shift on the e2e audit's `/blocks` page), and autoplay did it
+   * again on every tick. The delta is between two physical rects, so it is right
+   * in RTL with no sign logic, like `#settle`'s.
+   * TODO(support): `scrollIntoView({ container: 'nearest' })` scrolls only the
+   * nearest scroller natively; switch once it is Baseline widely available.
+   */
+  #centre(slide: Element, behavior: ScrollBehavior): void {
+    const track = this.#track;
+    if (!track) return;
+    const s = slide.getBoundingClientRect();
+    const t = track.getBoundingClientRect();
+    const delta = s.left + s.width / 2 - (t.left + t.width / 2);
+    track.scrollTo({ left: track.scrollLeft + delta, behavior });
   }
 
   #scrollToFirstReal(): void {
@@ -390,7 +411,7 @@ export class WCCarousel extends BaseElement {
       const first = this.#slides[0];
       if (!first) return;
       this.#jumping = true;
-      first.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
+      this.#centre(first, 'instant');
       requestAnimationFrame(() => {
         this.#jumping = false;
         this.#syncControls();
@@ -553,7 +574,7 @@ export class WCCarousel extends BaseElement {
       marker.setAttribute('aria-selected', String(i === 0));
       if (slide.id) marker.setAttribute('aria-controls', slide.id);
       marker.addEventListener('click', () => {
-        slide.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
+        this.#centre(slide, scrollBehavior());
       });
       return marker;
     });

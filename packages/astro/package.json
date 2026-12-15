@@ -103,7 +103,12 @@
     "src/components/Logo.astro",
     "src/components/Logos.astro",
     "src/components/ContactForm.astro",
-    "src/components/footer.ts"
+    "src/components/footer.ts",
+    "src/components/SplitLink.astro",
+    "src/components/Dialog.astro",
+    "src/components/Tag.astro",
+    "src/components/Comments.astro",
+    "src/components/FilteredList.astro"
   ],
   "type": "module",
   "types": "./dist/index.d.mts",
@@ -199,7 +204,12 @@
     "./components/Logo.astro": "./src/components/Logo.astro",
     "./components/Logos.astro": "./src/components/Logos.astro",
     "./schemas/*": "./src/schemas/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./components/SplitLink.astro": "./src/components/SplitLink.astro",
+    "./components/Dialog.astro": "./src/components/Dialog.astro",
+    "./components/Tag.astro": "./src/components/Tag.astro",
+    "./components/Comments.astro": "./src/components/Comments.astro",
+    "./components/FilteredList.astro": "./src/components/FilteredList.astro"
   },
   "publishConfig": {
     "access": "public"

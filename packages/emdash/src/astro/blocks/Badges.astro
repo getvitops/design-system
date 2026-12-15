@@ -1,6 +1,6 @@
 ---
 /**
- * Thin adapter over `@getvitops/astro`'s `<Badges />`: a row of `.badge` or `.tag` labels. Each row
+ * Thin adapter over `@getvitops/astro`'s `<Badges />`: a row of `.badge`, `.tag` or `.status` labels. Each row
  * may carry its own tone, falling back to the block's, which is what lets one block show a pine
  * label beside an amber one.
  */
@@ -23,8 +23,18 @@ interface Value {
 
 const value = resolveBlockValue<Value>(Astro.props);
 const { spriteBase = '/vitops' } = Astro.props as Props;
+const variant = text(value.variant);
+const kind = variant === 'tag' || variant === 'status' ? variant : 'badge';
 const items = rows<Record<string, unknown>>(value.items).map((row) => {
   const own = text(row.tone) || text(row.color);
+  // A status says its meaning with the dot: the tone names the dot's role and paints no backdrop.
+  if (kind === 'status')
+    return {
+      label: text(row.label),
+      icon: text(row.icon),
+      href: safeHref(row.href),
+      role: text(row.tone) || text(value.tone),
+    };
   const tone = own ? resolveTone(row.tone, row.color) : resolveTone(value.tone, value.color);
   return {
     label: text(row.label),
@@ -36,9 +46,4 @@ const items = rows<Record<string, unknown>>(value.items).map((row) => {
 });
 ---
 
-<Badges
-  items={items}
-  kind={text(value.variant) === 'tag' ? 'tag' : 'badge'}
-  spriteBase={spriteBase}
-  {...rootAttrs(value)}
-/>
+<Badges items={items} kind={kind} spriteBase={spriteBase} {...rootAttrs(value)} />
