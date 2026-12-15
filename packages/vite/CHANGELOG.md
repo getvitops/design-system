@@ -1,5 +1,15 @@
 # @getvitops/vite
 
+## 9.0.0-alpha.19
+
+### Patch Changes
+
+- Updated dependencies [7a845cc]
+- Updated dependencies [c89d420]
+- Updated dependencies [7a845cc]
+  - @getvitops/generator@9.0.0-alpha.19
+  - @getvitops/utils@9.0.0-alpha.19
+
 ## 9.0.0-alpha.18
 
 ### Minor Changes

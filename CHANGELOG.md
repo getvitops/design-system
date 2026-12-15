@@ -11,6 +11,38 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## 9.0.0-alpha.19 (+ `@getvitops/emdash` 2.0.0-alpha.21, `@getvitops/create` 0.9.0-alpha.16, `@getvitops/skills` 0.1.0-alpha.10) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/vite`** beyond the `fixed` version bump, and none in `@getvitops/config` beyond one corrected field description. The themes: a noun-first CLI declared in one registry, agent guidance that matches the site's stack, lint for what agents and editors write, wrappers for the patterns that only had CSS, and a dependency refresh. Pattern CSS changes reach **all formats** (listed under Added); the generated tokens are unchanged.
+
+**Breaking / behaviour changes**
+
+- **`vitops` commands are noun-first** (`@getvitops/cli`). Each onboarding tool is a group with `setup` (idempotent, `--dry`) and `check` (read-only, exits 1 on drift): `repo`, `hosting`, `stage`, `turnstile`, `email`, `crm`, `campaigns`, `search`, `ads`, `domain`. `vitops setup` (was `setup all`) runs them all; `--check` runs every check. **Migration:** the old spellings (`setup repo`, `setup crm`, `setup all`, `ads lint` as a check, `emdash db guard-dev`, …) keep working as aliases until 10.0.0 and print the new spelling; update a site's `package.json` scripts from the table in the `@getvitops/cli` changelog. Not reachable by `vitops lint --fix`: these are commands in scripts, not classes or tokens.
+- **Argument parsing is strict** (`@getvitops/cli`). A closed list rejects a bad value (`[INVALID_ARGUMENT] --provider: expected one of …`), and `emdash` subcommands now reject unknown flags instead of ignoring them.
+- **The EmDash skills move to `@getvitops/emdash` and are renamed** (`emdash-building-pages` + `emdash-custom-blocks` become `vitops-emdash-pages`; `emdash-contact-form` and `emdash-content-and-deploys` gain the `vitops-` prefix). **Migration:** delete the `emdash-*` lines from `.gitignore`, then run `vp install` (or `vitops agents sync`) to relink them and rewrite the `AGENTS.md` block.
+- **EmDash block text fields no longer pre-fill English** (`@getvitops/emdash`). Nine fields (button text, link labels, carousel and gallery labels, the form's submit label and success message, image-compare labels) start empty and render the page locale's word. Blocks already saved keep their text.
+- **`<wc-config-preview>` renders on the first edit, not on page load** (`@getvitops/core`; web components only).
+
+**Added**
+
+- **Agent guidance by stack** (`@getvitops/cli`, `generator`, `skills`, `emdash`, `create`). The `AGENTS.md` block holds the two-rung rule (the pattern's block or component, then framework markup only for a bespoke design) worded for EmDash or plain Astro. `vitops agents sync` links every installed `@getvitops/*` package's skills and drops dead links. `vitops docs pattern [name]`, `docs tokens [prefix]` and `docs classes|config|blocks <name>` answer lookups, with `--json`.
+- **Lint for agent and editor output** (`@getvitops/cli`, `emdash`). New `vitops emdash lint-content --file|--url` (warn-only) checks saved content for unknown classes and variables, literal colours and hand-built patterns. `vitops lint` suggests on unknown `var()` names and literal colours (errors under `--strict`), reads `class:list`, and counts escape hatches.
+- **Wrappers for CSS-only patterns.** `@getvitops/astro`: `<SplitLink>`, `<Dialog>`, `<Tag>`, `<Comments>`, `<FilteredList>`, and `<Badges kind="status">`; all work without JS. `@getvitops/emdash`: `vitops_splitLink`, `vitops_dialog`, a Status style on `vitops_badges`. `@getvitops/core` (**all formats**): `.status`, the split-link caret's open state, and focus-leave closing in `deferred.js`.
+- **Pricing names the recommended plan** (`@getvitops/astro`, `emdash`, `core` **all formats**): a featured plan's heading carries screen-reader text, and a plan takes an optional `badge` in a new `.pricing-card__badge`.
+- **`.media--reverse` and `.media--stack`** (`@getvitops/core`, **all formats**): the figure at the inline end, and a breakpoint-free stack (`--media-body-min`).
+- **`<wc-image-compare>`'s no-JS fallback is a two-radio switch** (`@getvitops/core` `.image-compare__switch`, **all formats**; `vitops_imageCompare` renders it), so the upgrade no longer shifts the page. Markup without the switch keeps the old stacked fallback.
+- **Templates** (`@getvitops/create`): current dependencies (Astro 7.5, vite-plus 1.10, wrangler 4.173, pnpm 12.29), a `src/site.css`, and wireframe placeholders under `public/placeholder/` that content can name.
+
+**Fixed**
+
+- A looping or autoplaying `<wc-carousel>` no longer scrolls the page (`@getvitops/core`).
+- The static template's `init:hosting` and `setup` scripts passed a flag the CLI rejects. **Migration:** replace `--no-dev-resources` with `--no-resources` in `package.json`.
+- The templates' Claude Code session hook installed Node 24 against a Node 26 pin. **Migration:** change `24` to `26` in `.claude/hooks/session-start.sh`.
+- A cleared Copy button or image-compare label rendered empty instead of the locale's word.
+- Skills no longer point at files that exist only in the toolkit repo, and `vitops emdash` errors name `vitops emdash prepare-db`.
+
+**Dependencies:** the CSS anchor positioning polyfill moves to `@oddbird/css-anchor-positioning` 0.10.2 and colour maths to `colorjs.io` 0.7; generated CSS and tokens are byte-identical for css and tailwind.
+
 ## `@getvitops/emdash` 2.0.0-alpha.20 — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. Only `@getvitops/emdash` changes; the toolchain stays at 9.0.0-alpha.18. No pattern CSS changes (**no format affected**).

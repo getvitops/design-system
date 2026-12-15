@@ -1,5 +1,128 @@
 # @getvitops/emdash
 
+## 2.0.0-alpha.21
+
+### Minor Changes
+
+- 7a845cc: **Agent guidance now matches the site's stack, and `vitops docs` answers lookups.** No CSS change; all formats unaffected.
+
+  `@getvitops/cli`:
+
+  - **The `AGENTS.md` block holds the two-rung rule instead of a skill list.** For an EmDash site: (1) the pattern's `vitops_*` block, tweaked through `theme`, `className` (existing classes) and `style` (defined CSS variables only); (2) an HTML block of framework classes and `wc-*` elements, only for a bespoke design no block can express. A plain Astro site gets the Astro-component wording and never mentions blocks. The stack is read from `package.json` (`--stack emdash|astro|other` overrides it). Agent harnesses find the skills in `.agents/skills/` and `.claude/skills/` themselves, so the list is gone. Run `vitops agents sync` (the scaffolds' `prepare` does) to rewrite the block.
+  - **`vitops agents sync` links the `skills/` folder of every installed `@getvitops/*` package** and removes links into `node_modules/@getvitops/` whose target is gone, so a skill that moved or was renamed does not leave a dead link.
+  - **New lookups:** `vitops docs pattern [name]` prints what a pattern is, its block or component, its HTML and the CSS variables it reads; with no name, one line per pattern. `vitops docs tokens [prefix]` lists every CSS variable the site's design system defines, with its value. `vitops docs classes|config|blocks <name>` print only the matching section. `docs` takes `--json`.
+  - **The `consent`, `tracking`, `search` and `legal` topics open with a pointer to the skill that now holds their guidance.** The content is unchanged in 9.x; the topics are removed in 10.0.0.
+  - **The `elements` topic (Bricks) is hidden** unless you pass `--stack bricks`.
+  - **`SETUP.html` and `vitops setup` are held to one SOP definition** (`sop.ts`), so a step added to one without the other fails the build.
+
+  `@getvitops/generator`: exports `TIER_LADDER` and `type Stack`, the one source of the two rungs per stack.
+
+  `@getvitops/emdash`: **ships the EmDash skills**, so only a site with the plugin gets them, versioned with the blocks they describe. They are renamed, and the two page skills are merged:
+
+  | Was (`@getvitops/skills`)    | Now (`@getvitops/emdash`)              |
+  | ---------------------------- | -------------------------------------- |
+  | `emdash-building-pages`      | `vitops-emdash-pages`                  |
+  | `emdash-custom-blocks`       | `vitops-emdash-pages/custom-blocks.md` |
+  | `emdash-contact-form`        | `vitops-emdash-contact-form`           |
+  | `emdash-content-and-deploys` | `vitops-emdash-content-and-deploys`    |
+
+  `@getvitops/skills`: the four `emdash-*` skills move to `@getvitops/emdash` (above). New: `vitops-design-system`, now stack-neutral (layout, tokens and the lookups; its EmDash material moved to `vitops-emdash-pages`, legal to `vitops-privacy`, search to the new `vitops-search`). `@getvitops/cli` keeps a copy until 10.0.0.
+
+  `@getvitops/create`: the templates gitignore only `vitops-*` skill links (the old `emdash-*` rule also hid EmDash's own `emdash-cli` skill), their `AGENTS.md` blocks carry the new rule, and SETUP.html gains a `campaigns` step and uses `crm setup`. **Migration for an existing site:** delete the `emdash-*` lines from `.gitignore`, then run `vp install` (or `vitops agents sync`) to relink the renamed skills and rewrite the block.
+
+- cef8d14: Three gaps found by running page-building prompts through an agent against a scaffolded site.
+
+  - **Pricing says which plan is recommended (astro, emdash, core: all formats).** A featured plan was only styled differently, so nothing told a screen-reader or colour-blind visitor which plan was recommended. A featured plan's heading now carries a screen-reader-only "(recommended)" (translated). Plans also take an optional `badge` ("Most popular"), shown above the name as a `.badge` in a new `.pricing-card__badge`; with a badge, the hidden text is dropped. `vitops_pricing` gains a **Badge** field per plan, empty by default: no plan shows a badge until an editor writes one.
+  - **`.media--reverse` and `.media--stack` (core: all formats).** `--reverse` puts the figure at the inline end (alternate it for a zig-zag list). `--stack` drops the body below the figure when both do not fit, with no breakpoint (`--media-body-min`, default 20rem). Together, the figure still sits on top once stacked.
+  - **Placeholder images content can name (create).** The emdash template also ships its wireframe placeholders under `public/placeholder/`, so seed content and block image fields can use `/placeholder/wireframe-600x400.svg`. The `src/assets/placeholder/` copies stay, for templates to import. Existing sites can copy the folder in.
+
+- 7a845cc: **Lint what an agent or editor writes against the design system.** No CSS change.
+
+  `@getvitops/cli`:
+
+  - **New `vitops emdash lint-content --file <json> | --url <url>`** checks saved content (an entry, a content export or a seed) for: a `className` the framework does not define, a `style` variable the design system does not read, a literal colour in `style`, an HTML block that builds a pattern which has a block, a field that is mostly HTML blocks, and an HTML block with a large stylesheet. Warn-only: it always exits 0. `--json` prints `{ ok, issues }`.
+  - **`vitops lint` flags two more drifts, as suggestions** (they fail only under `--strict`): a `var(--name)` that neither the design system nor the site declares, and a literal colour (`#…`, `rgb()`, `oklch()`, …) in site CSS, a `<style>` block or a `style` attribute. Generated files are skipped. If your site runs `lint --strict`, replace literal colours with tokens (`vitops docs tokens color`) or mark a deliberate one with `/* vitops-lint-ignore */`.
+  - **`vitops lint` reads Astro's `class:list={[…]}`** (its string literals), so a typo there is no longer invisible.
+  - **`vitops lint` ends with a count of the escape hatches it saw** (style attributes, `<style>` blocks, site CSS files); `--json` carries it as `escapeHatches`.
+  - **`vitops docs tokens` lists the space scale** (`--space-*`) and every other variable the stylesheet declares, not only those with a config path.
+
+  `@getvitops/emdash`: exports `lintContent()`, the pure, Worker-safe check behind the command.
+
+  `@getvitops/create`: the EmDash template ships `src/site.css` (imported from the layout), and its layout and post page use space tokens instead of literal sizes.
+
+- 7a845cc: **Wrappers for the patterns that only had CSS: split link, dialog, status, tag, comments and a filtered list.**
+
+  `@getvitops/astro`, new components (each needs no JS):
+
+  - **`<SplitLink label href items />`**: the text is a real link (a landing page, a table of contents) and the caret beside it opens a dropdown of related links. The caret is a native `popovertarget` toggle, so Escape closes the panel and returns focus to the caret, a click outside closes it, and Tab / Shift+Tab move through its links. `area` sets the placement; slot your own panel content instead of `items` if you need it.
+  - **`<Dialog id title trigger>`**: a trigger and a native modal `<dialog class="dialog">` with a title, a close button, a body and an optional `footer` slot, opened with Invoker Commands. "A form in a modal" is `<ContactForm>` inside it.
+  - **`<Tag label role removeHref />`**: one editable/dismissable label. Its remove control is a link to the URL without the tag, so it works with no JS.
+  - **`<Comments comments heading />`**: a `.comment-thread` from plain data; map EmDash's `getComments()` onto it in a post template. The body is escaped text, never HTML.
+  - **`<FilteredList items />`**: a searchable list filtered on the server from `?q=` by a GET form, so it works with no JS and the filtered view can be linked. Needs an on-demand page.
+  - **`<Badges kind="status">`**: a row of states, each a coloured dot (`role`: `success`, `danger`, `warning`, `info`) before its label.
+
+  `@getvitops/emdash`, new blocks: **`vitops_splitLink`** (a link with a dropdown of links) and **`vitops_dialog`** (a button that opens a modal with text and, optionally, the site's contact form). `vitops_badges` gains a **Status** style, where the tone picks the dot's role. The block `style` field's example is now a token (`--tone-bg: var(--color-bg-surface-muted)`), not a hex colour.
+
+  `@getvitops/core` (all formats): a new `.status` rule lays out a dot and its label, and the split-link caret turns while its panel is open. `deferred.js` closes a split-link panel when keyboard focus leaves the group (Escape, light dismiss and the tab order are native and work without it).
+
+  `@getvitops/generator`: every TIERS pattern now names its EmDash block or says why it has none (`emdashExempt`), and layout primitives carry an `html` snippet for an HTML block, which `vitops docs pattern` prints and a test holds to the HTML block's sanitizer.
+
+### Patch Changes
+
+- 7a845cc: **Block text fields no longer pre-fill English.** Nine fields saved an English default into every new block, so a French site's editor got "Send" or "Read more" and the site locale's word never appeared. They now start empty, and an empty field renders the locale's word (`ui(locale, …)`); each field's label names the default, e.g. "Button text (default: Send)". Blocks already saved keep the text they stored.
+
+  | Block                 | Field                       | Was pre-filled with                 |
+  | --------------------- | --------------------------- | ----------------------------------- |
+  | `vitops_copyButton`   | `label`                     | Copy                                |
+  | `vitops_carousel`     | `label`                     | Carousel                            |
+  | `vitops_gallery`      | `label`                     | Gallery                             |
+  | `vitops_cards` (card) | `linkLabel`                 | Read more                           |
+  | `vitops_hero` (card)  | `linkLabel`                 | Learn more                          |
+  | `vitops_logos`        | `label`                     | Partners                            |
+  | `vitops_form`         | `submitLabel`               | Send                                |
+  | `vitops_form`         | `successMessage`            | Thanks. Your message has been sent. |
+  | `vitops_reviews`      | `label`                     | Customer reviews                    |
+  | `vitops_imageCompare` | `beforeLabel`, `afterLabel` | Before, After                       |
+
+  **Fixed:** a cleared Copy button label rendered an empty button, and a cleared image-compare label an empty switch, because their fallback applied only to a missing value, not an empty one.
+
+- 7a845cc: **`vitops` commands are noun-first, and every command is declared once in a registry.** No CSS change; all formats unaffected.
+
+  `@getvitops/cli`:
+
+  - **Each onboarding tool is its own command group with the same two verbs.** `<tool> setup` creates what is missing (idempotent, takes `--dry`); `<tool> check` is read-only and exits 1 on drift. The tools: `repo`, `hosting`, `stage`, `turnstile`, `email`, `crm`, `campaigns`, `search`, `ads`, `domain`. `vitops setup` (was `setup all`) runs every `<tool> setup` in order under one Cloudflare session, skips a tool whose block is not in `vitops.json`, and with `--check` runs every `<tool> check`. It takes `--json` and prints `{ ok, steps, deferred, issues }`.
+  - **Renamed, with the old spelling kept as an alias until 10.0.0.** Using an alias prints one deprecation line naming the new spelling. `setup repo|hosting|stage|domain|turnstile` → `<tool> setup`; `setup email` → `email setup --write-from`; `setup crm` → `crm setup`; `setup campaigns` → `campaigns setup`; `setup search` → `search setup`; `setup ads` → `ads setup`; `setup all` → `setup`; `ads lint` → `ads check` (`ads lint` itself stays, as the lint half); `emdash db guard-dev` / `guard-stage` → `emdash db guard [--target stage]` (no warning for these two, because the pinned `@v1` workflows call them). `favicon --input` → `favicon --source` (the old flag still parses). Not reachable by `vitops lint --fix`: these are commands in scripts, not classes or tokens. Update a site's `package.json` scripts with the table above; the scaffolded templates already use the new spellings.
+  - **`crm setup` and `campaigns setup` now connect first when needed.** Each runs `connect --check`, runs `connect` if the Worker lacks the secrets, then creates the missing HubSpot properties or contact groups/folders. `campaigns setup` replaces `setup all`'s separate connect and list steps.
+  - **`crm check` and `campaigns check` check the Worker's secrets as well as the live fields or lists.** A part with no credential to run with now reports "not checked" and passes, as `crm connect --check` and `email check` already did, instead of failing. `ads check` is the lint plus the verification-record drift check.
+  - **Strict, consistent parsing.** Flags are zod/mini schemas: a closed list (`--provider`, `--format`, `--target`, …) rejects a bad value with `[INVALID_ARGUMENT] --provider: expected one of …`; an unknown command prints `[UNKNOWN_COMMAND]`. `emdash` subcommands used to ignore unknown flags; they now reject them. `--dry-run` is accepted wherever `--dry` is. `--site-env` falls back to `VITOPS_SITE_ENV` on every command that reads a site config.
+  - **Help is generated.** `vitops --help` lists commands by area (CI plumbing appears with `--all`); `vitops <group>` lists its subcommands; `--help --json` prints the same as data for agents. `validate --json` and `lint --json` print `{ ok, issues }`.
+  - **`--format bricks` prints a deprecation warning.** Bricks gets fixes only until it is removed in 10.0.0.
+
+  `@getvitops/create`: the templates' `setup`, `init:github`, `init:hosting` and `init:stage` scripts use the new spellings, as do SETUP.html and the `setup` skill.
+
+  `@getvitops/emdash`: comment-only references updated. No consumer-facing change in this package.
+
+- c89d420: Dependency refresh. **No pattern CSS changes and no colour changes (no format affected):** the generated CSS and tokens are byte-identical before and after, for both the css and tailwind formats.
+
+  - **`@getvitops/core`**: the bundled CSS anchor positioning polyfill moves to `@oddbird/css-anchor-positioning` 0.10.2. It is loaded only on browsers without native anchor positioning, and now also handles constructed stylesheets, shadow roots and fixed-position elements. The web components' inline styles are minified by cssnano 10, which writes the same rules shorter (`#0000` for `transparent`, merged selectors and shorthands).
+  - **`@getvitops/utils`**: colour maths moves to `colorjs.io` 0.7 (from 0.5), and `sharp`, `postcss` and `postcss-selector-parser` move to their latest minor or patch releases. A colour with no hue still maps to hue 0, as before.
+  - **`@getvitops/generator`**: `@iconify/utils` 3.1.8.
+  - **`@getvitops/emdash`**: `sanitize-html` 2.18.
+
+  No code changes are needed in a site.
+
+- 7a845cc: **`<wc-image-compare>` no longer shifts the page when it upgrades.** Its no-JS fallback stacked the two images, twice the height of the slider, so the content below jumped when the element registered (0.06 of the layout shift on the toolchain's own audit page).
+
+  - **Core (all formats):** `splitter.css` adds `.image-compare__switch`. Put a `<div class="image-compare__switch" role="radiogroup" aria-label="…">` holding two labelled radios (`value="before"`, `value="after"`, one shared unique `name`) after the slotted images, and without JS the images share one frame while the radios choose which is visible. The switch is unslotted, so the upgraded element never renders it. Markup without a switch keeps the stacked fallback unchanged. An engine without `:has()` keeps the stacked fallback too, with the switch hidden.
+  - **EmDash:** `vitops_imageCompare` renders the switch, labelled with its before/after label fields (see `block-locale-defaults` for those fields' new empty defaults).
+  - **Astro:** a new `compareShow` UI string (en "Show", fr "Afficher") names the switch's radio group.
+
+- Updated dependencies [7a845cc]
+- Updated dependencies [c89d420]
+- Updated dependencies [7a845cc]
+  - @getvitops/generator@9.0.0-alpha.19
+  - @getvitops/utils@9.0.0-alpha.19
+
 ## 2.0.0-alpha.20
 
 ### Patch Changes
