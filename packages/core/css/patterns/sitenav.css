@@ -675,9 +675,16 @@
   gap: 0.25rem;
 }
 
-/* The rhythm utility's `li + li` margin is the flow's job; the list's own gap does it here. */
+/* The rhythm utility's `li + li` margin is the flow's job; the list's own gap does it here.
+   `.navlist__item` alone (0-1-0) loses to `.rhythm :where(ul, ol) > li + li` (0-1-2), which left
+   every item after the first a few pixels low in an inline list, so the `:is(ul, ol)` form (0-1-3)
+   cancels it, as the other gap-spaced patterns do (see layout.css). */
 .navlist__item {
   margin: 0;
+}
+
+:is(.navlist, .navlist__sub):is(ul, ol) > li + li {
+  margin-block-start: 0;
 }
 
 .navlist__sub {
@@ -724,6 +731,40 @@
   > .navlist__item > .navlist__sub {
     padding-inline-start: 0;
   }
+}
+
+/* A sub-navigation bar (`vitops_nav` layout `subnav`): the section's name, then its pages in a row,
+   with a line under the bar. `.subnav--end` pushes the last link to the far end, for a call to action
+   ("Book a demo"). The current page is underlined; the other links are not, because a bar of
+   underlined links reads as text rather than navigation. */
+.subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding-block: var(--subnav-padding-block, 0.75rem);
+  border-block-end: 1px solid var(--tone-border, var(--color-border-surface-muted));
+
+  > .subnav__label {
+    font-weight: 700;
+  }
+
+  > .navlist {
+    flex: 1 1 auto;
+  }
+
+  .navlist__link {
+    text-decoration: none;
+
+    &:hover,
+    &[aria-current='page'] {
+      text-decoration: underline;
+    }
+  }
+}
+
+.subnav--end > .navlist > .navlist__item:last-child {
+  margin-inline-start: auto;
 }
 
 @media (forced-colors: active) {

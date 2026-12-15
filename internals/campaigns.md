@@ -6,8 +6,9 @@ topic". The two carry different consent, so they are different blocks.
 
 `site.campaigns` (`@getvitops/utils/campaigns`) subscribes an opted-in visitor to a list in a
 campaign tool, server-side, from the same `createConversionRoute()` every conversion reaches.
-Providers today: **Zoho Campaigns** and **SendFox**. HubSpot (a subscription type on the same
-Forms submission) and Jobber are open items, below.
+Providers today: **Zoho Campaigns** and **SendFox** (campaign tools), and **Google Contacts** and
+**Microsoft 365** and **Zoho Contacts** (contact lists, see below). HubSpot (a subscription type on the same Forms
+submission) and Jobber are open items, below. One provider per site.
 
 ## Why a separate block, and why routed by intent
 
@@ -46,7 +47,11 @@ Forms submission) and Jobber are open items, below.
   campaign tool; a signup-only form (opted in, no message of its own) then skips the CRM write and
   the email says why. The fact is "opted in", never "subscribed".
 - **Credentials are a function of `locals`**, never config:
-  `VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID` / `_CLIENT_SECRET` / `_REFRESH_TOKEN`, `VITOPS_SENDFOX_TOKEN`.
+  `VITOPS_ZOHO_CAMPAIGNS_CLIENT_ID` / `_CLIENT_SECRET` / `_REFRESH_TOKEN`, `VITOPS_SENDFOX_TOKEN`,
+  `VITOPS_GOOGLE_CONTACTS_CLIENT_ID` / `_CLIENT_SECRET` / `_REFRESH_TOKEN`,
+  `VITOPS_ZOHO_CONTACTS_CLIENT_ID` / `_CLIENT_SECRET` / `_REFRESH_TOKEN`,
+  `VITOPS_M365_CLIENT_ID` / `_CLIENT_SECRET`. `vitops campaigns connect` writes them to every worker;
+  the template's `api/track.ts` reads them (`CAMPAIGN_SECRETS` in the CLI must match it).
 - **Zoho answers 200 for most failures**; success is classified on the body (`status: "success"`),
   the same lesson as `jobber.ts`. One Zoho call per list, each isolated from the others.
 - **`legal/` follows the config.** A configured, enabled `site.campaigns` raises the CASL
@@ -54,9 +59,8 @@ Forms submission) and Jobber are open items, below.
 
 ## Open items (each stated, none guessed)
 
-- **Zoho Campaigns has no Canadian data centre in `ZOHO_CAMPAIGNS_DATA_CENTERS`.** Zoho's Campaigns
-  docs name hosts for `com`, `eu`, `in`, `com.au` and `jp` only; a guessed `.ca` host would fail at
-  the first signup instead of at validation. Verify against a live Canadian-DC account first.
+- **Zoho Campaigns' Canadian host is verified live, not documented.** `ca` is
+  `campaigns.zohocloud.ca`, confirmed against a Canadian-DC account; Zoho's docs name no `.ca` host.
 - **SendFox's `lists` shape is unverified.** Its help centre shows `lists[]` as form pairs, its
   developer docs an integer array. `sendfox.ts` sends JSON with an integer array; confirm on a
   test account. Double opt-in is an account-level SendFox setting, a setup requirement rather
@@ -76,6 +80,58 @@ Forms submission) and Jobber are open items, below.
   pagination keys come from a third-party mirror (it follows a `next_page_url` only when it stays on
   `api.sendfox.com`), and Zoho's `getmailinglists` response shape is from Zoho's docs. SendFox's API
   needs a paid plan (402 on Free), which both the subscribe and the check say by name.
+
+## Contact-list providers (`google-contacts`, `microsoft-365`, `zoho-contacts`)
+
+For a client with no campaign tool: a signup becomes a **contact in an address book** the client
+already owns, in a group (Google) or folder (Microsoft 365) per list, so they can send to it from
+their mailbox. Same block, same opt-in gate, same plan; only the executor differs.
+
+- **They keep no subscription state.** An address book has no unsubscribe, bounce or confirmation.
+  Honouring an unsubscribe request is the client's job, by hand. `describeCampaignsResult()` says so
+  in the notification email on every signup (`CONTACT_LIST_PROVIDERS`), because nothing else will.
+- **Find-or-create, then join.** One lookup of the contact, a create if absent, then one group
+  membership call per list. A lookup that fails never blocks the create: a duplicate contact is
+  recoverable, a dropped signup is not.
+- **Google:** `people:searchContacts` reads a cache that Google says to warm with an empty query,
+  and it is not read-your-writes, so two signups seconds apart can still duplicate. Accepted.
+  Groups are joined with `contactGroups/{id}/members:modify`; the reference does not say whether
+  `createContact` takes `memberships`, so it is not used. A Google OAuth app left in **Testing**
+  issues refresh tokens that expire after 7 days: use an Internal Workspace app or publish it.
+- **Microsoft 365 is app-only** (client credentials). A Worker cannot persist a rotated delegated
+  refresh token; an app secret never needs a person to sign in again. The price: `Contacts.ReadWrite`
+  as an _application_ permission reaches **every mailbox in the tenant**, so the registration must be
+  restricted to the one `microsoft365.mailbox` (application access policy or RBAC for Applications).
+  `connect` prints this; `check` against another mailbox returning 403 is the proof.
+- **`vitops campaigns setup`** creates the group/folder behind each list with no id yet and records
+  it with `patchCampaigns`. Create-only: it never renames, deletes or adopts an existing group.
+  It reads the raw config file, because a list awaiting its id is exactly what `validateConfig` rejects.
+- **Zoho Mail is not a provider.** Its Mail group API manages organization distribution lists
+  (admin scopes), which is a different thing. The standalone **Zoho Contacts** app is what
+  `zoho-contacts` targets (below).
+- **`zoho-contacts` is contact-only: it does not group.** Zoho's public API cannot put a contact in a
+  category. A live probe (2026-12-06, Canadian account, four rounds) found `categories` is a
+  recognised contact key that Zoho validates, but no shape was accepted on create or update (Zoho's
+  own read format `["<id>,<name>"]`, names, ids, objects; hyphenated or not), and no category-side
+  endpoint exists (`POST /categories/{id}/contacts` is a 404; a `contacts` key on a category update is
+  "extra key"). So each list's label is written into the contact's `notes`
+  (`Signed up on the website: <labels>`) and the client groups by hand. Lists are therefore bare
+  labels with no id slot: no `setup` step, `check` only verifies the credentials. Revisit if Zoho
+  documents membership.
+  - Config: `site.campaigns.zohoContacts = { dataCenter: "com" | "ca", book: "org" | "personal" }`.
+    Only `com` (docs sample) and `ca` (probed) are accepted; other regions' hosts are unverified.
+  - **`book` has no default.** `org` contacts are visible to every user in the Zoho organization;
+    `personal` is the connected user's own book (`accounts/self`). The client chooses on purpose, and
+    `connect` warns about `org`.
+  - **Zoho answers HTTP 200 for failures**: success is the body's `status_code` (201 create, 400/500
+    errors), and an **empty search or empty book is a body `404`**, not an empty list. Auth scheme is
+    `Zoho-oauthtoken`. Scopes: `zohocontacts.contactapi.CREATE` and `.READ`.
+  - Dedupe is by exact (case-insensitive) address via `contacts?q=`. An address already in the book
+    is left alone, so a second list for the same person is not recorded (updating would overwrite
+    the client's notes).
+- **Unverified, so handled defensively** (like the other executors): whether Graph's `$filter` supports
+  `emailAddresses/any(...)` on contacts. The dedupe lookup tries it and creates anyway if Graph
+  rejects it. Confirm on a test tenant and record the result here.
 
 ## The form opt-in
 

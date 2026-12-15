@@ -65,11 +65,11 @@ with every relevant `@getvitops/*` package pre-wired:
 - **Production first** — one worker: every push to `main` deploys it
   (`deploy.yml`), to `workers.dev` until the client's domain is cut over. Pages
   render on demand and are cached at the edge, so a publish needs no deploy.
-  `vitops setup stage` adds an optional `stage` worker (own D1/R2, pulled from
+  `vitops stage setup` adds an optional `stage` worker (own D1/R2, pulled from
   production, served at `stage.<domain>`) with `deploy-stage.yml` and
   `sync-stage.yml`.
 - **AI tooling baked in** — `.mcp.json` with the Astro + EmDash docs MCP
-  servers, and a Claude Code web SessionStart hook that installs Node 24
+  servers, and a Claude Code web SessionStart hook that installs Node 26
   (matching `devEngines`) and the pinned pnpm in the remote container.
 
 The scaffolded README walks through local dev (`pnpm dev` — no Cloudflare

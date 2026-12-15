@@ -7,7 +7,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import {
-  SNAPSHOT_PATH,
   collectEntries,
   formatPlan,
   googleAccessToken,
@@ -53,7 +52,7 @@ import {
   type DomainState,
 } from '@getvitops/utils/onboarding';
 import { environmentOrigin, environmentRobots } from '@getvitops/utils/url';
-import { parse } from '../args.ts';
+import type { Args } from '../registry/flags.ts';
 import {
   CLOUDFLARE_TOKEN_HINT,
   CREDENTIAL_HINT,
@@ -63,8 +62,7 @@ import {
   loadSearchCredential,
   requireAdcProject,
 } from '../credentials.ts';
-import { fail, pickOne, printPlanAndDryGate, siteConfig, SITE_OPTS, writeOut } from './shared.ts';
-import { SEARCH_HELP } from '../help.ts';
+import { fail, pickOne, printPlanAndDryGate, siteConfig, writeOut } from './shared.ts';
 import type { Config } from '@getvitops/generator';
 
 /**
@@ -221,19 +219,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * The Indexing API is deliberately absent — see `@getvitops/utils/indexing`'s
  * `gsc.ts`.
  */
-async function cmdSearchNotify(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    sitemap: { type: 'string' },
-    urls: { type: 'string' },
-    all: { type: 'boolean', default: false },
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-    'new-key': { type: 'boolean', default: false },
-    'write-key': { type: 'string' },
-    snapshot: { type: 'string', default: SNAPSHOT_PATH },
-  });
-
+export async function cmdSearchNotify(a: Args) {
   // Stands alone: generating a key is what you do *before* there is a config to
   // put it in.
   if (a.flag('new-key')) {
@@ -419,14 +405,7 @@ async function cmdSearchNotify(argv: string[]) {
  * Search Console has no user/permission API, so granting a Google Group Full-User
  * access stays manual and is surfaced as a reminder, not attempted.
  */
-async function cmdSearchSetup(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    domain: { type: 'string' },
-    check: { type: 'boolean', default: false },
-    dry: { type: 'boolean', default: false },
-  });
-
+export async function cmdSearchSetup(a: Args) {
   const cfg = await siteConfig(a);
   const domains = toSearchConsoleSetup(cfg, a.opt('domain'));
   if (domains.length === 0)
@@ -635,21 +614,4 @@ async function cmdSearchSetup(argv: string[]) {
 
   console.log(`\n${formatSummary(results)}`);
   if (failed) process.exit(1);
-}
-
-export async function cmdSearch(argv: string[]) {
-  const [sub, ...rest] = argv;
-  switch (sub) {
-    case 'setup':
-      return cmdSearchSetup(rest);
-    case 'notify':
-      return cmdSearchNotify(rest);
-    case undefined:
-    case '-h':
-    case '--help':
-      console.log(SEARCH_HELP);
-      return;
-    default:
-      fail(`unknown "search" subcommand "${sub}" (expected: setup | notify). Try: vitops --help`);
-  }
 }

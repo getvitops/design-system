@@ -9,6 +9,7 @@ import {
   planD1Copy,
   rehearseDatabaseName,
   rewriteDbBinding,
+  siteUrlSql,
   tooBigStatements,
   type CopyIO,
 } from './d1-copy.ts';
@@ -243,5 +244,59 @@ describe('stage targets', () => {
     expect(() => assertSafeTarget({ ...ok, targetId: 'p', targetReportedId: 'p' })).toThrow(
       /production id/,
     );
+  });
+});
+
+describe('the copied Site URL', () => {
+  it('rewrites both settings to the target origin, with a fresh revision', () => {
+    const sql = siteUrlSql('https://stage.example.ca/some/path');
+    expect(sql).toMatch(/^UPDATE options SET value = '"https:\/\/stage\.example\.ca"'/);
+    expect(sql).toContain('revision = lower(hex(randomblob(16)))');
+    expect(sql).toContain("WHERE name IN ('site:url', 'emdash:site_url')");
+    expect(sql).not.toMatch(/INSERT/i);
+  });
+
+  it('deletes them without an origin, or with one EmDash would ignore', () => {
+    for (const origin of [null, 'http://stage.example.ca', 'not a url'])
+      expect(siteUrlSql(origin)).toBe(
+        "DELETE FROM options WHERE name IN ('site:url', 'emdash:site_url');",
+      );
+  });
+
+  it('plans a rewrite for stage and dev, a delete without an origin, nothing for rehearse', () => {
+    expect(planD1Copy({ ...safe, source: 'site', targetOrigin: 'https://dev.x.ca' }).siteUrl).toBe(
+      'https://dev.x.ca',
+    );
+    expect(planD1Copy({ ...safe, source: 'site' }).siteUrl).toBeNull();
+    expect(
+      planD1Copy({
+        ...safe,
+        targetName: 'site-rehearse-5',
+        kind: 'rehearse',
+        source: 'site',
+        targetOrigin: 'https://x.ca',
+      }).siteUrl,
+    ).toBeUndefined();
+  });
+
+  it('runs on the target after the rows are imported, and never on a rehearse copy', async () => {
+    const io = fakeIO();
+    const res = await copyD1(
+      planD1Copy({ ...safe, source: 'site', targetOrigin: 'https://dev.x.ca' }),
+      io,
+    );
+    expect(res.ok).toBe(true);
+    const last = io.calls.at(-1)!;
+    expect(last).toContain('d1 execute site-dev --remote --command UPDATE options');
+    expect(
+      io.calls.findIndex((c) => c.includes('backup-indexes.sql') && c.includes('--file')),
+    ).toBe(io.calls.length - 2);
+
+    const rehearse = fakeIO();
+    await copyD1(
+      planD1Copy({ ...safe, targetName: 'site-rehearse-5', kind: 'rehearse', source: 'site' }),
+      rehearse,
+    );
+    expect(rehearse.calls.some((c) => c.includes('options'))).toBe(false);
   });
 });

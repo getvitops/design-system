@@ -1,14 +1,13 @@
 ---
 /**
- * `vitops_flow` — connected nodes on the framework's `.flow` pattern: an ordered list of boxed
- * steps, each followed by a short connector that may carry a label ("Built by Vitops"). It wraps
- * onto new lines by itself, so it never scrolls sideways in a wide page or a narrow cell. The
- * connector line is decoration; a connector's label is real text inside the node it follows, so
- * the reading order is node, label, next node.
+ * `vitops_flow`: a thin adapter over `@getvitops/astro`'s `<Flow />`, connected nodes on the
+ * `.flow` pattern. The links field is one label per gap, in order; a blank line is an unlabelled
+ * connector, so blanks are kept to stay aligned with their gaps.
  */
+import Flow from '@getvitops/astro/components/Flow.astro';
+import { rootAttrs } from './attrs.ts';
 import { resolveTone, joinStyle, rowTone } from './tone.ts';
 import { resolveBlockValue, rows, text } from './value.ts';
-import { rootAttrs } from './attrs.ts';
 
 interface Value {
   nodes?: unknown;
@@ -19,33 +18,19 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
-const nodes = rows<Record<string, unknown>>(value.nodes)
-  .map((row) => ({ label: text(row.label), sub: text(row.sub), style: rowTone(row) }))
-  .filter((node) => node.label);
-// One label per gap, in order; a blank line is an unlabelled connector. Blanks are kept (not
-// filtered out) so each label stays aligned with its gap.
+const nodes = rows<Record<string, unknown>>(value.nodes).map((row) => ({
+  label: text(row.label),
+  sub: text(row.sub),
+  style: rowTone(row),
+}));
 const links =
   typeof value.links === 'string' ? value.links.split(/\r?\n/).map((l) => l.trim()) : [];
 const tone = resolveTone(value.tone, value.color);
 ---
 
-{nodes.length > 0 && (
-  <ol
-    {...rootAttrs(
-      value,
-      ['flow', tone.className, value.direction === 'column' && 'flow--column'],
-      joinStyle(tone.style),
-    )}
-    role="list"
-  >
-    {nodes.map((node, i) => (
-      <li class="flow__item">
-        <div class="flow__node" style={node.style}>
-          <span class="flow__label">{node.label}</span>
-          {node.sub && <span class="flow__sub">{node.sub}</span>}
-        </div>
-        {i < nodes.length - 1 && <span class="flow__link">{links[i] ?? ''}</span>}
-      </li>
-    ))}
-  </ol>
-)}
+<Flow
+  nodes={nodes}
+  links={links}
+  column={value.direction === 'column'}
+  {...rootAttrs(value, [tone.className], joinStyle(tone.style))}
+/>

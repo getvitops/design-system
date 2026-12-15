@@ -23,8 +23,14 @@ const errorsFor = (raw: unknown): string[] => {
 };
 
 describe('CAMPAIGN_PROVIDERS', () => {
-  test('has exactly zoho-campaigns and sendfox', () => {
-    expect([...CAMPAIGN_PROVIDERS].sort()).toEqual(['sendfox', 'zoho-campaigns']);
+  test('has the campaign tools and the contact-list providers', () => {
+    expect([...CAMPAIGN_PROVIDERS].sort()).toEqual([
+      'google-contacts',
+      'microsoft-365',
+      'sendfox',
+      'zoho-campaigns',
+      'zoho-contacts',
+    ]);
   });
 });
 
@@ -50,6 +56,92 @@ describe('validateConfig on site.campaigns', () => {
         }),
       ),
     ).toEqual([]);
+  });
+
+  test('accepts a well-formed google-contacts block', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'google-contacts',
+          lists: { news: { label: 'News', googleContacts: { group: 'contactGroups/abc123' } } },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('accepts a well-formed microsoft-365 block', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'microsoft-365',
+          microsoft365: { tenantId: 'acme.onmicrosoft.com', mailbox: 'news@acme.example' },
+          lists: { news: { label: 'News', microsoft365: { folderId: 'AAMk=' } } },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('rejects microsoft-365 without its block', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'microsoft-365',
+          lists: { news: { label: 'News', microsoft365: { folderId: 'AAMk=' } } },
+        }),
+      ).join('\n'),
+    ).toContain('site.campaigns.microsoft365 is missing');
+  });
+
+  test('rejects a google-contacts list missing its group', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'google-contacts',
+          lists: { news: { label: 'News', sendfox: { listId: 1 } } },
+        }),
+      ).join('\n'),
+    ).toContain('list "news" has no googleContacts id');
+  });
+
+  test('accepts a zoho-contacts block that names its book', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'zoho-contacts',
+          zohoContacts: { dataCenter: 'ca', book: 'org' },
+          lists: { news: { label: 'News' } },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  test('rejects zoho-contacts without its block, or without a book', () => {
+    expect(
+      errorsFor(fixture({ provider: 'zoho-contacts', lists: { news: { label: 'News' } } })).join(
+        '\n',
+      ),
+    ).toContain('site.campaigns.zohoContacts is missing');
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'zoho-contacts',
+          zohoContacts: { dataCenter: 'ca' },
+          lists: { news: { label: 'News' } },
+        }),
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  test('rejects a Zoho Contacts data centre whose host is unverified', () => {
+    expect(
+      errorsFor(
+        fixture({
+          provider: 'zoho-contacts',
+          zohoContacts: { dataCenter: 'eu', book: 'org' },
+          lists: { news: { label: 'News' } },
+        }),
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   test('is optional', () => {

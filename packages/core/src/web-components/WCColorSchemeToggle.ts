@@ -1,3 +1,4 @@
+import { localizeDefaults } from './utils/i18n.js';
 import { css, nothing, type CSSResultGroup } from 'lit';
 import { html } from '@lit-labs/signals';
 import { BaseElement } from './BaseElement.js';
@@ -439,6 +440,12 @@ export class WCColorSchemeToggle extends BaseElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    localizeDefaults(this, {
+      groupLabel: 'colorScheme.group',
+      systemLabel: 'colorScheme.system',
+      lightLabel: 'colorScheme.light',
+      darkLabel: 'colorScheme.dark',
+    });
 
     // Listen for system preference changes
     this._mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');

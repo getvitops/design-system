@@ -1,5 +1,5 @@
 /**
- * Cloudflare's Turnstile widget API — the one thing `vitops setup turnstile` writes.
+ * Cloudflare's Turnstile widget API — the one thing `vitops turnstile setup` writes.
  *
  * Verified against developers.cloudflare.com (2026-11): list is
  * `GET /accounts/{id}/challenges/widgets` (paged, `per_page` 5 to 1000), create is
@@ -7,9 +7,11 @@
  * the create response carries `secret`. The token needs the **Account > Turnstile > Edit**
  * permission (API reference names: `Turnstile Sites Write`, or `Account Settings Write`).
  *
- * As in `onboarding/cloudflare.ts` there is deliberately no rotate or delete verb, and the one
+ * As in `onboarding/cloudflare.ts` there is deliberately no delete verb, and the one domain
  * update (`addWidgetDomains`) can only add hostnames: it reads the widget, unions the new names
- * in and PUTs the result, so nothing a person added in the dashboard is dropped. `fetchImpl` is injected and
+ * in and PUTs the result, so nothing a person added in the dashboard is dropped. The one rotate
+ * verb (`rotateWidgetSecret`) runs only on an explicit `--rotate-secret`, and always with the
+ * two-hour grace period, never `invalidate_immediately`. `fetchImpl` is injected and
  * every call returns a structured result rather than throwing.
  */
 import type { WidgetSummary } from './types.ts';
@@ -156,4 +158,34 @@ export async function addWidgetDomains(
       message: cfError(res.status, body) + (res.status === 403 ? PERMISSION_HINT : ''),
     };
   return { ok: true, domains };
+}
+
+/**
+ * Rotate a widget's secret: `POST /accounts/{id}/challenges/widgets/{sitekey}/rotate_secret`.
+ * `invalidate_immediately: false` keeps the old secret valid for two hours, so a worker still
+ * holding it keeps verifying until the new value is written. Cloudflare refuses a second
+ * rotation inside that window. Like `createWidget`, the returned `secret` is shown once: store it
+ * as a Worker secret, never in a file.
+ */
+export async function rotateWidgetSecret(
+  token: string,
+  accountId: string,
+  sitekey: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; secret?: string; message?: string }> {
+  const res = await fetchImpl(
+    `${API}/accounts/${encodeURIComponent(accountId)}/challenges/widgets/${encodeURIComponent(sitekey)}/rotate_secret`,
+    {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ invalidate_immediately: false }),
+    },
+  );
+  const body = await json<{ secret?: string }>(res);
+  if (!res.ok || !body.success || !body.result?.secret)
+    return {
+      ok: false,
+      message: cfError(res.status, body) + (res.status === 403 ? PERMISSION_HINT : ''),
+    };
+  return { ok: true, secret: body.result.secret };
 }

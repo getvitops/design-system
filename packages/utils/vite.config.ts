@@ -53,6 +53,7 @@ export default defineConfig({
       'src/forms/index.ts',
       'src/contact-form/index.ts',
       'src/purge/index.ts',
+      'src/purge/page.ts',
     ],
     outDir: 'dist',
     format: ['es'],

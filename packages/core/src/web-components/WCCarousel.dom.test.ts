@@ -196,6 +196,25 @@ describe('<wc-carousel> fallback controls', () => {
   });
 });
 
+describe('<wc-carousel> scrolls only its own track', () => {
+  // `scrollIntoView` scrolls every scrollable ancestor, the page included, so a looping
+  // carousel partly below the fold dragged the window down on load (a 0.2 CLS) and again
+  // on every autoplay tick. Positioning, prev/next and the dots must move the track alone.
+  afterEach(() => vi.restoreAllMocks());
+
+  it('positions a loop, steps and jumps without scrollIntoView', async () => {
+    const into = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const scrollTo = vi.spyOn(HTMLElement.prototype, 'scrollTo');
+    const el = await mount(markup('loop'));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    (el.querySelector('.carousel__button--next') as HTMLButtonElement).click();
+    (el.querySelectorAll('.carousel__marker')[2] as HTMLButtonElement).click();
+    expect(into).not.toHaveBeenCalled();
+    expect(scrollTo.mock.contexts.length).toBeGreaterThanOrEqual(3);
+    for (const target of scrollTo.mock.contexts) expect(target).toBe(track(el));
+  });
+});
+
 describe('<wc-carousel> scroll affordance', () => {
   it('flags the first scroll once, then stops caring', async () => {
     const el = await mount(markup());

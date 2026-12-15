@@ -1,6 +1,6 @@
 import react from '@astrojs/react';
 import { cloudflareEmail } from '@emdash-cms/cloudflare/plugins';
-import vitops from '@getvitops/astro';
+import vitops, { i18nFromConfig } from '@getvitops/astro';
 import { resolveOrganizationName } from '@getvitops/astro/routes';
 import { vitopsEmdash, vitopsHosting } from '@getvitops/emdash';
 import { defineConfig } from 'astro/config';
@@ -16,7 +16,7 @@ const organizationName = resolveOrganizationName(config) ?? 'My EmDash Site';
 
 // One sender for everything this site emails: form notifications read
 // site.notifications.email.from, and so do magic-link sign-in and invites below.
-// `vitops setup all` writes it (noreply@send.<your-domain>) and onboards that domain.
+// `vitops setup` writes it (noreply@send.<your-domain>) and onboards that domain.
 const senderEmail =
   typeof config.site?.notifications?.email === 'object'
     ? config.site.notifications.email.from
@@ -51,6 +51,11 @@ export default defineConfig({
   // The seed's `pages` collection serves entries at `/{slug}` (urlPattern), and `home` lives at `/`.
   // Old `/home` links keep working here; the sitemap lists `/` (src/pages/sitemap-[collection].xml.ts).
   redirects: { '/home': '/' },
+  // Languages: nothing until site.locales in vitops.json names a second one. Then the default
+  // language stays at the bare URL and each other one is served under its prefix (`/fr/…`), EmDash
+  // offers per-language entries and menus, and the layout shows a language switcher. Set here rather
+  // than left to vitops(), because EmDash reads it before vitops() runs.
+  i18n: i18nFromConfig(config),
   image: {
     layout: 'constrained',
     responsiveStyles: true,
@@ -83,15 +88,23 @@ export default defineConfig({
       // from site.legal in vitops.json. Each shows a review notice until an admin marks it
       // reviewed there; an EmDash page at the same slug overrides the generated one.
       //
+      // leads adds the "Leads" admin page (search by email, CSV export, erase) for the submissions
+      // /api/track keeps when site.notifications.persist is set in vitops.json. It follows that
+      // setting, so a site that keeps no leads has no empty page in its menu.
+      //
       // cloudflareEmail sends magic-link sign-in, invites and account recovery
       // through Cloudflare Email Sending (the EMAIL binding in wrangler.jsonc).
       // Magic link is how an editor gets into a site whose database was copied
       // from another origin: a passkey only works at the origin it was
       // registered on, so a dev database refreshed from prod
       // (the sync-dev workflow) would otherwise lock everyone out of dev. The
-      // cloned users already exist, so the same email signs in on both origins.
+      // cloned users already exist, so the same email signs in on both origins,
+      // and `vitops emdash db copy` re-points the copied Site URL at the target so
+      // the link lands there rather than on production. `siteUrl` is deliberately
+      // not set here: it would also pin the passkey origin to whatever address
+      // vitops.json names.
       // `from` is site.notifications.email.from in vitops.json, and must be on a
-      // domain onboarded with Cloudflare Email Sending (`vitops setup all`, or
+      // domain onboarded with Cloudflare Email Sending (`vitops setup`, or
       // `vitops email setup`) — usually the `send.` subdomain, not the apex (see
       // AGENTS.md's "Sender-domain onboarding"). Without it, magic link answers
       // "Email is not configured".
@@ -99,6 +112,10 @@ export default defineConfig({
         vitopsEmdash({
           designSystemEditor: { config, siteEnv: process.env.VITOPS_SITE_ENV ?? 'production' },
           legal: true,
+          leads: Boolean(config.site?.notifications?.persist),
+          // 'client' hides the raw class and CSS fields from every block once the client edits
+          // the site themselves. 'developer' (default) offers them.
+          // editorMode: 'client',
         }),
         cloudflareEmail({
           from: {
@@ -124,6 +141,8 @@ export default defineConfig({
       // not the content's — EmDash's `/sitemap-pages.xml` lists it, via the home-aware route in
       // src/pages/sitemap-[collection].xml.ts. `vitops search notify` finds and submits both.
       sitemap: { exclude: ['/'] },
+      // name + themeColor emit site.webmanifest, for browser theming only. Browsers offer to
+      // install the site as an app only with `site.webmanifest.installable: true` in vitops.json.
       favicon: {
         source: 'src/assets/logo.svg',
         name: organizationName,

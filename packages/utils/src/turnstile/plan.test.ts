@@ -7,6 +7,7 @@ import {
   listWidgets,
   patchSiteKey,
   plan,
+  rotateWidgetSecret,
 } from './index.ts';
 import { resolveAccountId } from './cloudflare.ts';
 
@@ -69,6 +70,30 @@ describe('plan', () => {
     const p = plan(setup, { accountId: 'a', widgets: [] });
     expect(p.reminders.join(' ')).toContain('wrangler secret put VITOPS_TURNSTILE_SECRET');
     expect(p.reminders.join(' ')).toContain('never written to vitops.json');
+    expect(p.secret.action).toBe('create');
+  });
+
+  it("leaves an existing widget's secret alone unless asked to rotate it", () => {
+    const p = plan(setup, { accountId: 'a', widgets: [widget] });
+    expect(p.secret.action).toBe('skip');
+    expect(p.reminders.join(' ')).toContain('--rotate-secret');
+    const r = plan(
+      { ...setup, siteKey: '0xKEY12345', rotate: true },
+      { accountId: 'a', widgets: [widget] },
+    );
+    expect(r.secret.action).toBe('update');
+    expect(hasDrift(r)).toBe(false);
+  });
+
+  it('reports an unreadable account instead of proposing a widget', () => {
+    const p = plan(setup, {
+      accountId: 'a',
+      widgets: [],
+      unreadable: '10000 Authentication error',
+    });
+    expect(p.widget.action).toBe('blocked');
+    expect(p.widget.detail).toContain('10000 Authentication error');
+    expect(hasDrift(p)).toBe(true);
   });
 });
 
@@ -134,6 +159,20 @@ describe('executor request shapes', () => {
       domains: ['example.com'],
       mode: 'managed',
     });
+  });
+
+  it('rotates with the grace period, never invalidating immediately', async () => {
+    let seen: { url: string; init: RequestInit } | undefined;
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      seen = { url, init };
+      return ok({ sitekey: '0xKEY', secret: 'fresh' });
+    }) as unknown as typeof fetch;
+    const r = await rotateWidgetSecret('tok', 'acct', '0xKEY', fetchImpl);
+    expect(r).toEqual({ ok: true, secret: 'fresh' });
+    expect(seen!.url).toBe(
+      'https://api.cloudflare.com/client/v4/accounts/acct/challenges/widgets/0xKEY/rotate_secret',
+    );
+    expect(JSON.parse(seen!.init.body as string)).toEqual({ invalidate_immediately: false });
   });
 
   it('names the missing permission on a 403', async () => {

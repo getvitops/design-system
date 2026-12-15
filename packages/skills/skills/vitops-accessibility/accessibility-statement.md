@@ -112,7 +112,7 @@ and ordered `h2` sections (2.4.10), real lists, no tables or images.
 - **Run `vitops audit` with `contrastToggle` set**: it runs axe a second time with the layer on and
   fails a page with no toggle.
 
-`site/e2e/accessibility-statement.e2e.ts` renders the statement through the docs site's CSS and checks
+The toolkit's own end-to-end suite renders the statement through the docs site's CSS and checks
 axe (including the AAA tag in the high-contrast appearance), line length, line height, 200% text,
 reflow and target size. Passing is **necessary, not sufficient**: axe covers only a slice of AAA.
 

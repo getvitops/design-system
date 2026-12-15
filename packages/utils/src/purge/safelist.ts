@@ -36,6 +36,7 @@ export const DYNAMIC_ATTRIBUTES = [
   'data-depth',
   'data-dismissed',
   'data-dismiss',
+  'data-highlight',
   'data-invalid',
   'data-numeric',
   'data-open',

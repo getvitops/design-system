@@ -1,3 +1,4 @@
+import { langOf } from './utils/i18n.js';
 import { noChange } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import { announce, ensureAnnouncer } from './utils/announcer.js';
@@ -120,7 +121,7 @@ export class WCField extends BaseElement {
     if (!shouldAnnounce(this.#announced, message)) return;
     this.#announced = message;
     const label = this.querySelector('.field__label')?.textContent ?? '';
-    announce(spokenError(label, message), this.ownerDocument);
+    announce(spokenError(label, message, langOf(this)), this.ownerDocument);
   }
 
   clearError(): void {

@@ -22,6 +22,11 @@ test.describe('<Drawer> component', () => {
     const close = dialog.getByRole('button', { name: 'Close' });
     await expect(close).toBeVisible();
     await expect(close).toBeFocused();
+    // Measure the settled box: mid-way through the drawer's opening transition the transformed
+    // button read 43.99998px and failed the 44px floor on a loaded machine.
+    await dialog.evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+    );
     const box = await close.boundingBox();
     expect(box!.width).toBeGreaterThanOrEqual(44);
     expect(box!.height).toBeGreaterThanOrEqual(44);

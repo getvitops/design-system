@@ -33,35 +33,53 @@ import {
   BLOCKS,
   MENUS_ROUTE,
   THEMES_ROUTE,
+  PALETTE_ROUTE,
   TONES_ROUTE,
   WIDGET_AREAS_ROUTE,
   selectBlocks,
   type BlockSelection,
+  type EditorMode,
 } from './blocks.ts';
 import { createMenusRoute } from './menus-route.ts';
-import { createThemesRoute, createTonesRoute, rolesOf } from './tones-route.ts';
+import {
+  createPaletteRoute,
+  createThemesRoute,
+  createTonesRoute,
+  paletteOf,
+  rolesOf,
+} from './tones-route.ts';
 import {
   createDesignSystemRoute,
   designSystemOverrideFragment,
   type DesignSystemEditorOptions,
 } from './design-system-route.ts';
 import { createLegalRoute, type LegalOptions } from './legal-route.ts';
+import { leadsStorage } from './leads-constants.ts';
+import { createLeadsRoute } from './leads-route.ts';
 
 export { BLOCKS } from './blocks.ts';
-export { selectBlocks } from './blocks.ts';
+export { DEVELOPER_ONLY_FIELDS, forClient, selectBlocks } from './blocks.ts';
 export { renderBlocksDoc } from './blocks-doc.ts';
 export { checkSeedBlocks } from './seed-check.ts';
+export { lintContent, HTML_BLOCK } from './content-lint.ts';
+export type { ContentIssue, ContentVocabulary } from './content-lint.ts';
 export type { SeedProblem } from './seed-check.ts';
 export { formTemplateFromBlock } from './form-template.ts';
 export type { FormTemplate, FormTemplateField } from './form-template.ts';
 export { SECTION_BLOCK_TYPE, SECTION_SLUG, vitopsBlockTypes } from './block-types.ts';
 export { resolveTone, toneChain } from './astro/blocks/tone.ts';
-export type { BlockKitFieldDef, BlockSelection, PortableTextBlockDef } from './blocks.ts';
+export type {
+  BlockKitFieldDef,
+  BlockSelection,
+  EditorMode,
+  PortableTextBlockDef,
+} from './blocks.ts';
 export { vitopsHosting } from './hosting.ts';
 export type { HostingTarget, VitopsHosting, VitopsHostingOptions } from './hosting.ts';
 export type { DesignSystemEditorOptions } from './design-system-route.ts';
 export type { LegalOptions } from './legal-route.ts';
 export {
+  LEGAL_META_KEY,
   LEGAL_ROUTE_PATH,
   LEGAL_SETTINGS_KEY,
   LEGAL_TAG,
@@ -75,6 +93,8 @@ export {
 export type {
   LegalDocState,
   LegalDocument,
+  LegalMetaRecord,
+  LegalMetaRecords,
   LegalReviewRecord,
   LegalStatus,
 } from './astro/legal-core.ts';
@@ -135,18 +155,39 @@ export interface VitopsEmdashOptions {
    */
   legal?: LegalOptions | boolean;
   /**
+   * Mounts a **Leads** admin page at `/leads`: the form submissions kept under
+   * `site.notifications.persist`, searchable by email, exportable as CSV, with per-record delete and
+   * erase-by-address. Admin-only, because the log holds personal information. Set it from the same
+   * config that turns persistence on (`leads: Boolean(config.site?.notifications?.persist)`), so a
+   * site that does not keep leads has no empty page in its menu. The storage collection itself is
+   * always declared, so the page can be switched on later without a data migration. Off by default.
+   */
+  leads?: boolean;
+  /**
    * Which blocks the editor offers. All of the `vitops_*` blocks by default. Use `exclude` to
    * drop one a client should not see, `include` for an allowlist, and `extra` to add the
    * site's own — whose renderers the site supplies, see {@link BlockSelection}.
    */
   blocks?: BlockSelection;
   /**
+   * `client` hides the fields that write raw classes or CSS (`className`, `style`) from every
+   * block, for a site the client edits themselves. `developer` (the default) offers them. Values
+   * saved before the switch still render. See {@link EditorMode}.
+   */
+  editorMode?: EditorMode;
+  /**
    * The site's colour role names (`Object.keys(site.designSystem.colors.roles)`), offered in
    * every block's `tone` select next to the semantic names. When omitted and
    * `designSystemEditor.config` is set, they are read from that config. With neither, the
-   * select offers only the semantic names — an editor can still type a palette colour.
+   * select offers only the semantic names.
    */
   tones?: string[];
+  /**
+   * The site's palette hues and their steps, for every block's palette-colour select. When omitted
+   * and `designSystemEditor.config` is set, read from that config. With neither, the select offers
+   * only `None`.
+   */
+  palette?: Record<string, string[]>;
 }
 
 /**
@@ -160,7 +201,7 @@ export function vitopsEmdash(options: VitopsEmdashOptions = {}): PluginDescripto
     format: 'native',
     entrypoint: '@getvitops/emdash',
     componentsEntry: '@getvitops/emdash/astro',
-    ...(options.designSystemEditor || options.legal
+    ...(options.designSystemEditor || options.legal || options.leads
       ? { adminEntry: '@getvitops/emdash/admin' }
       : {}),
     options,
@@ -184,10 +225,12 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
     );
   const legal: LegalOptions | undefined =
     options.legal === true ? editor && { config: editor.config } : options.legal || undefined;
+  const leads = options.leads === true;
   const fragmentsEnabled = scripts === 'fragments' || !!editor;
   // The site's colour roles, for every block's `tone` select: stated, or read from the config
   // the design-system editor already carries — see tones-route.ts.
   const roles = options.tones ?? rolesOf(editor?.config);
+  const palette = options.palette ?? paletteOf(editor?.config);
 
   // Mirrors @getvitops/astro Head.astro: module polyfills + elements in
   // head, deferred enhancements at end of body. Composed with the
@@ -233,11 +276,15 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
       ...(editor ? [NETWORK_CAPABILITY] : []),
     ],
     ...(editor ? { allowedHosts: ['api.github.com'] } : {}),
+    // The lead log (`site.notifications.persist`). Declared unconditionally: it costs one index set
+    // on a table EmDash already owns, and a site turns persistence on in config without a rebuild
+    // of the plugin's own options.
+    storage: leadsStorage,
     ...(fragmentsEnabled ? { hooks: { 'page:fragments': pageFragments } } : {}),
 
     admin: {
-      portableTextBlocks: selectBlocks(options.blocks),
-      ...(editor || legal
+      portableTextBlocks: selectBlocks(options.blocks, options.editorMode),
+      ...(editor || legal || leads
         ? {
             entry: '@getvitops/emdash/admin',
             pages: [
@@ -245,6 +292,7 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
                 ? [{ path: '/design-system', label: 'Design System', icon: 'palette' }]
                 : []),
               ...(legal ? [{ path: '/legal', label: 'Legal pages', icon: 'scales' }] : []),
+              ...(leads ? [{ path: '/leads', label: 'Leads', icon: 'users' }] : []),
             ],
             // A dashboard notice, so a document that needs review is seen without opening the page.
             ...(legal
@@ -256,12 +304,14 @@ export function createPlugin(options: VitopsEmdashOptions = {}) {
 
     routes: {
       [TONES_ROUTE]: createTonesRoute(() => roles),
+      [PALETTE_ROUTE]: createPaletteRoute(() => palette),
       [THEMES_ROUTE]: createThemesRoute(() => roles),
       [MENUS_ROUTE]: createMenusRoute(() => getMenus()),
       // Same shape as a menu summary (`name`, `label`), so the same route factory lists areas.
       [WIDGET_AREAS_ROUTE]: createMenusRoute(() => getWidgetAreas()),
       ...(editor ? { 'design-system': createDesignSystemRoute(editor) } : {}),
       ...(legal ? { legal: createLegalRoute(legal) } : {}),
+      ...(leads ? { leads: createLeadsRoute() } : {}),
     },
   });
 }

@@ -1,6 +1,6 @@
 /**
  * `<LegalPage>` through Astro's container API: what a visitor sees for each review state, and what
- * `vitops audit` / `setup domain --check` read back from `data-legal-review`.
+ * `vitops audit` / `domain check` read back from `data-legal-review`.
  */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vite-plus/test';
@@ -15,10 +15,15 @@ async function render(document: LegalDocument) {
 
 const base: LegalDocument = {
   doc: 'privacy',
+  locale: 'en',
+  key: 'privacy',
   path: '/privacy',
   title: 'Privacy Policy',
+  description: 'How Acme handles personal information.',
+  defaultDescription: 'How Acme handles personal information.',
   status: 'unreviewed',
   hash: 'h',
+  translations: [{ locale: 'en', href: '/privacy' }],
   nodes: [
     { tag: 'h1', children: ['Privacy Policy'] },
     { tag: 'p', children: ['We collect <b>nothing</b>.'] },
@@ -50,7 +55,7 @@ describe('<LegalPage>', () => {
 
   it('renders the document itself, escaped, under one wrapper', async () => {
     const html = await render(base);
-    expect(html).toContain('class="legal centered rhythm"');
+    expect(html).toContain('class="legal centered rhythm longform"');
     expect(html).toContain('data-legal-doc="privacy"');
     expect(html).toContain('<h1>Privacy Policy</h1>');
     expect(html).toContain('&lt;b&gt;nothing&lt;/b&gt;');

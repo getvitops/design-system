@@ -1,0 +1,43 @@
+/**
+ * Longform — text an editor wrote: a post body, a Portable Text field.
+ *
+ * Bare elements take the site's type roles, and those roles suit a page, not an article: an `h2`
+ * takes the `title` role, so a section heading inside a post comes out the size of the page title.
+ * And Tailwind's preflight removes list markers, so an editor's bulleted list loses its bullets in
+ * the tailwind format (the css format keeps the browser's). `.longform` scales the body's own
+ * headings down a step and gives its lists their markers back.
+ *
+ * Both rules reach only what an editor typed. The heading rule is for the wrapper's direct
+ * children, and the list rules are for lists with no class, so a block inside the body (cards,
+ * steps, a nav) keeps its own type and its own markerless lists. Not named `prose`: that is the
+ * Tailwind Typography plugin's class, which a site may also load.
+ */
+.longform {
+  /* The `h2` rule reads `--title-fs`; setting it on the element itself keeps it from leaking into
+     anything nested. One step above the `heading` role an `h3` uses. */
+  & > :where(h2) {
+    --title-fs: var(--longform-h2-size, var(--text-2xl, 1.728rem));
+  }
+
+  & :where(ul:not([class])) {
+    list-style: var(--longform-ul-marker, disc);
+    padding-inline-start: var(--longform-list-indent, 1.25em);
+  }
+
+  & :where(ol:not([class])) {
+    list-style: var(--longform-ol-marker, decimal);
+    padding-inline-start: var(--longform-list-indent, 1.25em);
+  }
+
+  & :where(ul:not([class]) ul:not([class])) {
+    list-style-type: circle;
+  }
+
+  & :where(li:not([class])) {
+    padding-inline-start: 0.25em;
+  }
+
+  & :where(li:not([class]))::marker {
+    color: var(--longform-marker-color, currentColor);
+  }
+}

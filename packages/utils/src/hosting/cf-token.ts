@@ -1,8 +1,13 @@
 /**
  * Minting Cloudflare API tokens from one agency **bootstrap** token.
  *
- * The bootstrap token carries a single permission, "API Tokens: Edit" (user level). With it a run
- * mints, through `POST /user/tokens`:
+ * The bootstrap token carries a single permission, "API Tokens: Edit". It may be **user-owned**
+ * (User > API Tokens > Edit, minting through `/user/tokens`) or **account-owned** (Account >
+ * Account API Tokens > Edit, minting through `/accounts/<id>/tokens`). An account-owned token
+ * cannot call the user endpoints at all (9109 "Valid user-level authentication not found"), so
+ * `listPermissionGroups` tries the user endpoint and, given an account id, falls back to the
+ * account one; it returns the base it settled on, and minting and revoking reuse it. With it a run
+ * mints:
  *
  * - a **session** token: every scope onboarding needs, expiring in an hour, held in memory and
  *   revoked when the run ends (the expiry is the backstop if the process dies first);
@@ -53,6 +58,24 @@ const CI: Requirement[] = [
 
 export const TOKEN_REQUIREMENTS: Record<TokenPurpose, Requirement[]> = { session: SESSION, ci: CI };
 
+/** Where a bootstrap token mints: `/user/tokens` or `/accounts/<id>/tokens`. */
+export type TokenBase = string;
+export const USER_TOKENS: TokenBase = '/user/tokens';
+export const accountTokens = (accountId: string): TokenBase =>
+  `/accounts/${encodeURIComponent(accountId)}/tokens`;
+
+/** A bootstrap token and the endpoint family it mints through. A bare string is user-owned. */
+export type Bootstrap = string | { token: string; base: TokenBase };
+const creds = (b: Bootstrap): { token: string; base: TokenBase } =>
+  typeof b === 'string' ? { token: b, base: USER_TOKENS } : b;
+
+/** Cloudflare's code for "this endpoint needs a user, and the token is account-owned". */
+const USER_AUTH_NOT_FOUND = 9109;
+
+export const BOOTSTRAP_HINT =
+  'the bootstrap token needs User > API Tokens > Edit (user-owned), or Account > Account API ' +
+  'Tokens > Edit (account-owned, with CLOUDFLARE_ACCOUNT_ID set)';
+
 export interface PermissionGroup {
   id: string;
   name: string;
@@ -65,7 +88,7 @@ export interface TokenPolicy {
 }
 
 export interface TokenPlan {
-  /** The request body for `POST /user/tokens`, minus the name and expiry. */
+  /** The request body for `POST <base>`, minus the name and expiry. */
   policies: TokenPolicy[];
   /** Permissions requested, by the group name that matched. */
   granted: string[];
@@ -145,7 +168,7 @@ async function call<T>(
   token: string,
   path: string,
   init: RequestInit = {},
-): Promise<{ ok: boolean; result?: T; message?: string }> {
+): Promise<{ ok: boolean; result?: T; message?: string; code?: number | undefined }> {
   try {
     const res = await fetchImpl(`${API}${path}`, {
       ...init,
@@ -159,6 +182,7 @@ async function call<T>(
       const first = body.errors?.[0];
       return {
         ok: false,
+        code: first?.code,
         message: first ? `${first.code} ${first.message}` : `HTTP ${res.status}`,
       };
     }
@@ -168,14 +192,42 @@ async function call<T>(
   }
 }
 
+/**
+ * The permission groups the bootstrap token can grant, and the endpoint family it mints through.
+ * Tries the user endpoint first; an account-owned token is refused there with 9109, and with an
+ * `accountId` the account endpoint is tried instead. Pass the returned `bootstrap` to `mintToken`
+ * and `revokeToken`.
+ */
 export async function listPermissionGroups(
-  bootstrap: string,
+  bootstrap: Bootstrap,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ ok: boolean; groups: PermissionGroup[]; message?: string | undefined }> {
-  const r = await call<PermissionGroup[]>(fetchImpl, bootstrap, '/user/tokens/permission_groups');
+  opts: { accountId?: string | undefined } = {},
+): Promise<{
+  ok: boolean;
+  groups: PermissionGroup[];
+  bootstrap?: { token: string; base: TokenBase } | undefined;
+  message?: string | undefined;
+}> {
+  const { token, base } = creds(bootstrap);
+  let r = await call<PermissionGroup[]>(fetchImpl, token, `${base}/permission_groups`);
+  let used = base;
+  if (!r.ok && r.code === USER_AUTH_NOT_FOUND && base === USER_TOKENS) {
+    if (!opts.accountId)
+      return {
+        ok: false,
+        groups: [],
+        message: `${r.message} — this looks like an account-owned token: set CLOUDFLARE_ACCOUNT_ID so it mints through the account's endpoint`,
+      };
+    used = accountTokens(opts.accountId);
+    r = await call<PermissionGroup[]>(fetchImpl, token, `${used}/permission_groups`);
+  }
   return r.ok
-    ? { ok: true, groups: (r.result ?? []).map((g) => ({ id: g.id, name: g.name })) }
-    : { ok: false, groups: [], message: r.message };
+    ? {
+        ok: true,
+        groups: (r.result ?? []).map((g) => ({ id: g.id, name: g.name })),
+        bootstrap: { token, base: used },
+      }
+    : { ok: false, groups: [], message: `${r.message} (${BOOTSTRAP_HINT})` };
 }
 
 export interface MintedToken {
@@ -187,7 +239,7 @@ export interface MintedToken {
 
 /** Create a token. `expiresInMs` omitted means no expiry (the CI token). */
 export async function mintToken(
-  bootstrap: string,
+  bootstrap: Bootstrap,
   spec: { name: string; policies: TokenPolicy[]; expiresInMs?: number | undefined },
   fetchImpl: typeof fetch = fetch,
   now: () => number = Date.now,
@@ -196,25 +248,19 @@ export async function mintToken(
     spec.expiresInMs === undefined
       ? undefined
       : new Date(now() + spec.expiresInMs).toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const r = await call<{ id: string; value: string; expires_on?: string }>(
-    fetchImpl,
-    bootstrap,
-    '/user/tokens',
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        name: spec.name,
-        policies: spec.policies,
-        ...(expiresOn ? { expires_on: expiresOn } : {}),
-      }),
-    },
-  );
+  const { token, base } = creds(bootstrap);
+  const r = await call<{ id: string; value: string; expires_on?: string }>(fetchImpl, token, base, {
+    method: 'POST',
+    body: JSON.stringify({
+      name: spec.name,
+      policies: spec.policies,
+      ...(expiresOn ? { expires_on: expiresOn } : {}),
+    }),
+  });
   if (!r.ok || !r.result?.value)
     return {
       ok: false,
-      message:
-        (r.message ?? 'no token returned') +
-        ' (does the bootstrap token carry User > API Tokens > Edit?)',
+      message: `${r.message ?? 'no token returned'} (${BOOTSTRAP_HINT})`,
     };
   return {
     ok: true,
@@ -224,11 +270,12 @@ export async function mintToken(
 
 /** Revoke a token the run minted. Never throws: a failure is reported, expiry is the backstop. */
 export async function revokeToken(
-  bootstrap: string,
+  bootstrap: Bootstrap,
   id: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: boolean; message?: string | undefined }> {
-  const r = await call<unknown>(fetchImpl, bootstrap, `/user/tokens/${encodeURIComponent(id)}`, {
+  const { token, base } = creds(bootstrap);
+  const r = await call<unknown>(fetchImpl, token, `${base}/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
   return r.ok ? { ok: true } : { ok: false, message: r.message };

@@ -1,7 +1,8 @@
-import { generateDocs, defaultConfig } from '@getvitops/generator';
+import { generateDocs, defaultConfig, TIER_LADDER } from '@getvitops/generator';
 import {
   lstatSync,
   mkdirSync,
+  readdirSync,
   mkdtempSync,
   readFileSync,
   readlinkSync,
@@ -12,10 +13,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
-// NOTE: never import ./cli.ts here — it runs main() on import.
+// NOTE: never import ./cli.ts here — it dispatches argv on import.
 import {
   AGENTS_END,
   AGENTS_START,
+  detectStack,
+  linkPackagedSkills,
   findSkillTarget,
   GENERATED_MARKER,
   linkSkill,
@@ -41,11 +44,21 @@ describe('packaged SKILL.md', () => {
 
   it('has valid frontmatter', () => {
     expect(skill.startsWith(`---\nname: ${SKILL_NAME}\n`)).toBe(true);
-    expect(skill).toMatch(/^description: >-$/m);
+    expect(skill).toMatch(/^description: Use when /m);
   });
 
-  it('teaches every vitops docs topic', () => {
-    for (const name of Object.keys(TOPICS)) expect(skill).toContain(`vitops docs ${name}`);
+  it('teaches the lookups, which list every topic themselves', () => {
+    for (const lookup of ['pattern', 'tokens', 'classes', 'config'])
+      expect(skill).toContain(`vitops docs ${lookup}`);
+  });
+
+  it('is an exact copy of @getvitops/skills/vitops-design-system (until 10.0 drops it)', () => {
+    const source = new URL('../../skills/skills/vitops-design-system/', import.meta.url);
+    for (const file of readdirSync(source))
+      expect(
+        readFileSync(new URL(`../skill/${file}`, import.meta.url), 'utf8'),
+        `skill/${file} drifted: copy packages/skills/skills/vitops-design-system/ over packages/cli/skill/`,
+      ).toBe(readFileSync(new URL(file, source), 'utf8'));
   });
 
   it('is not marked as generated (it is static, checked-in source)', () => {
@@ -124,28 +137,25 @@ describe('linkSkill', () => {
 });
 
 describe('the managed AGENTS.md block', () => {
-  const skills = [
-    {
-      name: 'vitops-csp',
-      path: '.agents/skills/vitops-csp/SKILL.md',
-      summary: 'The Report-Only CSP.',
-    },
-    {
-      name: 'vitops-design-system',
-      path: '.agents/skills/vitops-design-system/SKILL.md',
-      summary: '',
-    },
-  ];
-  const block = renderAgentsBlock({ config: 'vitops.json', skills });
+  const block = renderAgentsBlock({ config: 'vitops.json', stack: 'emdash' });
 
-  it('is short and links the skills instead of repeating them', () => {
-    expect(block.split('\n').length).toBeLessThanOrEqual(12);
-    expect(block).toContain(
-      '[vitops-csp](.agents/skills/vitops-csp/SKILL.md) — The Report-Only CSP.',
-    );
+  it('states the two rungs for the stack, and lists no skills', () => {
+    expect(block.split('\n').length).toBeLessThanOrEqual(10);
+    for (const rung of TIER_LADDER.emdash.rungs) expect(block).toContain(rung);
+    expect(block).toContain(TIER_LADDER.emdash.rule);
     expect(block).toContain('`vitops.json`');
+    expect(block).toContain('vitops docs pattern');
+    expect(block).not.toContain('.agents/skills');
     expect(block.startsWith(AGENTS_START)).toBe(true);
     expect(block.endsWith(AGENTS_END)).toBe(true);
+  });
+
+  it('never mentions blocks outside an EmDash site', () => {
+    for (const stack of ['astro', 'other'] as const) {
+      const b = renderAgentsBlock({ config: 'vitops.json', stack });
+      expect(b).not.toMatch(/EmDash|vitops_|HTML block/);
+      for (const rung of TIER_LADDER[stack].rungs) expect(b).toContain(rung);
+    }
   });
 
   it('goes at the top of an existing file and leaves the rest alone', () => {
@@ -157,11 +167,11 @@ describe('the managed AGENTS.md block', () => {
 
   it('replaces only its own block, in place, on a later sync', () => {
     const first = upsertAgentsBlock('# Notes\n', block).text;
-    const next = renderAgentsBlock({ config: 'vitops.json', skills: [] });
+    const next = renderAgentsBlock({ config: 'company.json', stack: 'astro' });
     const { text, action } = upsertAgentsBlock(first.replace('# Notes', '# Notes edited'), next);
     expect(action).toBe('updated');
-    expect(text).not.toContain('@getvitops/cli@');
-    expect(text).not.toContain('[vitops-csp]');
+    expect(text).toContain('`company.json`');
+    expect(text).not.toContain('vitops_');
     expect(text.endsWith('# Notes edited\n')).toBe(true);
     expect(text.match(/vitops:start/g)).toHaveLength(1);
   });
@@ -190,8 +200,8 @@ describe('the managed AGENTS.md block', () => {
   });
 
   it('applies emdash-* skills to EmDash sites only', () => {
-    expect(appliesTo('emdash-custom-blocks', false)).toBe(false);
-    expect(appliesTo('emdash-custom-blocks', true)).toBe(true);
+    expect(appliesTo('vitops-emdash-pages', false)).toBe(false);
+    expect(appliesTo('vitops-emdash-pages', true)).toBe(true);
     expect(appliesTo('vitops-csp', false)).toBe(true);
     expect(appliesTo('setup', false)).toBe(true);
     const dir = mkdtempSync(join(tmpdir(), 'site-'));
@@ -203,11 +213,48 @@ describe('the managed AGENTS.md block', () => {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { astro: '^7' } }));
     expect(isEmdashSite(dir)).toBe(false);
     expect(isEmdashSite(join(dir, 'nowhere'))).toBe(false);
+    expect(detectStack(dir)).toBe('astro');
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: {} }));
+    expect(detectStack(dir)).toBe('other');
   });
 
   it('reads a folded (>-) description', () => {
     const md =
       '---\nname: x\ndescription: >-\n  Teaches agents the design system.\n  Use when styling.\n---\n';
     expect(skillSummary(md)).toBe('Use when styling');
+  });
+});
+
+describe('linkPackagedSkills', () => {
+  const pkgSkill = (root: string, pkg: string, name: string) => {
+    const dir = join(root, 'node_modules', '@getvitops', pkg, 'skills', name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: x\n---\n`);
+  };
+
+  it('links by package, keeps EmDash skills off other stacks, and prunes dead links', () => {
+    const site = mkdtempSync(join(tmpdir(), 'site-'));
+    writeFileSync(join(site, 'package.json'), JSON.stringify({ dependencies: { astro: '^7' } }));
+    pkgSkill(site, 'skills', 'vitops-csp');
+    pkgSkill(site, 'emdash', 'vitops-emdash-pages');
+    const cli = join(site, 'node_modules', '@getvitops', 'cli', 'skill');
+    mkdirSync(cli, { recursive: true });
+    writeFileSync(join(cli, 'SKILL.md'), '---\nname: vitops-design-system\n---\n');
+    // A link left by an older version, pointing at a skill that has since moved.
+    mkdirSync(join(site, '.agents', 'skills'), { recursive: true });
+    symlinkSync(
+      '../../node_modules/@getvitops/skills/skills/emdash-building-pages',
+      join(site, '.agents', 'skills', 'emdash-building-pages'),
+    );
+
+    const astro = linkPackagedSkills(site);
+    expect(astro.linked.sort()).toEqual(['vitops-csp', 'vitops-design-system']);
+    expect(astro.pruned).toEqual(['.agents/skills/emdash-building-pages']);
+    expect(readlinkSync(join(site, '.claude', 'skills', 'vitops-csp'))).toContain(
+      'node_modules/@getvitops/skills/skills/vitops-csp',
+    );
+
+    writeFileSync(join(site, 'package.json'), JSON.stringify({ dependencies: { emdash: '^1' } }));
+    expect(linkPackagedSkills(site).linked).toContain('vitops-emdash-pages');
   });
 });

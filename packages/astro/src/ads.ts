@@ -8,7 +8,7 @@
  *  - **Where they come from.** Analytics providers are integration options
  *    (`vitops({ analytics })`); ad properties are `site.ads` in the site config,
  *    because the ad account is a fact about the site that `vitops ads setup`,
- *    `vitops ads lint` and the generated cookie notice all read too.
+ *    `vitops ads check` and the generated cookie notice all read too.
  *  - **Who decides the consent category.** `resolveAnalytics` *derives* it from
  *    whether the provider sets cookies, so a consumer cannot mark Google Analytics
  *    `necessary` to dodge a banner. Every ad pixel sets cookies and is advertising,

@@ -8,6 +8,10 @@
  * The page is the place a person reads the generated text and signs it off. **Mark reviewed** sends
  * back the hash of the text it displayed, so approving a document that changed underneath the
  * reviewer fails (409) instead of recording approval of words nobody read.
+ *
+ * Each card also holds the page's **meta description**. Left empty, the page uses
+ * `site.legal.<doc>.description`, else the generated default (shown as the placeholder). It is
+ * metadata, not document text, so saving it never changes the review state.
  */
 import * as React from 'react';
 import { apiFetch } from 'emdash/plugin-utils';
@@ -18,8 +22,15 @@ type Status = 'unreviewed' | 'changed' | 'reviewed';
 
 interface Doc {
   doc: string;
+  /** `en` or `fr`; one card per language a document is published in. */
+  locale: string;
+  key: string;
   path: string;
   title: string;
+  /** The description the page uses now. */
+  description: string;
+  /** What it would be without an override here: the config's, else the generated default. */
+  defaultDescription: string;
   status: Status;
   hash: string;
   reviewedAt?: string;
@@ -44,6 +55,9 @@ const COLOUR: Record<Status, string> = {
 };
 
 const h = React.createElement;
+
+/** Longer than this, a search result cuts the description off (`LEGAL_DESCRIPTION_MAX`). */
+const DESCRIPTION_MAX = 160;
 
 function useListing(): {
   listing: Listing | undefined;
@@ -87,7 +101,7 @@ function DocumentCard({ d, reload }: { d: Doc; reload: () => void }): React.Reac
       const res = await apiFetch(ROUTE, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ doc: d.doc, ...body }),
+        body: JSON.stringify({ doc: d.doc, locale: d.locale, ...body }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
@@ -106,7 +120,7 @@ function DocumentCard({ d, reload }: { d: Doc; reload: () => void }): React.Reac
     h(
       'header',
       { style: { display: 'flex', gap: '1rem', alignItems: 'baseline', flexWrap: 'wrap' } },
-      h('h2', { style: { margin: 0 } }, d.title),
+      h('h2', { style: { margin: 0 }, lang: d.locale }, d.title),
       badge(d.status),
       h('a', { href: d.path, target: '_blank', rel: 'noreferrer' }, `View ${d.path}`),
     ),
@@ -150,6 +164,75 @@ function DocumentCard({ d, reload }: { d: Doc; reload: () => void }): React.Reac
           ),
       message ? h('span', { role: 'alert', style: { color: COLOUR.changed } }, message) : null,
     ),
+    h(DescriptionField, { d, busy, send }),
+  );
+}
+
+/**
+ * The meta description editor. Empty means "no override": the placeholder shows what the page
+ * falls back to, and **Use default** clears a saved override.
+ */
+function DescriptionField({
+  d,
+  busy,
+  send,
+}: {
+  d: Doc;
+  busy: boolean;
+  send: (body: Record<string, unknown>) => Promise<void>;
+}): React.ReactElement {
+  const saved = d.description === d.defaultDescription ? '' : d.description;
+  const [value, setValue] = React.useState(saved);
+  React.useEffect(() => setValue(saved), [saved]);
+  const id = `legal-description-${d.key}`;
+  const length = (value.trim() || d.defaultDescription).length;
+  return h(
+    'div',
+    { style: { display: 'grid', gap: '.5rem' } },
+    h('label', { htmlFor: id, style: { fontWeight: 600 } }, 'Meta description'),
+    h(
+      'p',
+      { id: `${id}-hint`, style: { margin: 0, color: '#52525b' } },
+      'What search results show under this page’s title. Leave empty to use the default shown.',
+    ),
+    h('textarea', {
+      id,
+      lang: d.locale,
+      rows: 3,
+      value,
+      placeholder: d.defaultDescription,
+      'aria-describedby': `${id}-hint ${id}-count`,
+      onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setValue(e.target.value),
+      style: { width: '100%', font: 'inherit' },
+    }),
+    h(
+      'p',
+      { style: { display: 'flex', gap: '.75rem', alignItems: 'center', margin: 0 } },
+      h(
+        'button',
+        {
+          type: 'button',
+          disabled: busy || value.trim() === saved,
+          onClick: () => void send({ description: value }),
+        },
+        'Save description',
+      ),
+      saved
+        ? h(
+            'button',
+            { type: 'button', disabled: busy, onClick: () => void send({ description: '' }) },
+            'Use default',
+          )
+        : null,
+      h(
+        'span',
+        {
+          id: `${id}-count`,
+          style: { color: length > DESCRIPTION_MAX ? COLOUR.changed : '#52525b' },
+        },
+        `${length} / ${DESCRIPTION_MAX} characters`,
+      ),
+    ),
   );
 }
 
@@ -176,7 +259,7 @@ export function LegalPagesPage(): React.ReactElement {
           ' in vitops.json.',
         )
       : null,
-    ...(listing?.documents ?? []).map((d) => h(DocumentCard, { key: d.doc, d, reload })),
+    ...(listing?.documents ?? []).map((d) => h(DocumentCard, { key: d.key, d, reload })),
   );
 }
 
@@ -199,7 +282,13 @@ export function LegalWidget(): React.ReactElement {
       ),
       ' Visitors see a notice on them until you do.',
     ),
-    h('ul', null, ...pending.map((d) => h('li', { key: d.doc }, `${d.title}: `, badge(d.status)))),
+    h(
+      'ul',
+      null,
+      ...pending.map((d) =>
+        h('li', { key: d.key }, `${d.title} (${d.locale.toUpperCase()}): `, badge(d.status)),
+      ),
+    ),
     h('a', { href: '/_emdash/admin/plugins/vitops/legal' }, 'Review them'),
   );
 }

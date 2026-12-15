@@ -27,6 +27,7 @@
  */
 import reviewCache from 'virtual:getvitops/reviews';
 import { selectReviews, type Review, type ReviewCache } from '@getvitops/utils/reviews/select';
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import Carousel from '@getvitops/astro/components/Carousel.astro';
 import Marquee from '@getvitops/astro/components/Marquee.astro';
 import ReviewCard from '@getvitops/astro/components/ReviewCard.astro';
@@ -49,6 +50,7 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
+const locale = pageLocale(Astro);
 const cache = reviewCache as unknown as ReviewCache;
 
 // A blank location means "every location in the cache" — the common case is one, and a
@@ -68,7 +70,7 @@ const reviews = selectReviews(pool, {
   ...(limit > 0 ? { limit } : {}),
 });
 
-const label = text(value.label) || 'Customer reviews';
+const label = text(value.label) || ui(locale, 'customerReviews');
 const layout = ['carousel', 'marquee'].includes(text(value.layout)) ? text(value.layout) : 'grid';
 const columns = Math.min(4, Math.max(1, Math.round(Number(value.columns)) || 3));
 const avatar = Boolean(value.avatars);

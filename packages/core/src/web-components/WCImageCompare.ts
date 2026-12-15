@@ -1,3 +1,4 @@
+import { localizeDefaults, msg } from './utils/i18n.js';
 import { html, css, type PropertyValues } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import { DragController } from './utils/DragController.js';
@@ -23,7 +24,9 @@ import { DragController } from './utils/DragController.js';
  *
  * @fires compare-change - Position changed, detail: { position: number }
  *
- * @fallback full the two images, readable one after the other
+ * @fallback full the two images, readable one after the other; with an unslotted
+ *   `.image-compare__switch` radio pair (the EmDash block renders one), they share one frame and
+ *   the radios choose which is visible, so the footprint does not change on upgrade
  */
 export class WCImageCompare extends BaseElement {
   static styles = [
@@ -250,6 +253,13 @@ export class WCImageCompare extends BaseElement {
     this.init();
     this.initDragController();
   }
+  override connectedCallback(): void {
+    super.connectedCallback();
+    localizeDefaults(this, {
+      beforeLabel: 'imageCompare.before',
+      afterLabel: 'imageCompare.after',
+    });
+  }
 
   init() {
     this.position = 50;
@@ -322,11 +332,11 @@ export class WCImageCompare extends BaseElement {
           class="handle"
           part="handle"
           role="separator"
-          aria-label="Image comparison handle"
+          aria-label=${msg(this, 'imageCompare.handle')}
           aria-orientation="${this.vertical ? 'horizontal' : 'vertical'}"
         >
           <div class="grip" part="grip">
-            <span class="visually-hidden">Drag to compare</span>
+            <span class="visually-hidden">${msg(this, 'imageCompare.drag')}</span>
           </div>
         </div>
       </div>

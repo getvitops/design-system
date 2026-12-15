@@ -17,6 +17,7 @@
  * steps get their modifier (a tick, a bang). A step with no `hrefFor` result renders as a plain
  * `<span>`, not a dead link.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 export interface Step {
   id: string;
   title: string;
@@ -38,14 +39,15 @@ export interface Props {
   invalidLabel?: string;
 }
 
+const locale = pageLocale(Astro);
 const {
   steps,
   current,
   status = {},
   hrefFor,
-  label = 'Progress',
-  completeLabel = 'complete',
-  invalidLabel = 'needs attention',
+  label = ui(locale, 'progress'),
+  completeLabel = ui(locale, 'stepComplete'),
+  invalidLabel = ui(locale, 'stepInvalid'),
 } = Astro.props;
 ---
 

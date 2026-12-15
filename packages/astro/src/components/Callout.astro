@@ -1,0 +1,63 @@
+---
+/**
+ * `<Callout heading="Ready to talk?" primary={{ label: 'Book a call', href: '/contact' }}>Body text</Callout>`
+ *
+ * A call-to-action band on the framework's `.callout` pattern: content that stays, unlike a
+ * dismissible `<Banner>`. The heading is a real heading at `level` (default 2; `p` styles it like a
+ * heading outside the outline). The default slot is the body text, inside a `<p>`, so pass inline
+ * content. `primary` is a `.cta` button, `secondary` a plain link. `center` centres it.
+ *
+ * Colour comes from a tone class on `class` (`tone tone--tint`, `tone tone--solid`) and its
+ * `--tone-*` properties on `style`; sizes from `--callout-text-measure` and `--callout-title-size`.
+ * Renders nothing with neither a heading nor a body. No JS.
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+type Link = { label: string; href: string };
+
+export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
+  heading?: string;
+  level?: 2 | 3 | 4 | 5 | 6 | 'p';
+  primary?: Link | undefined;
+  secondary?: Link | undefined;
+  center?: boolean;
+  class?: string;
+}
+
+const {
+  heading,
+  level = 2,
+  primary,
+  secondary,
+  center = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const Heading = level === 'p' ? 'p' : (`h${level}` as const);
+const body = Astro.slots.has('default') ? (await Astro.slots.render('default')).trim() : '';
+const cta = primary?.label && primary.href ? primary : undefined;
+const link = secondary?.label && secondary.href ? secondary : undefined;
+---
+
+{(heading || body) && (
+  <div {...rest} class:list={['callout', center && 'callout--center', className]}>
+    <div class="callout__body">
+      {heading && <Heading class="callout__title font-title">{heading}</Heading>}
+      {body && <p class="callout__text" set:html={body} />}
+    </div>
+    {(cta || link) && (
+      <p class="callout__actions cluster">
+        {cta && (
+          <a class="cta" href={cta.href}>
+            {cta.label}
+          </a>
+        )}
+        {link && (
+          <a class="link" href={link.href}>
+            {link.label}
+          </a>
+        )}
+      </p>
+    )}
+  </div>
+)}

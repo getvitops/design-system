@@ -1,0 +1,49 @@
+---
+/**
+ * The head of a `vitops_section`: kicker, heading with `*accent*` runs, lead-in and actions. Its own
+ * file so `Section.astro` renders it the same way inside the centred column and in the `flat`
+ * layout, which has no column.
+ */
+type AccentRun = { text: string; accent: boolean };
+
+interface Props {
+  kicker: string;
+  /** Hide the kicker here: the split `title` alignment renders it before the head. */
+  hideKicker?: boolean;
+  heading: AccentRun[];
+  tag: string;
+  sub: AccentRun[];
+  cta?: { label: string; href: string } | undefined;
+  secondary?: { label: string; href: string } | undefined;
+}
+
+const { kicker, hideKicker = false, heading, tag: Heading, sub, cta, secondary } = Astro.props;
+---
+
+<header class="section__head">
+  {!hideKicker && kicker && <p class="section__kicker font-eyebrow">{kicker}</p>}
+  {heading.length > 0 && (
+    <Heading class="section__title font-title">
+      {heading.map((run) => (run.accent ? <em class="accent">{run.text}</em> : run.text))}
+    </Heading>
+  )}
+  {sub.length > 0 && (
+    <p class="section__sub font-lead">
+      {sub.map((run) => (run.accent ? <em class="accent">{run.text}</em> : run.text))}
+    </p>
+  )}
+  {(cta || secondary) && (
+    <p class="section__actions cluster">
+      {cta && (
+        <a class="cta" href={cta.href}>
+          {cta.label}
+        </a>
+      )}
+      {secondary && (
+        <a class="link" href={secondary.href}>
+          {secondary.label}
+        </a>
+      )}
+    </p>
+  )}
+</header>

@@ -36,18 +36,18 @@ npx vitops generate --format tailwind -o src/styles
 
 ## 1.2 Package matrix
 
-| Package                | What it is                                                                                              | Install when                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `@getvitops/core`      | The framework runtime: CSS partials, Lit web components, browser polyfills                              | Pulled in by `astro`; direct for Bricks  |
-| `@getvitops/config`    | Site-config blocks the provider integrations read (zod schemas + types)                                 | Pulled in by `utils`/`generator`/`astro` |
-| `@getvitops/generator` | The generator as a library + the JSON Schemas                                                           | Building your own integration            |
-| `@getvitops/utils`     | Shared build-time + utilities (favicon, icons, tracking, notify)                                        | Pulled in by everything                  |
-| `@getvitops/cli`       | `vitops` binary — the surface every stack has                                                           | Always, in any stack                     |
-| `@getvitops/vite`      | Vite plugin: generate on build/dev, hot-regenerate on config change                                     | Vite without Astro                       |
-| `@getvitops/astro`     | The Astro integration + component library                                                               | Astro sites (the main path)              |
-| `@getvitops/emdash`    | EmDash CMS plugin — Portable Text blocks + hosting seam                                                 | EmDash sites                             |
-| `@getvitops/create`    | `vp create @getvitops` scaffolds; templates only, no build                                              | Starting a new project                   |
-| `@getvitops/skills`    | Agent skills (`emdash-custom-blocks`, `vitops-csp`, …), data only; linked by `skills experimental_sync` | EmDash sites, via the template           |
+| Package                | What it is                                                                             | Install when                             |
+| ---------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `@getvitops/core`      | The framework runtime: CSS partials, Lit web components, browser polyfills             | Pulled in by `astro`; direct for Bricks  |
+| `@getvitops/config`    | Site-config blocks the provider integrations read (zod schemas + types)                | Pulled in by `utils`/`generator`/`astro` |
+| `@getvitops/generator` | The generator as a library + the JSON Schemas                                          | Building your own integration            |
+| `@getvitops/utils`     | Shared build-time + utilities (favicon, icons, tracking, notify)                       | Pulled in by everything                  |
+| `@getvitops/cli`       | `vitops` binary — the surface every stack has                                          | Always, in any stack                     |
+| `@getvitops/vite`      | Vite plugin: generate on build/dev, hot-regenerate on config change                    | Vite without Astro                       |
+| `@getvitops/astro`     | The Astro integration + component library                                              | Astro sites (the main path)              |
+| `@getvitops/emdash`    | EmDash CMS plugin — Portable Text blocks + hosting seam + the `vitops-emdash-*` skills | EmDash sites                             |
+| `@getvitops/create`    | `vp create @getvitops` scaffolds; templates only, no build                             | Starting a new project                   |
+| `@getvitops/skills`    | Stack-neutral agent skills (`vitops-design-system`, `vitops-csp`, …), data only        | Any site, via the template               |
 
 Versions aren't listed here — seven of the nine move together (see below) and a hand-maintained
 number rots on the first release after this doc is written. Check each package's own
@@ -78,26 +78,24 @@ Types: `DesignSystem`, `Config`, `Format`, `StylesheetFormat`, `Tier`, `RoleSpec
 
 ### `@getvitops/cli` — `vitops <command>`
 
-Fifteen commands, dispatched in `packages/cli/src/cli.ts`.
+Every command is one entry in `packages/cli/src/registry/commands.ts`: its path, zod/mini flags,
+aliases (with the version that removes them) and, for onboarding tools, a `setupStep`. `vitops
+--help` groups them by area; `vitops --help --json` prints the registry as data; `--all` adds the
+CI-only `emdash` commands.
 
-| Command    | Function      | Input      | Purpose                                                                               |
-| ---------- | ------------- | ---------- | ------------------------------------------------------------------------------------- |
-| `generate` | `cmdGenerate` | either     | Emit the design-system output(s) for one or more `--format`s                          |
-| `init`     | `cmdInit`     | —          | Scaffold a starter `design-system.json`, or a `vitops.json` with `--site`             |
-| `validate` | `cmdValidate` | either     | Validate a config against the schema                                                  |
-| `favicon`  | `cmdFavicon`  | either     | Rasterize a source SVG/PNG into the favicon set                                       |
-| `media`    | `cmdMedia`    | **Config** | Raw video → WebM + MP4 fallback + poster                                              |
-| `icons`    | `cmdIcons`    | **Config** | Build the SVG sprite from the site's icon vocabulary                                  |
-| `legal`    | `cmdLegal`    | **Config** | Render privacy / terms / cookie notice (`md\|html\|portable-text`)                    |
-| `robots`   | `cmdRobots`   | **Config** | Render `robots.txt` from the resolved environment's directive                         |
-| `reviews`  | `cmdReviews`  | **Config** | Fetch + cache Google Business Profile reviews                                         |
-| `agents`   | `cmdAgents`   | —          | Link the shipped agent skill into a consumer project                                  |
-| `report`   | `cmdReport`   | either     | Draft a redacted toolchain issue; files only on `--submit`                            |
-| `docs`     | `cmdDocs`     | either     | Print one reference doc to stdout, rendered from your config                          |
-| `lint`     | `cmdLint`     | either     | Find framework classes that resolve to nothing                                        |
-| `search`   | `cmdSearch`   | **Config** | `setup` (onboard into Search Console) · `notify` (post-deploy)                        |
-| `ads`      | `cmdAds`      | **Config** | `setup` (verification DNS) · `tags` (pixels) · `lint` (gaps)                          |
-| `setup`    | `cmdSetup`    | **Config** | `repo`/`hosting`/`domain`/`search`/`ads`/`all` — see "Client onboarding" in AGENTS.md |
+| Area       | Commands                                                                                          | Input      |
+| ---------- | ------------------------------------------------------------------------------------------------- | ---------- |
+| Build      | `generate`, `init`, `validate`, `lint`, `favicon`, `media`, `icons`                               | either     |
+| Content    | `legal`, `robots`, `reviews`                                                                      | **Config** |
+| Agents     | `agents` (links skills, writes the AGENTS.md block), `docs` (topics + `pattern`/`tokens` lookups) | either     |
+| Onboarding | `setup` (runs every `<tool> setup` in `setupStep` order; `--check` runs each `check`)             | **Config** |
+|            | `repo`, `hosting`, `stage`, `domain`, `turnstile`, `email`, `crm`, `campaigns`, `search`, `ads`   | **Config** |
+| Other      | `report`, `audit`                                                                                 | either     |
+| CI         | `emdash db\|schema\|wrangler\|check-prerender\|prepare-db`                                        | **Config** |
+
+Each onboarding noun has the same two verbs: `setup` (idempotent, `--dry`) and `check` (read-only,
+exits 1 on drift). Old spellings (`setup crm`, `ads lint`, `emdash db guard-dev`, …) are aliases
+that print the new spelling and go in 10.0.
 
 "either" = a bare `design-system.json` or the umbrella `Config`. The **Config** rows describe a
 _site_ rather than a token set, so they can't take the bare form.
@@ -144,7 +142,7 @@ Two subpaths are built separately so a Worker route never bundles the integratio
 | `./indexing`   | build (CI)      | `vitops search notify` — sitemap resubmit, IndexNow, verify                                |
 | `./onboarding` | build (one-off) | `vitops search setup` — DNS TXT, verify, add property                                      |
 | `./ads`        | build           | `vitops ads` — platform capability table, DNS plan                                         |
-| `./hosting`    | build (one-off) | `vitops setup repo/hosting` — GitHub + Cloudflare dev resources, shells to `wrangler`/`gh` |
+| `./hosting`    | build (one-off) | `vitops repo setup/hosting` — GitHub + Cloudflare dev resources, shells to `wrangler`/`gh` |
 | `./reviews`    | build (one-off) | `vitops reviews` — fetch + cache Google Business Profile reviews                           |
 | `./email`      | build (one-off) | `vitops email` — sender-domain onboarding, DNS propagation probe, source scan              |
 | `./notify`     | **Worker**      | Conversion notifications — plan, render, send                                              |
@@ -369,10 +367,11 @@ adding a component (notably: there is deliberately no site-model layer here).
 | Path                              | Purpose                                                                                                                                                           |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/vite/src/index.ts`      | The entire plugin: generate on build/dev, watch configs, the editor endpoint                                                                                      |
-| `packages/cli/src/cli.ts`         | Entry; `main()` runs at import, `parseArgs` then a command switch                                                                                                 |
-| `packages/cli/src/help.ts`        | All help text — separate because `cli.ts` self-executes                                                                                                           |
+| `packages/cli/src/cli.ts`         | Entry: hands argv to the registry's dispatcher                                                                                                                    |
+| `packages/cli/src/registry/`      | Every command, its zod/mini flags, aliases and `setupStep`; help, `--help --json` and `vitops setup`'s step list all render from it                               |
+| `packages/cli/src/sop.ts`         | The onboarding SOP as data; `sop.test.ts` holds `SETUP.html` and `vitops setup` to it                                                                             |
 | `packages/cli/src/lint*.ts`       | Four linters: classes that resolve to nothing, CSS re-implementing a primitive, markup skipping a pattern, pre-1.0 token refs                                     |
-| `packages/cli/skill/SKILL.md`     | The static agent skill `vitops agents` links into a project                                                                                                       |
+| `packages/cli/skill/SKILL.md`     | Fallback copy of `packages/skills/skills/vitops-design-system` (drift-tested), linked only when `@getvitops/skills` is absent; removed in 10.0                    |
 | `packages/utils/src/*/`           | Each network-touching area is `plan.ts` + executor(s) + `types.ts`                                                                                                |
 | `packages/emdash/src/`            | `blocks.ts` (Portable Text types), `hosting.ts`, `icon-options.ts`, `astro/blocks/*.astro`                                                                        |
 | `packages/create/templates/`      | Verbatim scaffold payload — no `src/`, no build task. Each ships `vitops.json` + `SETUP.html` (mirrored from `packages/create/assets/`) + `.agents/skills/setup/` |

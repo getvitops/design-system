@@ -367,7 +367,7 @@ export function resolveContrastToggle(
 
 /**
  * The review state a generated legal page declares (`data-legal-review="pending|changed|reviewed"`),
- * read from its served HTML. Pure, so `vitops setup domain --check` (which fetches the live page)
+ * read from its served HTML. Pure, so `vitops domain setup --check` (which fetches the live page)
  * and the browser audit agree on what counts. `undefined` for a page that is not a generated one,
  * including an editor-written page at the same slug.
  */

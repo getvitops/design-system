@@ -1,0 +1,95 @@
+---
+/**
+ * `<Logos logos={[{ name: 'Acme', image: '/acme.svg', href: 'https://acme.ca' }]} />`
+ *
+ * A still row of partner or client marks on the framework's `.logos` pattern (`<Marquee>` is the
+ * scrolling version). A list, so the count is announced, named by `label` (default "Partners" in
+ * the page's language). Each entry is a `<Logo>` whose `name` is its alt text, visible text or
+ * tooltip per `nameDisplay` (default `hidden` for an image, so the name is the alt); an entry with a
+ * name and no image shows the name as text. `layout` and `rowFrom` pass through to each `<Logo>`.
+ *
+ * `grayscale` mutes the marks until hover; `height` sets `--logos-height`. A `kicker` above, a
+ * `note` below or a `link` after wraps the list in `.logos-block`; the attributes stay on the list
+ * either way, so a selector on it always works. No JS.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+import Logo from './Logo.astro';
+
+export interface LogoEntry {
+  name: string;
+  image?: string | undefined;
+  href?: string | undefined;
+  nameDisplay?: 'visible' | 'hidden' | 'tooltip';
+}
+
+export interface Props extends Omit<HTMLAttributes<'ul'>, 'slot'> {
+  logos: LogoEntry[];
+  label?: string;
+  grayscale?: boolean;
+  /** Any CSS length, for `--logos-height`. */
+  height?: string | undefined;
+  layout?: 'stack' | 'row';
+  rowFrom?: 'sm' | 'md' | 'lg' | undefined;
+  kicker?: string;
+  note?: string;
+  link?: { label: string; href: string } | undefined;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  logos,
+  label,
+  grayscale = false,
+  height,
+  layout = 'stack',
+  rowFrom,
+  kicker,
+  note,
+  link,
+  class: className,
+  style,
+  ...rest
+} = Astro.props;
+const shown = logos.filter((logo) => logo.image || logo.name);
+const hasLink = Boolean(link?.label && link.href);
+const framed = Boolean(kicker || note || hasLink);
+const Wrap = framed ? 'div' : Fragment;
+const wrapProps = framed ? { class: 'logos-block' } : {};
+const listStyle = [height ? `--logos-height: ${height}` : '', style].filter(Boolean).join('; ');
+---
+
+{shown.length > 0 && (
+  <Wrap {...wrapProps}>
+    {kicker && <p class="logos__kicker font-eyebrow">{kicker}</p>}
+    <ul
+      {...rest}
+      class:list={['logos', grayscale && 'logos--grayscale', className]}
+      style={listStyle || undefined}
+      role="list"
+      aria-label={label || ui(locale, 'partners')}
+    >
+      {shown.map((logo) => (
+        <li class="logos__item">
+          <Logo
+            name={logo.name}
+            image={logo.image}
+            href={logo.href}
+            nameDisplay={logo.nameDisplay ?? 'hidden'}
+            layout={layout}
+            rowFrom={rowFrom}
+          />
+        </li>
+      ))}
+    </ul>
+    {note && <p class="logos__note font-caption">{note}</p>}
+    {hasLink && (
+      <p class="logos__link">
+        <a class="link" href={link!.href}>
+          {link!.label}
+        </a>
+      </p>
+    )}
+  </Wrap>
+)}

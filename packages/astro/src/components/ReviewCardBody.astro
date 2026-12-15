@@ -9,6 +9,7 @@ import type { HTMLAttributes } from 'astro/types';
 import type { Review } from '@getvitops/utils/reviews';
 import { safeHref } from '@getvitops/utils/url';
 import Icon from './Icon.astro';
+import { pageLocale, ui } from '../ui-strings.ts';
 
 export interface Props extends Omit<HTMLAttributes<'article'>, 'slot'> {
   review: Review;
@@ -16,6 +17,9 @@ export interface Props extends Omit<HTMLAttributes<'article'>, 'slot'> {
 }
 
 const { review, avatar, class: className, ...rest } = Astro.props;
+const locale = pageLocale(Astro);
+// English keeps the runtime's default date format, as before; a French page asks for French.
+const dateLocale = locale.toLowerCase().startsWith('fr') ? locale : undefined;
 
 const initials = review.author
   .split(/\s+/)
@@ -43,10 +47,14 @@ const hasHalf = review.rating - full >= 0.5;
     <div class="review__identity">
       <cite class="review__author">{review.author}</cite>
       <time class="review__date" datetime={review.publishedAt}>
-        {new Date(review.publishedAt).toLocaleDateString()}
+        {new Date(review.publishedAt).toLocaleDateString(dateLocale)}
       </time>
     </div>
-    <span class="review__stars" role="img" aria-label={`${review.rating} out of 5 stars`}>
+    <span
+      class="review__stars"
+      role="img"
+      aria-label={ui(locale, 'starsOutOf5', { rating: review.rating })}
+    >
       {Array.from({ length: 5 }, (_, i) => {
         const half = i === full && hasHalf;
         const empty = i >= full && !half;
@@ -64,13 +72,13 @@ const hasHalf = review.rating - full >= 0.5;
     // `nofollow`: the link is to a third party's page about the business itself, and
     // Google's guidance for duplicated review content is to not pass it endorsement.
     <a class="review__source link" href={sourceUrl} rel="nofollow noopener noreferrer">
-      View on Google
-      <span class="sr-only"> (review by {review.author})</span>
+      {ui(locale, 'viewOnGoogle')}
+      <span class="sr-only">{ui(locale, 'reviewBy', { author: review.author })}</span>
     </a>
   )}
   {review.reply && (
     <footer class="review__reply">
-      <p class="review__reply-author">Response from the owner</p>
+      <p class="review__reply-author">{ui(locale, 'ownerResponse')}</p>
       <p>{review.reply.text}</p>
     </footer>
   )}

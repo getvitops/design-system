@@ -1,0 +1,103 @@
+---
+/**
+ * `<SplitLink label="Services" href="/services" items={[{ label: 'Lawn care', href: '/services/lawn' }]} />`
+ *
+ * A split link on the framework's `.split-link` pattern: the text is a real link (to a landing page,
+ * a table of contents), and the caret beside it opens a dropdown of related links. Pass `items` for
+ * a list of links, or slot your own panel content.
+ *
+ * No JS. The caret is a native `popovertarget` toggle for a `popover="auto"` panel placed with
+ * anchor positioning, so it opens on click, Enter or Space, Escape closes it and returns focus to
+ * the caret, a click outside closes it, and the panel follows the caret in the tab order (Tab
+ * enters it, Shift+Tab returns). `deferred.js` adds one thing: tabbing out of the whole group
+ * closes the panel, as a menu would.
+ *
+ * `area` sets `position-area` (logical keywords, default `block-end span-inline-end`).
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+
+export interface SplitLinkItem {
+  label: string;
+  href: string;
+  /** Marks the current page (`aria-current="page"`). */
+  current?: boolean;
+}
+
+export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
+  label: string;
+  href: string;
+  items?: SplitLinkItem[];
+  /** The panel's id. Derived from `label` and `href` when omitted; set it when two share both. */
+  panelId?: string;
+  /** Accessible name of the caret. Default "More in {label}". */
+  toggleLabel?: string;
+  /** A `position-area` value for the panel. */
+  area?: string;
+  /** Marks the link itself as the current page. */
+  current?: boolean;
+  class?: string;
+  style?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  label,
+  href,
+  items = [],
+  panelId,
+  toggleLabel,
+  area,
+  current = false,
+  class: className,
+  style,
+  ...rest
+} = Astro.props;
+
+/** A short, stable id from the text: the same call renders the same id on every request. */
+function hashId(input: string): string {
+  let h = 5381;
+  for (let i = 0; i < input.length; i += 1) h = ((h << 5) + h + input.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+const id = panelId ?? `split-link-${hashId(`${label}\u0000${href}`)}`;
+const anchor = `--${id}`;
+const links = items.filter((item) => item.label && item.href);
+const rootStyle =
+  [`anchor-name: ${anchor}`, area && `--split-link-area: ${area}`, style]
+    .filter(Boolean)
+    .join('; ') || undefined;
+---
+
+<div {...rest} class:list={['split-link', className]} style={rootStyle}>
+  <a class="split-link__link" href={href} aria-current={current ? 'page' : undefined}>
+    {label}
+  </a>
+  <button
+    type="button"
+    class="split-link__toggle"
+    popovertarget={id}
+    aria-label={toggleLabel ?? ui(locale, 'moreNamed', { label })}
+  >
+    <span class="split-link__caret" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="1em" height="1em" fill="none">
+        <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+      </svg>
+    </span>
+  </button>
+  <div id={id} popover="auto" class="split-link__panel" style={`position-anchor: ${anchor}`}>
+    {links.length > 0 && (
+      <ul class="navlist" role="list">
+        {links.map((item) => (
+          <li>
+            <a href={item.href} aria-current={item.current ? 'page' : undefined}>
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+    <slot />
+  </div>
+</div>

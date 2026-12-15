@@ -11,6 +11,7 @@
  * separated fields every block saved before the repeater existed carries; they are
  * still read when there are no `slides`, so existing content keeps rendering.
  */
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import Carousel from '@getvitops/astro/components/Carousel.astro';
 import { getImage } from 'astro:assets';
 import { parseRatio, resolveImageOrigin, transformBlockImage, warnImageFallback } from './image.ts';
@@ -28,6 +29,7 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
+const locale = pageLocale(Astro);
 const fromRepeater = rows<{ src?: unknown; alt?: unknown }>(value.slides).flatMap((row) => {
   const src = safeHref(row.src);
   return src ? [{ src, alt: text(row.alt) }] : [];
@@ -76,7 +78,7 @@ import { rootAttrs } from './attrs.ts';
 
 {slides.length > 0 && (
   <Carousel
-    label={value.label || 'Carousel'}
+    label={value.label || ui(locale, 'carouselLabel')}
     autoplay={autoplay > 0 ? autoplay : undefined}
     loop={Boolean(value.loop)}
     aspect={value.aspect || '16 / 9'}

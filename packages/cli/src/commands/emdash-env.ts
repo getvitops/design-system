@@ -48,15 +48,16 @@ import {
   type CopyIO,
   type CopyResult,
 } from '@getvitops/utils/hosting';
-import { fail } from './shared.ts';
+import { environmentOrigin } from '@getvitops/utils/url';
+import { fail, loadConfig } from './shared.ts';
+import type { Args } from '../registry/flags.ts';
 
-function flagOf(argv: string[]) {
-  return (name: string): string | undefined => {
-    const i = argv.indexOf(`--${name}`);
-    if (i >= 0) return argv[i + 1];
-    return argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-  };
-}
+/** A flag's value, or undefined. */
+type FlagOf = (name: string) => string | undefined;
+const flagOf =
+  (a: Args): FlagOf =>
+  (name) =>
+    a.opt(name);
 
 const WRANGLER = 'wrangler.jsonc';
 
@@ -134,7 +135,7 @@ function syncMedia(bucket: string, suffix: 'dev' | 'stage'): void {
   console.log(`Synced ${bucket} → ${bucket}-${suffix}.`);
 }
 
-async function target(flag: ReturnType<typeof flagOf>) {
+async function target(flag: FlagOf) {
   const { database, bucket } = names();
   const kind = flag('target');
   if (kind !== 'stage' && kind !== 'dev' && kind !== 'rehearse')
@@ -172,8 +173,19 @@ async function target(flag: ReturnType<typeof flagOf>) {
   };
 }
 
-async function cmdDbCopy(argv: string[]) {
-  const flag = flagOf(argv);
+/**
+ * The public origin of the environment a copy lands in (`site.environments.<stage|dev>` in
+ * vitops.json), so the copied Site URL can be pointed at it. Undefined without a config or an
+ * address for that environment: the copy then deletes the setting rather than keep production's.
+ */
+async function targetOrigin(kind: 'stage' | 'dev' | 'rehearse'): Promise<string | undefined> {
+  if (kind === 'rehearse' || !existsSync('vitops.json')) return undefined;
+  const cfg = await loadConfig('vitops.json', kind);
+  return environmentOrigin(cfg.site.environments?.[kind]);
+}
+
+export async function cmdDbCopy(a: Args) {
+  const flag = flagOf(a);
   const t = await target(flag);
   let plan;
   try {
@@ -184,6 +196,7 @@ async function cmdDbCopy(argv: string[]) {
       targetReportedId: t.reported,
       prodId: t.prodId,
       kind: t.kind,
+      targetOrigin: await targetOrigin(t.kind),
     });
   } catch (e) {
     return fail((e as Error).message);
@@ -191,7 +204,13 @@ async function cmdDbCopy(argv: string[]) {
   console.log(
     `OK to copy ${plan.source} → ${plan.target}${plan.wipeTarget ? ' (target is wiped first)' : ''}.`,
   );
-  if (argv.includes('--dry')) {
+  if (plan.siteUrl !== undefined)
+    console.log(
+      plan.siteUrl
+        ? `  The copied Site URL will point at ${plan.siteUrl}, so sign-in links stay on ${plan.target}'s site.`
+        : `  The copied Site URL will be removed (no site.environments.${t.kind} address in vitops.json), so sign-in links use the address each request arrives on.`,
+    );
+  if (a.flag('dry')) {
     console.log('--dry: nothing written.');
     return;
   }
@@ -201,8 +220,8 @@ async function cmdDbCopy(argv: string[]) {
 }
 
 /** Dump a database to a directory — taken before any reset, so a forced sync is recoverable. */
-async function cmdDbSnapshot(argv: string[]) {
-  const flag = flagOf(argv);
+export async function cmdDbSnapshot(a: Args) {
+  const flag = flagOf(a);
   const out = flag('out');
   if (!out) fail('give --out <directory>.');
   const { database } = names();
@@ -220,16 +239,16 @@ function whichName(database: string, which: 'dev' | 'stage'): string {
   return which === 'stage' ? stageDatabaseName(database) : devDatabaseName(database);
 }
 
-function targetEnv(argv: string[]): 'dev' | 'stage' {
-  const t = flagOf(argv)('target') ?? 'dev';
+function targetEnv(a: Args): 'dev' | 'stage' {
+  const t = a.opt('target') ?? 'dev';
   if (t !== 'dev' && t !== 'stage') fail('--target must be stage or dev.');
   return t as 'dev' | 'stage';
 }
 
 /** Whether a sync may overwrite dev. Exits non-zero, writing nothing, when it may not. */
-async function cmdDbGuardDev(argv: string[]) {
+export async function cmdDbGuardDev(a: Args) {
   const { database } = names();
-  const dev = whichName(database, targetEnv(argv));
+  const dev = whichName(database, targetEnv(a));
   const marker = (await rows<{ marker: string | null }>(dev, MARKER_QUERY))?.[0]?.marker ?? null;
   let changed: Array<{ collection: string; n: number }> = [];
   if (marker) {
@@ -245,14 +264,14 @@ async function cmdDbGuardDev(argv: string[]) {
         )) ?? [];
     }
   }
-  const decision = evaluateGuard({ marker, changed, force: argv.includes('--force') });
+  const decision = evaluateGuard({ marker, changed, force: a.flag('force') });
   if (!decision.allow) fail(decision.reason);
   console.log(decision.note ?? 'Dev content is unchanged since the last sync.');
 }
 
-async function cmdDbMarkSynced(argv: string[]) {
+export async function cmdDbMarkSynced(a: Args) {
   const { database } = names();
-  const dev = whichName(database, targetEnv(argv));
+  const dev = whichName(database, targetEnv(a));
   const file = join(mkdtempSync(join(tmpdir(), 'vitops-marker-')), 'marker.sql');
   writeFileSync(file, `${MARKER_WRITE_SQL}\n`);
   const res = await realExec('npx', [
@@ -268,9 +287,9 @@ async function cmdDbMarkSynced(argv: string[]) {
 }
 
 /** Create or delete the throwaway database a promotion rehearses on. Delete only matches that exact name. */
-async function cmdDbRehearsal(argv: string[]) {
-  const [action, ...rest] = argv;
-  const flag = flagOf(rest);
+export async function cmdDbRehearsal(a: Args) {
+  const action = a.positionals[0];
+  const flag = flagOf(a);
   const id = flag('id');
   if (!id) fail('give --id <run id>.');
   const { database } = names();
@@ -299,8 +318,8 @@ async function cmdDbRehearsal(argv: string[]) {
 }
 
 /** Write a wrangler config whose DB binding points at another database, for `emdash migrate`. */
-async function cmdDbRewriteConfig(argv: string[]) {
-  const flag = flagOf(argv);
+export async function cmdDbRewriteConfig(a: Args) {
+  const flag = flagOf(a);
   const input = flag('in') ?? 'dist/server/wrangler.json';
   const out = flag('out');
   const id = flag('id');
@@ -323,8 +342,8 @@ async function cmdDbRewriteConfig(argv: string[]) {
  * `vitops emdash wrangler --env stage` — write `dist/server/wrangler.stage.json`, the adapter's
  * generated config re-pointed at the stage worker, database and bucket. See `stageWranglerConfig`.
  */
-export async function cmdEmdashWrangler(argv: string[]) {
-  const flag = flagOf(argv);
+export async function cmdEmdashWrangler(a: Args) {
+  const flag = flagOf(a);
   const env = flag('env') ?? 'stage';
   if (env !== 'stage') fail('--env must be stage (production deploys the generated config as is).');
   const input = flag('in') ?? 'dist/server/wrangler.json';
@@ -340,7 +359,7 @@ export async function cmdEmdashWrangler(argv: string[]) {
   const id = process.env.STAGE_D1_ID ?? (stageName ? await d1Id(stageName) : undefined);
   if (!id)
     fail(
-      'no stage database found. Run `vitops setup stage` first (or set STAGE_D1_ID). ' +
+      'no stage database found. Run `vitops stage setup` first (or set STAGE_D1_ID). ' +
         'Refusing to continue: without it the stage worker could bind the production database.',
     );
   try {
@@ -349,29 +368,6 @@ export async function cmdEmdashWrangler(argv: string[]) {
     console.log(`Wrote ${out}\n  name: ${cfg.name}\n  routes: ${JSON.stringify(cfg.routes ?? [])}`);
   } catch (e) {
     fail((e as Error).message);
-  }
-}
-
-export async function cmdEmdashDb(argv: string[]) {
-  const [sub, ...rest] = argv;
-  switch (sub) {
-    case 'copy':
-      return cmdDbCopy(rest);
-    case 'snapshot':
-      return cmdDbSnapshot(rest);
-    case 'guard-dev':
-    case 'guard-stage':
-      return cmdDbGuardDev(sub === 'guard-stage' ? ['--target', 'stage', ...rest] : rest);
-    case 'mark-synced':
-      return cmdDbMarkSynced(rest);
-    case 'rehearsal':
-      return cmdDbRehearsal(rest);
-    case 'rewrite-config':
-      return cmdDbRewriteConfig(rest);
-    default:
-      fail(
-        `unknown "emdash db" subcommand "${sub ?? ''}" (expected: copy | snapshot | guard-dev | mark-synced | rehearsal | rewrite-config).`,
-      );
   }
 }
 
@@ -402,8 +398,8 @@ async function load(
   return { schema: got.value, ...(bt.ok ? { blockTypes: bt.value } : {}) };
 }
 
-async function cmdSchemaExport(argv: string[]) {
-  const flag = flagOf(argv);
+export async function cmdSchemaExport(a: Args) {
+  const flag = flagOf(a);
   const url = flag('url');
   const out = flag('out');
   if (!url || !out) fail('give --url <site> and --out <file>.');
@@ -420,8 +416,8 @@ async function cmdSchemaExport(argv: string[]) {
   );
 }
 
-async function cmdSchemaDiffOrApply(mode: 'diff' | 'apply', argv: string[]) {
-  const flag = flagOf(argv);
+export async function cmdSchemaDiffOrApply(mode: 'diff' | 'apply', args: Args) {
+  const flag = flagOf(args);
   const from = flag('from');
   const to = flag('to');
   if (!from || !to) fail('give --from <site URL or saved export> and --to <site URL>.');
@@ -433,16 +429,16 @@ async function cmdSchemaDiffOrApply(mode: 'diff' | 'apply', argv: string[]) {
     ...(b.blockTypes ? { toBlockTypes: b.blockTypes } : {}),
   });
 
-  if (argv.includes('--json')) console.log(JSON.stringify(plan, null, 2));
-  else if (argv.includes('--markdown')) console.log(formatPlanMarkdown(plan));
+  if (args.flag('json')) console.log(JSON.stringify(plan, null, 2));
+  else if (args.flag('markdown')) console.log(formatPlanMarkdown(plan));
   else console.log(formatPlan(plan));
 
   if (mode === 'diff') {
-    if (argv.includes('--check') && hasDrift(plan)) process.exit(1);
+    if (args.flag('check') && hasDrift(plan)) process.exit(1);
     return;
   }
   if (!hasChanges(plan)) return;
-  if (argv.includes('--dry')) {
+  if (args.flag('dry')) {
     console.log('\n--dry: nothing applied.');
     return;
   }
@@ -453,18 +449,5 @@ async function cmdSchemaDiffOrApply(mode: 'diff' | 'apply', argv: string[]) {
     fail(
       `stopped at a failed step: ${failed.message}. Nothing after it was applied; re-run to re-diff and continue.`,
     );
-  }
-}
-
-export async function cmdEmdashSchema(argv: string[]) {
-  const [sub, ...rest] = argv;
-  switch (sub) {
-    case 'diff':
-    case 'apply':
-      return cmdSchemaDiffOrApply(sub, rest);
-    case 'export':
-      return cmdSchemaExport(rest);
-    default:
-      fail(`unknown "emdash schema" subcommand "${sub ?? ''}" (expected: diff | apply | export).`);
   }
 }

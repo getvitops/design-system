@@ -57,6 +57,21 @@ describe('<ContactForm />', () => {
     expect(html).not.toContain('name="email"');
   });
 
+  it('draws a choice group as tags when its row asks, with the same inputs', async () => {
+    const html = await render({
+      fields: [
+        { label: 'Topics', type: 'checkboxes', options: 'Web\nSEO', look: 'tags' },
+        { label: 'Budget', type: 'radio', options: 'Small\nLarge', look: 'tags', required: true },
+      ],
+    });
+    expect(html).toContain('<fieldset class="form-group tag-select"');
+    expect(html).toMatch(
+      /<label class="tag-select__option"><input type="checkbox" name="topics" value="Web"/,
+    );
+    expect(html).toMatch(/<input type="radio" name="budget" value="Small" required/);
+    expect(html).not.toContain('custom-check__box');
+  });
+
   it('carries a honeypot the route recognises, hidden from assistive tech and the tab order', async () => {
     const html = await render();
     expect(html).toMatch(/<input[^>]*name="website"[^>]*tabindex="-1"/);

@@ -9,6 +9,8 @@
  * than "does this engine support `::scroll-button()`". See `readFeatures`.
  */
 
+import { message } from './i18n.js';
+
 /** Which of the stylesheet's branches are live for this element. */
 export interface CarouselFeatures {
   /**
@@ -149,8 +151,12 @@ export function twinIndex(childIndex: number, realCount: number): number {
  * `slideLabel(2, 12, 'Image')` → `'Image 3 of 12'`, which is what `WCGallery` uses
  * rather than duplicating this string.
  */
-export function slideLabel(index: number, total: number, noun = 'Slide'): string {
-  return `${noun} ${index + 1} of ${total}`;
+export function slideLabel(index: number, total: number, noun?: string, lang = 'en'): string {
+  return message(lang, 'carousel.itemOf', {
+    noun: noun ?? message(lang, 'carousel.slide'),
+    n: index + 1,
+    total,
+  });
 }
 
 /**

@@ -1,3 +1,4 @@
+import { langOf } from './utils/i18n.js';
 import { noChange } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import { clampPair, fillStops, outputText } from './utils/range.js';
@@ -105,7 +106,9 @@ export class WCRange extends BaseElement {
   #sync(): void {
     const values = this.#values();
     if (this.#output) {
-      this.#output.textContent = outputText(values, (n) => new Intl.NumberFormat().format(n));
+      this.#output.textContent = outputText(values, (n) =>
+        new Intl.NumberFormat(langOf(this)).format(n),
+      );
     }
     if (this.#inputs.length === 2 && this.#track) {
       const first = this.#inputs[0]!;

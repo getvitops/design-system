@@ -1,4 +1,5 @@
 ---
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import BlockImage from './BlockImage.astro';
 import { resolveBlockValue, safeHref } from './value.ts';
 
@@ -13,16 +14,35 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
-const { beforeAlt = '', beforeLabel = 'Before', afterAlt = '', afterLabel = 'After' } = value;
+const locale = pageLocale(Astro);
+const { beforeAlt = '', afterAlt = '' } = value;
+// `||`, not destructuring defaults: a cleared field is '', which a default would keep, and the
+// labels are the no-JS switch's only text.
+const beforeLabel = value.beforeLabel || ui(locale, 'before');
+const afterLabel = value.afterLabel || ui(locale, 'after');
 // A `javascript:`/`data:` src is dropped, so the block renders nothing rather than that image.
 const before = safeHref(value.before);
 const after = safeHref(value.after);
 import { rootAttrs } from './attrs.ts';
+// Each instance needs its own radio group, or two comparisons on one page would share one
+// checked state. Nothing refers to the name, so it need not be stable across renders.
+const group = `image-compare-${crypto.randomUUID().slice(0, 8)}`;
 ---
 
 {before && after && (
   <wc-image-compare {...rootAttrs(value)} before-label={beforeLabel} after-label={afterLabel}>
     <BlockImage slot="before" src={before} alt={beforeAlt} ratio={value.ratio} loading="lazy" />
     <BlockImage slot="after" src={after} alt={afterAlt} ratio={value.ratio} loading="lazy" />
+    {/* The no-JS switch (`splitter.css`). Unslotted, so the upgraded element never renders it. */}
+    <div class="image-compare__switch" role="radiogroup" aria-label={ui(locale, 'compareShow')}>
+      <label>
+        <input type="radio" name={group} value="before" checked />
+        {beforeLabel}
+      </label>
+      <label>
+        <input type="radio" name={group} value="after" />
+        {afterLabel}
+      </label>
+    </div>
   </wc-image-compare>
 )}

@@ -4,6 +4,8 @@
  * shown now, and how long is left on a countdown that was paused.
  */
 
+import { message as i18nMessage } from './i18n.js';
+
 /** The tones the stylesheet has a rule for. Each is a role every generated config defines. */
 export const TONES = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
 export type NotificationTone = (typeof TONES)[number];
@@ -33,12 +35,14 @@ export interface Announceable {
  * notification offers actions besides Close, say so, because the text alone would hide that they
  * exist.
  */
-export function announcementText({ title, message, actions }: Announceable): string {
+export function announcementText({ title, message, actions }: Announceable, lang = 'en'): string {
   const text = [title, message]
     .map((part) => part?.trim())
     .filter(Boolean)
     .join('. ');
-  return actions && actions.length > 0 ? `${text}. Actions available` : text;
+  return actions && actions.length > 0
+    ? i18nMessage(lang, 'notifications.actions', { text })
+    : text;
 }
 
 /**

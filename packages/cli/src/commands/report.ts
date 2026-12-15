@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { parse } from '../args.ts';
+import type { Args } from '../registry/flags.ts';
 import {
   REPORT_PACKAGES,
   REPORT_REPO,
@@ -102,21 +102,7 @@ async function confirm(question: string): Promise<boolean> {
   }
 }
 
-export async function cmdReport(argv: string[]) {
-  const a = parse(argv, {
-    type: { type: 'string' },
-    title: { type: 'string' },
-    'body-file': { type: 'string' },
-    package: { type: 'string' },
-    format: { type: 'string' },
-    platform: { type: 'string' },
-    input: { type: 'string', short: 'i', default: 'vitops.json' },
-    search: { type: 'boolean', default: false },
-    submit: { type: 'boolean', default: false },
-    yes: { type: 'boolean', default: false },
-    'reported-by': { type: 'string' },
-  });
-
+export async function cmdReport(a: Args) {
   const type = a.opt('type') as ReportType | undefined;
   if (!type || !REPORT_TYPES.includes(type))
     fail(`report: --type must be ${REPORT_TYPES.join(' | ')}`);

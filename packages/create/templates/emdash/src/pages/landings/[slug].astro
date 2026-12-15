@@ -1,6 +1,6 @@
 ---
 import { Blocks, defineBlockComponents } from 'emdash/ui';
-import { blockTypeComponents, loadEntryPage } from '@getvitops/emdash/astro';
+import { blockTypeComponents, entryDescription, loadEntryPage } from '@getvitops/emdash/astro';
 import Layout from '../../layouts/Layout.astro';
 
 // Landing pages composed from sections. Each entry's `layout` field is a list of `vitops_section`
@@ -8,7 +8,7 @@ import Layout from '../../layouts/Layout.astro';
 // editor builds a whole page in the admin without a template per page.
 //
 // Rendered on demand and cached like `pages`: an entry is served at /landings/<slug>, and a publish
-// purges it (see .agents/skills/emdash-content-and-deploys). `loadEntryPage` queries, tags the response
+// purges it (see .agents/skills/vitops-emdash-content-and-deploys). `loadEntryPage` queries, tags the response
 // with the cache hint (so a publish purges this page, and a missing entry's cached 404) and rewrites a
 // slug with no entry to the 404 page, in that order.
 const loaded = await loadEntryPage(Astro, 'landings', Astro.params.slug);
@@ -22,7 +22,7 @@ const title = page.data.title as string | undefined;
 const components = defineBlockComponents(blockTypeComponents as never);
 ---
 
-<Layout title={title}>
+<Layout title={title} description={entryDescription(page.data)}>
   <h1 class="centered">{title}</h1>
   <Blocks value={page.data.layout as never} components={components} />
 </Layout>

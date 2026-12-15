@@ -20,6 +20,7 @@
  * `<use href="…#icon-<name>">` markup `ActionLink` uses). It is decorative (`aria-hidden`): the
  * title carries the meaning.
  */
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import Cards from '@getvitops/astro/components/Cards.astro';
 import Subgrid from '@getvitops/astro/components/Subgrid.astro';
 import BlockImage from './BlockImage.astro';
@@ -54,6 +55,7 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
+const locale = pageLocale(Astro);
 const { spriteBase = '/vitops' } = Astro.props as Props;
 const sprite = `${spriteBase}/icons.svg`;
 // A semantic icon name, as the sprite's `icon-<name>` alias; anything else is dropped, not rendered.
@@ -75,7 +77,7 @@ const cards = rows<Record<string, unknown>>(value.cards)
     imageAlt: text(row.imageAlt),
     imageRatio: row.imageRatio,
     href: safeHref(row.href),
-    linkLabel: text(row.linkLabel) || 'Read more',
+    linkLabel: text(row.linkLabel) || ui(locale, 'readMore'),
     tags: lines(row.tags),
     checklist: lines(row.checklist),
     ctaLabel: text(row.ctaLabel),

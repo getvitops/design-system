@@ -18,13 +18,33 @@ import type {
 /** What each provider needs on every list, as one table rather than a hand-written `if` each. */
 export const PROVIDER_REQUIREMENTS: Record<
   CampaignProvider,
-  { listKey: 'zohoCampaigns' | 'sendfox'; credentialHint: string }
+  {
+    /** The per-list id slot, when the provider has one (`zoho-contacts` has no list ids). */
+    listKey?: 'zohoCampaigns' | 'sendfox' | 'googleContacts' | 'microsoft365';
+    /** The provider-level block that must exist beside `lists`, when there is one. */
+    block?: 'zohoCampaigns' | 'microsoft365' | 'zohoContacts';
+    credentialHint: string;
+  }
 > = {
   'zoho-campaigns': {
     listKey: 'zohoCampaigns',
+    block: 'zohoCampaigns',
     credentialHint: 'No Zoho Campaigns OAuth credentials configured.',
   },
   sendfox: { listKey: 'sendfox', credentialHint: 'No SendFox access token configured.' },
+  'google-contacts': {
+    listKey: 'googleContacts',
+    credentialHint: 'No Google Contacts OAuth credentials configured.',
+  },
+  'microsoft-365': {
+    listKey: 'microsoft365',
+    block: 'microsoft365',
+    credentialHint: 'No Microsoft 365 app credentials configured.',
+  },
+  'zoho-contacts': {
+    block: 'zohoContacts',
+    credentialHint: 'No Zoho Contacts OAuth credentials configured.',
+  },
 };
 
 const DECLINED = new Set(['', '0', 'false', 'off', 'no', 'n']);
@@ -56,9 +76,9 @@ export function planCampaigns(
   if (config.enabled === false) return off('`campaigns.enabled` is false.', config.provider);
 
   const requirement = PROVIDER_REQUIREMENTS[config.provider];
-  if (config.provider === 'zoho-campaigns' && !config.zohoCampaigns)
+  if (requirement.block && !config[requirement.block])
     return off(
-      '`campaigns.provider` is "zoho-campaigns" but `campaigns.zohoCampaigns` is missing.',
+      `\`campaigns.provider\` is "${config.provider}" but \`campaigns.${requirement.block}\` is missing.`,
       config.provider,
     );
 

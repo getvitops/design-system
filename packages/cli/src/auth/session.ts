@@ -2,7 +2,8 @@
  * The Cloudflare credential for a run: one agency bootstrap token in, a short-lived all-scopes
  * session token out.
  *
- * `VITOPS_CF_BOOTSTRAP_TOKEN` is a token whose only permission is "API Tokens: Edit". Each run
+ * `VITOPS_CF_BOOTSTRAP_TOKEN` is a token whose only permission is "API Tokens: Edit", either
+ * user-owned or account-owned (the latter needs `CLOUDFLARE_ACCOUNT_ID`; see `cf-token.ts`). Each run
  * mints from it a one-hour session token covering everything onboarding touches, publishes it to
  * `CLOUDFLARE_API_TOKEN` (so `wrangler` and every forwarded subcommand pick it up without a
  * `wrangler login`), and revokes it when the run ends. If the process dies first, the expiry is
@@ -56,7 +57,7 @@ export async function openCloudflareSession(
   const boot = env['VITOPS_CF_BOOTSTRAP_TOKEN'] || undefined;
   const existing = env['CLOUDFLARE_API_TOKEN'] || undefined;
 
-  // `setup all` mints once and its child steps inherit that token: they must not mint again.
+  // `vitops setup` mints once and its child steps inherit that token: they must not mint again.
   if (!boot || env[SESSION_ACTIVE])
     return existing
       ? {
@@ -72,15 +73,16 @@ export async function openCloudflareSession(
   if (!acct.ok) throw new Error(`Cloudflare account: ${acct.message}`);
   const accountId = acct.accountId!;
 
-  const groups = await listPermissionGroups(boot, fetchImpl);
-  if (!groups.ok)
-    throw new Error(`reading permission groups: ${groups.message} (is this the bootstrap token?)`);
+  const groups = await listPermissionGroups(boot, fetchImpl, { accountId });
+  if (!groups.ok || !groups.bootstrap)
+    throw new Error(`reading permission groups: ${groups.message}`);
+  const minter = groups.bootstrap;
   const plan = planToken('session', { accountId, zoneIds: 'all', groups: groups.groups });
   if (plan.policies.length === 0)
     throw new Error('none of the permissions a session token needs are available to this account');
 
   const minted = await mintToken(
-    boot,
+    minter,
     {
       name: `vitops session ${new Date((deps.now ?? Date.now)()).toISOString().slice(0, 16)}Z`,
       policies: plan.policies,
@@ -114,7 +116,7 @@ export async function openCloudflareSession(
       else env['CLOUDFLARE_API_TOKEN'] = previous.token;
       if (previous.account === undefined) delete env['CLOUDFLARE_ACCOUNT_ID'];
       else env['CLOUDFLARE_ACCOUNT_ID'] = previous.account;
-      const r = await revokeToken(boot, token.id, fetchImpl);
+      const r = await revokeToken(minter, token.id, fetchImpl);
       if (!r.ok)
         console.error(`! could not revoke the session token (${r.message}); it expires in an hour`);
     },
@@ -172,7 +174,7 @@ export async function withCloudflareSession<T>(
  * Narrower than the session token and with no expiry, because CI keeps it. Its zone-scoped
  * permissions are pinned to the zones the site's hostnames resolve to *right now*: when the
  * client's zone is not in the account yet there is nothing to pin, those permissions are left off
- * and reported in `deferredScopes`, and `vitops setup hosting --refresh-token` mints the full set
+ * and reported in `deferredScopes`, and `vitops hosting setup --refresh-token` mints the full set
  * once the zone exists. A deploy to `workers.dev` needs none of them.
  */
 export async function mintCiToken(opts: {
@@ -187,8 +189,9 @@ export async function mintCiToken(opts: {
   const boot = bootstrapToken();
   if (!boot) return { ok: false, message: 'VITOPS_CF_BOOTSTRAP_TOKEN is not set' };
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const groups = await listPermissionGroups(boot, fetchImpl);
-  if (!groups.ok) return { ok: false, message: `reading permission groups: ${groups.message}` };
+  const groups = await listPermissionGroups(boot, fetchImpl, { accountId: opts.accountId });
+  if (!groups.ok || !groups.bootstrap)
+    return { ok: false, message: `reading permission groups: ${groups.message}` };
 
   const zoneIds = new Set<string>();
   for (const host of opts.hosts.filter((h) => !h.endsWith('.workers.dev'))) {
@@ -201,7 +204,7 @@ export async function mintCiToken(opts: {
     groups: groups.groups,
   });
   const minted = await mintToken(
-    boot,
+    groups.bootstrap,
     {
       name: `vitops ci ${new Date((opts.now ?? Date.now)()).toISOString().slice(0, 10)}`,
       policies: plan.policies,

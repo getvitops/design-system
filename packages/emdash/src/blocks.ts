@@ -43,6 +43,8 @@ export type PortableTextBlockDef = Omit<PortableTextBlockConfig, 'fields'> & {
 
 /** Route that fills every tone select with the site's own roles — see `index.ts`. */
 export const TONES_ROUTE = 'tones/list';
+/** Route that lists the site's palette hues and steps for the `color` select — see `tones-route.ts`. */
+export const PALETTE_ROUTE = 'palette/list';
 /** Lists each colour role twice: tinted (`role`) and filled (`role:solid`), for every block's `theme`. */
 export const THEMES_ROUTE = 'themes/list';
 
@@ -60,6 +62,22 @@ export const STATIC_TONE_OPTIONS = [
 ];
 
 /**
+ * The palette escape hatch as a select of the site's own hues (WS3: no free-text colour names).
+ * The static option is only `None`: EmDash falls back to it when the route fails, and a value saved
+ * from the old text field still renders, because the renderer reads the stored string.
+ */
+function paletteField(label: string): BlockKitFieldDef {
+  return {
+    type: 'select',
+    action_id: 'color',
+    label,
+    initial_value: '',
+    options: [{ label: 'None', value: '' }],
+    optionsRoute: PALETTE_ROUTE,
+  } as BlockKitFieldDef;
+}
+
+/**
  * The shared tone pair (UPSTREAM 21; resolution lives in `astro/blocks/tone.ts`): a `tone`
  * select that offers the site's roles, and a `color` escape hatch naming a palette hue.
  * Spread into any block that colours something.
@@ -74,11 +92,7 @@ function toneFields(): BlockKitFieldDef[] {
       options: STATIC_TONE_OPTIONS,
       optionsRoute: TONES_ROUTE,
     } as BlockKitFieldDef,
-    {
-      type: 'text_input',
-      action_id: 'color',
-      label: 'Palette colour instead of a tone (e.g. amber or amber-300)',
-    },
+    paletteField('Palette colour instead of a tone'),
   ];
 }
 
@@ -143,7 +157,8 @@ export function commonFields(): BlockKitFieldDef[] {
     {
       type: 'text_input',
       action_id: 'style',
-      label: 'CSS custom properties, e.g. --p-card: 2rem; --tone-bg: #fee',
+      label:
+        'CSS variables the design system defines (vitops docs tokens), e.g. --p-card: 2rem; --tone-bg: var(--color-bg-surface-muted)',
     },
   ];
 }
@@ -266,12 +281,9 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         placeholder: '16:9',
       },
       { type: 'text_input', action_id: 'beforeAlt', label: 'Before alt text' },
-      {
-        type: 'text_input',
-        action_id: 'beforeLabel',
-        label: 'Before label',
-        initial_value: 'Before',
-      },
+      // No `initial_value`: an empty label falls back to the site locale's word (ui('before')),
+      // where a pre-filled English default would be saved into every French site's block.
+      { type: 'text_input', action_id: 'beforeLabel', label: 'Before label (default: Before)' },
       {
         type: 'media_picker',
         action_id: 'after',
@@ -279,7 +291,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         mime_type_filter: 'image/',
       },
       { type: 'text_input', action_id: 'afterAlt', label: 'After alt text' },
-      { type: 'text_input', action_id: 'afterLabel', label: 'After label', initial_value: 'After' },
+      { type: 'text_input', action_id: 'afterLabel', label: 'After label (default: After)' },
     ],
   },
   {
@@ -289,7 +301,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     placeholder: 'Text with a copy-to-clipboard button',
     fields: [
       { type: 'text_input', action_id: 'text', label: 'Text to copy', multiline: true },
-      { type: 'text_input', action_id: 'label', label: 'Button label', initial_value: 'Copy' },
+      { type: 'text_input', action_id: 'label', label: 'Button label (default: Copy)' },
       {
         type: 'select',
         action_id: 'display',
@@ -371,8 +383,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'label',
-        label: 'Accessible name',
-        initial_value: 'Carousel',
+        label: 'Accessible name (default: Carousel)',
       },
       {
         type: 'number_input',
@@ -403,8 +414,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'label',
-        label: 'Accessible name',
-        initial_value: 'Gallery',
+        label: 'Accessible name (default: Gallery)',
       },
       {
         type: 'repeater',
@@ -483,8 +493,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           {
             type: 'text_input',
             action_id: 'linkLabel',
-            label: 'Link text',
-            initial_value: 'Read more',
+            label: 'Link text (default: Read more)',
           },
           {
             type: 'text_input',
@@ -851,8 +860,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           {
             type: 'text_input',
             action_id: 'linkLabel',
-            label: 'Link text',
-            initial_value: 'Learn more',
+            label: 'Link text (default: Learn more)',
           },
         ],
       },
@@ -958,8 +966,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'label',
-        label: 'Accessible name',
-        initial_value: 'Partners',
+        label: 'Accessible name (default: Partners)',
       },
       { type: 'text_input', action_id: 'kicker', label: 'Line above the row (optional)' },
       { type: 'text_input', action_id: 'note', label: 'Closing note under the row (optional)' },
@@ -1034,8 +1041,8 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
   },
   {
     type: 'vitops_steps',
-    label: 'Steps',
-    placeholder: 'A numbered sequence joined by a connector line',
+    label: 'Steps or timeline',
+    placeholder: 'A numbered sequence, or a dated timeline, joined by a connector line',
     category: 'Sections',
     fields: [
       {
@@ -1045,6 +1052,11 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         item_label: 'step',
         min_items: 1,
         fields: [
+          {
+            type: 'text_input',
+            action_id: 'date',
+            label: 'Date (optional, shown above the title: 2019, March 2024)',
+          },
           { type: 'text_input', action_id: 'title', label: 'Title' },
           {
             type: 'text_input',
@@ -1074,6 +1086,16 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Plain', value: 'plain' },
           { label: 'Each step in a card', value: 'cards' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'marker',
+        label: 'Marker',
+        initial_value: 'number',
+        options: [
+          { label: 'Numbers', value: 'number' },
+          { label: 'Dots (a timeline: give each step a date)', value: 'dot' },
         ],
       },
       {
@@ -1205,6 +1227,28 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         label: 'Count up when scrolled into view',
         initial_value: true,
       },
+      {
+        type: 'select',
+        action_id: 'figureSize',
+        label: 'Figure size',
+        initial_value: '',
+        options: [
+          { label: 'Display (default)', value: '' },
+          { label: 'Large', value: 'large' },
+          { label: 'Medium', value: 'medium' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'cardWidth',
+        label: 'Widest a single card may grow',
+        initial_value: '',
+        options: [
+          { label: 'Full width (default)', value: '' },
+          { label: 'Narrow', value: 'narrow' },
+          { label: 'Medium', value: 'medium' },
+        ],
+      },
       revealField(),
       ...toneFields(),
     ],
@@ -1235,6 +1279,28 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Message left, buttons right', value: 'start' },
           { label: 'Centered', value: 'center' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'measure',
+        label: 'Text width',
+        initial_value: '',
+        options: [
+          { label: 'Full width (default)', value: '' },
+          { label: 'Comfortable reading width', value: 'comfortable' },
+          { label: 'Narrow', value: 'narrow' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'titleSize',
+        label: 'Heading size',
+        initial_value: '',
+        options: [
+          { label: 'Title (default)', value: '' },
+          { label: 'Large', value: 'large' },
+          { label: 'Medium', value: 'medium' },
         ],
       },
       {
@@ -1305,6 +1371,11 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           },
           {
             type: 'text_input',
+            action_id: 'badge',
+            label: 'Badge above the plan name (optional, e.g. Most popular)',
+          },
+          {
+            type: 'text_input',
             action_id: 'features',
             label: 'Features (one per line)',
             multiline: true,
@@ -1318,6 +1389,107 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
             initial_value: false,
           },
         ],
+      },
+      levelField('3'),
+    ],
+  },
+  {
+    /**
+     * Options as columns, features as rows (plans, packages, "us vs them"). Block Kit has no grid
+     * input, so the columns are one text field (one heading per line) and each row is a repeater
+     * item with its values separated by `|`. EmDash's own table block covers a plain data table.
+     */
+    type: 'vitops_comparison',
+    label: 'Comparison table',
+    placeholder: 'Plans or options side by side, with yes/no per feature',
+    category: 'Sections',
+    fields: [
+      {
+        type: 'text_input',
+        action_id: 'columns',
+        label:
+          'Column headings, one per line: first the heading over the features (may be blank), then one per option',
+        multiline: true,
+      },
+      {
+        type: 'repeater',
+        action_id: 'rows',
+        label: 'Rows',
+        item_label: 'row',
+        min_items: 1,
+        fields: [
+          { type: 'text_input', action_id: 'label', label: 'Feature' },
+          {
+            type: 'text_input',
+            action_id: 'values',
+            label:
+              'One value per option, separated by | (yes, no, or any text: yes | no | Up to 5)',
+          },
+        ],
+      },
+      { type: 'text_input', action_id: 'caption', label: 'Caption under the table (optional)' },
+      {
+        type: 'number_input',
+        action_id: 'highlight',
+        label: 'Highlight option number (1 is the first option, 0 for none)',
+        initial_value: 0,
+        min: 0,
+      },
+      {
+        type: 'select',
+        action_id: 'look',
+        label: 'Look',
+        initial_value: 'plain',
+        options: [
+          { label: 'Lines between rows', value: 'plain' },
+          { label: 'Bordered', value: 'bordered' },
+          { label: 'Striped rows', value: 'striped' },
+        ],
+      },
+    ],
+  },
+  {
+    /**
+     * The newest entries of a collection as cards: a resources page, "latest news" on the home
+     * page. Rendered on demand like the rest of the page, and tagged with the collection's cache
+     * hint, so publishing a post refreshes every page that lists it.
+     */
+    type: 'vitops_posts',
+    label: 'Posts list',
+    placeholder: 'The newest posts as cards, optionally from one category',
+    category: 'Sections',
+    fields: [
+      {
+        type: 'text_input',
+        action_id: 'collection',
+        label: 'Collection (its slug, e.g. posts)',
+        initial_value: 'posts',
+      },
+      {
+        type: 'text_input',
+        action_id: 'category',
+        label: 'Only this category (its slug, optional)',
+      },
+      {
+        type: 'number_input',
+        action_id: 'limit',
+        label: 'How many posts (1 to 24)',
+        initial_value: 6,
+        min: 1,
+        max: 24,
+      },
+      {
+        type: 'select',
+        action_id: 'columns',
+        label: 'Columns when wide',
+        initial_value: '3',
+        options: ['1', '2', '3', '4'].map((n) => ({ label: n, value: n })),
+      },
+      {
+        type: 'toggle',
+        action_id: 'showCategory',
+        label: 'Show each post category above its title',
+        initial_value: true,
       },
       levelField('3'),
     ],
@@ -1407,14 +1579,23 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
             label: 'Choices (one per line; for "Choose one" and "Tick any number")',
             multiline: true,
           },
+          {
+            type: 'select',
+            action_id: 'look',
+            label: 'Show choices as (for "Choose one (buttons)" and "Tick any number")',
+            initial_value: 'boxes',
+            options: [
+              { label: 'Tick boxes', value: 'boxes' },
+              { label: 'Tags', value: 'tags' },
+            ],
+          },
         ],
       },
-      { type: 'text_input', action_id: 'submitLabel', label: 'Button text', initial_value: 'Send' },
+      { type: 'text_input', action_id: 'submitLabel', label: 'Button text (default: Send)' },
       {
         type: 'text_input',
         action_id: 'successMessage',
-        label: 'Message after sending',
-        initial_value: 'Thanks. Your message has been sent.',
+        label: 'Message after sending (default: Thanks. Your message has been sent.)',
       },
       { type: 'text_input', action_id: 'errorMessage', label: 'Message if sending fails' },
       {
@@ -1466,8 +1647,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'label',
-        label: 'Name for the group (read by screen readers)',
-        initial_value: 'Customer reviews',
+        label: 'Name for the group (read by screen readers) (default: Customer reviews)',
       },
       {
         type: 'text_input',
@@ -1576,8 +1756,18 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           { label: 'Vertical list', value: 'list' },
           { label: 'Inline row', value: 'inline' },
           { label: 'Columns (each top-level item with its sub-links)', value: 'columns' },
+          {
+            label: 'Sub-navigation bar (the heading as the section name, then its pages in a row)',
+            value: 'subnav',
+          },
           { label: 'Navbar (the header pattern, in the page)', value: 'sitenav' },
         ],
+      },
+      {
+        type: 'toggle',
+        action_id: 'lastAtEnd',
+        label: 'Sub-navigation bar: put the last link at the far end (a call to action)',
+        initial_value: false,
       },
       {
         type: 'select',
@@ -1590,7 +1780,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     ],
   },
   {
-    /** A row of static labels (`badge`) or editable/dismissable ones (`tag`). */
+    /** A row of static labels (`badge`), editable/dismissable ones (`tag`) or states (`status`). */
     type: 'vitops_badges',
     label: 'Badges',
     icon: 'tag',
@@ -1610,7 +1800,7 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
             options: STATIC_TONE_OPTIONS,
             optionsRoute: TONES_ROUTE,
           } as BlockKitFieldDef,
-          { type: 'text_input', action_id: 'color', label: 'Palette colour instead (e.g. amber)' },
+          paletteField('Palette colour instead'),
           {
             type: 'combobox',
             action_id: 'icon',
@@ -1629,6 +1819,10 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         options: [
           { label: 'Badge (static label)', value: 'badge' },
           { label: 'Tag', value: 'tag' },
+          {
+            label: 'Status (a coloured dot: the tone picks success, danger, warning or info)',
+            value: 'status',
+          },
         ],
       },
       ...toneFields(),
@@ -1636,9 +1830,76 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
   },
   {
     /**
+     * A link to a landing page with a caret that opens a dropdown of related links (`split-link`).
+     * The link and the caret are separate controls, so the landing page stays one click away.
+     */
+    type: 'vitops_splitLink',
+    label: 'Split link',
+    icon: 'link',
+    placeholder: 'A link with a dropdown of related links',
+    fields: [
+      { type: 'text_input', action_id: 'label', label: 'Link text' },
+      { type: 'text_input', action_id: 'href', label: 'Link URL (the landing page)' },
+      {
+        type: 'repeater',
+        action_id: 'items',
+        label: 'Dropdown links',
+        fields: [
+          { type: 'text_input', action_id: 'label', label: 'Label' },
+          { type: 'text_input', action_id: 'href', label: 'URL' },
+        ],
+      } as BlockKitFieldDef,
+      {
+        type: 'text_input',
+        action_id: 'toggleLabel',
+        label: 'Name of the dropdown button for screen readers (default: More in <link text>)',
+      },
+    ],
+  },
+  {
+    /**
+     * A button that opens a modal (`dialog`): a title, text, and optionally the site's contact form.
+     * Native `<dialog>` opened with Invoker Commands, so it needs no script of its own.
+     */
+    type: 'vitops_dialog',
+    label: 'Dialog',
+    icon: 'layout',
+    placeholder: 'A button that opens a modal',
+    fields: [
+      { type: 'text_input', action_id: 'triggerLabel', label: 'Button text' },
+      {
+        type: 'select',
+        action_id: 'triggerVariant',
+        label: 'Button style',
+        initial_value: 'btn',
+        options: [
+          { label: 'Button', value: 'btn' },
+          { label: 'Call to action', value: 'cta' },
+          { label: 'Link', value: 'link' },
+        ],
+      },
+      { type: 'text_input', action_id: 'title', label: 'Dialog title' },
+      levelField('2'),
+      {
+        type: 'text_input',
+        action_id: 'body',
+        label: 'Text (blank line between paragraphs; - for a list)',
+        multiline: true,
+      },
+      {
+        type: 'toggle',
+        action_id: 'form',
+        label: "Show the site's contact form under the text",
+        initial_value: false,
+      },
+    ],
+  },
+  {
+    /**
      * A widget area: content defined once under Widgets in the admin and shown wherever this
-     * block is placed. Edits reach every page it sits on (after the next build, on a
-     * prerendered site) — unlike a Section, which is copied.
+     * block is placed. Edits reach every page it sits on when they are saved (pages render on
+     * demand and saving purges the edge cache; only a prerendered page waits for a rebuild) —
+     * unlike a Section, which is copied.
      */
     type: 'vitops_widgetArea',
     label: 'Widget area',
@@ -1710,7 +1971,7 @@ const rowToneFields = (): BlockKitFieldDef[] => [
     options: STATIC_TONE_OPTIONS,
     optionsRoute: TONES_ROUTE,
   } as BlockKitFieldDef,
-  { type: 'text_input', action_id: 'color', label: 'Palette colour instead (e.g. amber)' },
+  paletteField('Palette colour instead'),
 ];
 
 function withRowFields(block: PortableTextBlockDef): BlockKitFieldDef[] {
@@ -1746,12 +2007,37 @@ export interface BlockSelection {
 }
 
 /**
+ * Who edits the site. `developer` (the default) offers every field. `client` drops the fields in
+ * {@link DEVELOPER_ONLY_FIELDS}, the escape hatches that write raw classes or CSS into the page: a
+ * client who types into them can break the layout or the contrast the design system enforces.
+ *
+ * A plugin option rather than a per-role rule because EmDash's Block Kit has no field visibility by
+ * role (checked 2026-12). Hiding a field only removes it from the dialog: a value saved earlier
+ * still renders, so switching a site to `client` never changes a published page.
+ */
+export type EditorMode = 'developer' | 'client';
+
+/** The `action_id`s `editorMode: 'client'` removes from every block. */
+export const DEVELOPER_ONLY_FIELDS: readonly string[] = ['className', 'style'];
+
+/** `block` without the developer-only fields. */
+export function forClient(block: PortableTextBlockDef): PortableTextBlockDef {
+  return {
+    ...block,
+    fields: (block.fields ?? []).filter((f) => !DEVELOPER_ONLY_FIELDS.includes(f.action_id)),
+  };
+}
+
+/**
  * Resolve {@link BlockSelection} against {@link BLOCKS}.
  *
  * Pure so a misconfiguration fails at plugin construction, with the offending name in the
  * message, rather than as an editor menu that is quietly missing something.
  */
-export function selectBlocks(selection: BlockSelection = {}): PortableTextBlockDef[] {
+export function selectBlocks(
+  selection: BlockSelection = {},
+  editorMode: EditorMode = 'developer',
+): PortableTextBlockDef[] {
   const known = new Set(BLOCKS.map((b) => b.type));
   const check = (names: string[] | undefined, option: string): void => {
     for (const name of names ?? [])
@@ -1774,5 +2060,6 @@ export function selectBlocks(selection: BlockSelection = {}): PortableTextBlockD
       throw new Error(`[vitops] blocks.extra: type '${block.type}' is already defined.`);
     taken.add(block.type);
   }
-  return [...base, ...extra];
+  const blocks = [...base, ...extra];
+  return editorMode === 'client' ? blocks.map(forClient) : blocks;
 }

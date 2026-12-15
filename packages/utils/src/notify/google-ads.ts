@@ -1,4 +1,8 @@
 /**
+ * **Legacy route.** Google bars new integrations from `UploadClickConversions` (since 2026-06-15;
+ * see `./google-data-manager.ts`, which `createConversionRoute` now uses). This stays for an account
+ * whose project is already allowlisted, and for its helpers.
+ *
  * Google Ads offline conversion upload — the server-side counterpart to the
  * client-side `gtag('event', 'conversion', …)` call `gtagBootstrap`
  * (`@getvitops/utils/ads`) wires up. Reads `site.ads.google.reporting: 'server'`
@@ -30,12 +34,12 @@ import type { GoogleOAuth } from '../google/token.ts';
 /** Bumped independently of everything else here — the Ads API deprecates
  * versions on its own rolling schedule. Last checked against Google's public
  * docs at the time this file was written; not re-verified since. */
-const API_VERSION = 'v17';
+const API_VERSION = 'v26';
 
 export interface GoogleAdsCredentials {
   /** Issued against a Google Ads manager (MCC) account — a Google review, not
    * a self-service toggle. Never config. */
-  developerToken: string;
+  developerToken?: string | undefined;
   oauth: GoogleOAuth;
   /** The MCC's own (dashes-or-not) customer id — required when `customerId`
    * in the upload input is a client account managed under it, which is the
@@ -152,7 +156,8 @@ export async function uploadClickConversion(
     res = await fetchImpl(url, {
       method: 'POST',
       headers: googleHeaders(token, {
-        'developer-token': credentials.developerToken,
+        // Google sunset developer tokens on 2026-09-09; sending one is optional and ignored.
+        ...(credentials.developerToken ? { 'developer-token': credentials.developerToken } : {}),
         'content-type': 'application/json',
         ...(credentials.loginCustomerId
           ? { 'login-customer-id': digitsOnly(credentials.loginCustomerId) }

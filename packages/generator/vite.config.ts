@@ -52,6 +52,11 @@ export default defineConfig({
     // `src/legal/index.ts` is a sixth: `generateLegal`/`renderNodes`-style rendering is pure (config in,
     // document out) and the EmDash plugin renders the legal pages at request time in a Worker.
     // Published as `@getvitops/generator/legal`; `legal-worker-safe.test.ts` holds it to no `node:*`.
+    //
+    // `src/tiers.ts` is a seventh: the pattern manifest is plain data, and the EmDash plugin's
+    // content lint (`lintContent`, exported from its root, so loaded in the Worker) reads it.
+    // Reached through the root entry it dragged lightningcss's native binary into the Worker.
+    // Published as `@getvitops/generator/tiers`; `tiers-worker-safe.test.ts` holds it to no imports.
     entry: [
       'src/index.ts',
       'src/config.ts',
@@ -59,6 +64,7 @@ export default defineConfig({
       'src/icons-sprite.ts',
       'src/preview.ts',
       'src/legal/index.ts',
+      'src/tiers.ts',
     ],
     outDir: 'dist',
     format: ['es'],

@@ -1,0 +1,67 @@
+---
+/**
+ * `<Tag label="Ottawa" />`, `<Tag label="Lawn care" role="success" removeHref="/services" />`
+ *
+ * One label on the framework's `.tag` pattern: the editable or dismissable kind (a static label is
+ * `.badge`; a row of either is `<Badges>`). `role` picks a generated role variant (`tag-success`).
+ *
+ * Removing is a link, not a script: `removeHref` is the URL without this tag (a filter dropped
+ * from the query string, say), so the remove control works with no JS and is a real navigation for
+ * assistive tech. Without it the tag has no remove control.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+
+export interface Props extends Omit<HTMLAttributes<'span'>, 'slot'> {
+  label: string;
+  /** A generated role variant: `success`, `danger`, `warning`, `info`. */
+  role?: string;
+  /** Where the remove control goes. Omit for a tag with no remove control. */
+  removeHref?: string;
+  /** Accessible name of the remove control. Default "Remove {label}". */
+  removeLabel?: string;
+  /** A sprite icon name drawn before the label. */
+  icon?: string;
+  spriteBase?: string;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  label,
+  role,
+  removeHref,
+  removeLabel,
+  icon,
+  spriteBase = '/vitops',
+  class: className,
+  ...rest
+} = Astro.props;
+const variant = role && /^[a-z][a-z0-9-]*$/.test(role) ? `tag-${role}` : undefined;
+const glyph = icon && /^[a-z0-9-]+$/.test(icon) ? icon : undefined;
+---
+
+<span {...rest} class:list={['tag', variant, className]}>
+  {glyph && (
+    <svg class="tag__icon" aria-hidden="true">
+      <use href={`${spriteBase}/icons.svg#icon-${glyph}`} />
+    </svg>
+  )}
+  {label}
+  {removeHref && (
+    <a
+      class="tag__remove"
+      href={removeHref}
+      aria-label={removeLabel ?? ui(locale, 'removeNamed', { label })}
+    >
+      <svg viewBox="0 0 16 16" width="1em" height="1em" fill="none" aria-hidden="true">
+        <path
+          d="M4 4l8 8M12 4l-8 8"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+      </svg>
+    </a>
+  )}
+</span>

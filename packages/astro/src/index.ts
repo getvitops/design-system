@@ -71,6 +71,7 @@ export type {
   ResolvedNavOptions,
 } from './components/masthead.ts';
 export { resolveSeoDefaults, mergeSeoDefaults } from './seo-defaults.ts';
+export { i18nFromConfig, type DerivedAstroI18n } from './i18n.ts';
 export type { ResolveSeoDefaultsOptions } from './seo-defaults.ts';
 export type {
   GetvitopsSeoOptions,

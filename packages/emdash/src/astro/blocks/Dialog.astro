@@ -1,0 +1,55 @@
+---
+/**
+ * Thin adapter over `@getvitops/astro`'s `<Dialog />`: a button that opens a modal holding text
+ * and, optionally, the site's contact form ("open a form in a modal").
+ *
+ * The escape hatches go on the `<dialog>`, which is the pattern's root; the anchor becomes its id
+ * (so `#id` links and other triggers can name it), else one is derived from the title.
+ *
+ * Without JS a submitted form reloads the page with the dialog closed, so the confirmation shows
+ * when the visitor reopens it; with JS the form submits in place.
+ */
+import Dialog from '@getvitops/astro/components/Dialog.astro';
+import ContactForm from '@getvitops/astro/components/ContactForm.astro';
+import TextBody from '@getvitops/astro/components/TextBody.astro';
+import { rootAttrs } from './attrs.ts';
+import { resolveBlockValue, text } from './value.ts';
+
+interface Value {
+  triggerLabel?: string;
+  triggerVariant?: string;
+  title?: string;
+  level?: string | number;
+  body?: string;
+  form?: boolean;
+}
+
+const value = resolveBlockValue<Value>(Astro.props);
+const title = text(value.title);
+const triggerLabel = text(value.triggerLabel) || title;
+const variant = text(value.triggerVariant);
+const triggerClass = variant === 'cta' || variant === 'link' ? variant : 'btn';
+const n = Number(value.level);
+const level = (n >= 2 && n <= 6 ? n : 2) as 2 | 3 | 4 | 5 | 6;
+const { id: anchor, ...attrs } = rootAttrs(value);
+
+function hashId(input: string): string {
+  let h = 5381;
+  for (let i = 0; i < input.length; i += 1) h = ((h << 5) + h + input.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+const id = anchor ?? `dialog-${hashId(`${title}\u0000${triggerLabel}`)}`;
+---
+
+{title && (
+  <Dialog
+    id={id}
+    title={title}
+    level={level}
+    trigger={{ label: triggerLabel, class: triggerClass }}
+    {...attrs}
+  >
+    {text(value.body) && <TextBody text={value.body} />}
+    {value.form === true && <ContactForm />}
+  </Dialog>
+)}

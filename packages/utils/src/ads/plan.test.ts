@@ -110,3 +110,36 @@ describe('txtRecord', () => {
     );
   });
 });
+
+describe('server-side reporting reminders', () => {
+  test('names the Worker secrets for a server-reporting Google property', () => {
+    const p = planProperty(
+      { provider: 'google', pixelId: 'AW-1', reporting: 'server' },
+      { txtContents: [] },
+    );
+    const text = p.reminders.join('\n');
+    expect(text).toContain('VITOPS_GOOGLE_ADS_REFRESH_TOKEN');
+    expect(text).toContain('datamanager');
+  });
+
+  test('names the Meta token for a server-reporting Meta property', () => {
+    const p = planProperty(
+      { provider: 'meta', pixelId: '1', reporting: 'server' },
+      { txtContents: [] },
+    );
+    expect(p.reminders.join('\n')).toContain('VITOPS_META_CAPI_TOKEN');
+  });
+
+  test('says nothing about secrets for client-side reporting', () => {
+    const p = planProperty({ provider: 'meta', pixelId: '1' }, { txtContents: [] });
+    expect(p.reminders.join('\n')).not.toContain('VITOPS_');
+  });
+
+  test('flags server reporting on a platform that cannot do it', () => {
+    const p = planProperty(
+      { provider: 'tiktok', pixelId: '1', reporting: 'server' },
+      { txtContents: [] },
+    );
+    expect(p.reminders.join('\n')).toContain('no server-side reporting');
+  });
+});

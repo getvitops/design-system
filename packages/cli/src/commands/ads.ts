@@ -15,6 +15,7 @@ import {
   normalizeConversionLabels,
   plan as planAds,
   renderTag,
+  serverReportingSteps,
   tagId,
   type AdDomainState,
   type AdPropertyResult,
@@ -25,11 +26,10 @@ import {
 import { createApexTxt, findZoneId, listApexTxt } from '@getvitops/utils/onboarding';
 import { PLATFORM_PARAMS } from '@getvitops/utils/tracking';
 import type { Config } from '@getvitops/generator';
-import { parse } from '../args.ts';
+import { withFlags, type Args } from '../registry/flags.ts';
 import { CLOUDFLARE_TOKEN_HINT, loadCloudflareToken } from '../credentials.ts';
 import { ask, canPrompt, missingFieldMessage, questionFor, writeConfigPatch } from '../prompt.ts';
-import { fail, loadConfig, pickOne, siteConfig, SITE_OPTS } from './shared.ts';
-import { ADS_HELP } from '../help.ts';
+import { fail, loadConfig, pickOne, runSelf, siteArgv, siteConfig } from './shared.ts';
 
 /**
  * Adapt a `Config` to the ads module's own option shape.
@@ -87,16 +87,7 @@ function toAdProperties(cfg: Config, providerFilter: string | undefined): AdProp
  * executed is always a plan the pure planner produced, never a special case built
  * out of an answer.
  */
-async function cmdAdsSetup(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    provider: { type: 'string' },
-    check: { type: 'boolean', default: false },
-    dry: { type: 'boolean', default: false },
-    'no-prompt': { type: 'boolean', default: false },
-    'no-write': { type: 'boolean', default: false },
-  });
-
+export async function cmdAdsSetup(a: Args) {
   const input = a.path('input');
   const cfg = await loadConfig(input, a.str('site-env'));
   let properties = toAdProperties(cfg, a.opt('provider'));
@@ -238,13 +229,7 @@ async function cmdAdsSetup(argv: string[]) {
  * has this CLI whatever their stack, so Bricks, WordPress and a hand-built site all
  * get the correct gated markup without integration code.
  */
-async function cmdAdsTags(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    provider: { type: 'string' },
-    strategy: { type: 'string', default: 'idle' },
-  });
-
+export async function cmdAdsTags(a: Args) {
   const strategy = a.str('strategy');
   if (!['idle', 'async', 'interaction'].includes(strategy))
     fail(`--strategy "${strategy}" is not one of: idle | async | interaction`);
@@ -276,9 +261,7 @@ async function cmdAdsTags(argv: string[]) {
  * uncaptured click ID looks exactly like organic traffic, and a pixel on a site
  * with tracking off produces conversions no campaign gets credit for.
  */
-async function cmdAdsLint(argv: string[]) {
-  const a = parse(argv, SITE_OPTS);
-
+export async function cmdAdsLint(a: Args) {
   const cfg = await siteConfig(a);
   const properties = toAdProperties(cfg, undefined);
   const phones = cfg.site.tracking?.phoneNumbers;
@@ -310,6 +293,16 @@ async function cmdAdsLint(argv: string[]) {
       findings.push(
         `${p.provider}: site.tracking.enabled is not true, so ${platform.clickIdParams.join('/')} is never captured — conversions will be unattributed`,
       );
+
+    if (p.reporting === 'server') {
+      if (!platform.server)
+        findings.push(
+          `${p.provider}: reporting is "server" but ${platform.name} has no server-side reporting in this toolchain — its conversions still fire from the browser tag`,
+        );
+      // Worker secrets live in Cloudflare, out of this command's sight, so they are named rather
+      // than checked.
+      for (const step of serverReportingSteps(p)) notes.push(`${p.provider}: ${step}`);
+    }
 
     // `reporting: 'server'` with no matching `conversionActionId` isn't a bug —
     // `gtagBootstrap` keeps that action firing client-side rather than
@@ -363,21 +356,13 @@ async function cmdAdsLint(argv: string[]) {
   process.exit(1);
 }
 
-export async function cmdAds(argv: string[]) {
-  const [sub, ...rest] = argv;
-  switch (sub) {
-    case 'setup':
-      return cmdAdsSetup(rest);
-    case 'tags':
-      return cmdAdsTags(rest);
-    case 'lint':
-      return cmdAdsLint(rest);
-    case undefined:
-    case '-h':
-    case '--help':
-      console.log(ADS_HELP);
-      return;
-    default:
-      fail(`unknown "ads" subcommand "${sub}" (expected: setup | tags | lint). Try: vitops --help`);
-  }
+/**
+ * `vitops ads check`: the lint (gaps invisible at runtime) and the drift check (`ads setup
+ * --check`) in one verb, like every other group's `check`. The lint runs as a child so both
+ * parts report before the exit code is decided.
+ */
+export async function cmdAdsCheck(a: Args) {
+  const lint = runSelf(['ads', 'lint', ...siteArgv(a)]);
+  await cmdAdsSetup(withFlags(a, { check: true, dry: false, 'no-prompt': true }));
+  if (lint !== 0) process.exit(1);
 }

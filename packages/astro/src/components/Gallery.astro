@@ -38,6 +38,7 @@
  * astro:assets doesn't recognise yet — see `ResponsiveImage.astro`'s docblock for
  * why (no hard-coded closed format union).
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import type { HTMLAttributes } from 'astro/types';
 import Carousel from './Carousel.astro';
 import ResponsiveImage from './ResponsiveImage.astro';
@@ -100,6 +101,7 @@ export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
   id?: string;
 }
 
+const locale = pageLocale(Astro);
 const {
   label,
   images = [],
@@ -161,7 +163,7 @@ const Shell = enhance ? 'wc-gallery' : 'div';
               fetchpriority={priority && i === 0 ? 'high' : undefined}
               decoding={priority && i === 0 ? undefined : 'async'}
             />
-            <span class="visually-hidden">View full size</span>
+            <span class="visually-hidden">{ui(locale, 'viewFullSize')}</span>
           </a>
         </li>
       );
@@ -206,7 +208,7 @@ const Shell = enhance ? 'wc-gallery' : 'div';
         );
       })}
     </Carousel>
-    <a class="lightbox-dialog__close" href="#" aria-label="Close">
+    <a class="lightbox-dialog__close" href="#" aria-label={ui(locale, 'close')}>
       &times;
     </a>
   </dialog>

@@ -45,15 +45,15 @@ opt out per-site. Candidates come from config first (`site.notifications.email.f
 on `icons-scan.ts`) only a supplement — a computed `from` value in source is reported as dynamic,
 never guessed at, the same rule `icons-scan.ts` and `vitops lint` already follow.
 
-**The default sender and a client whose zone is not ours yet.** `vitops setup email` (also the
-`setup all` step) runs `email setup --write-from`: with no `site.notifications.email.from` it
+**The default sender and a client whose zone is not ours yet.** `vitops email setup` (also the
+`vitops setup` step) runs `email setup --write-from`: with no `site.notifications.email.from` it
 proposes `noreply@send.<host>` (`proposeSender`: a `send.` subdomain, never the apex, so onboarding
 cannot rewrite the apex's `_dmarc`), onboards that exact name, and writes it to the config. That one
 value is also what the template's `cloudflareEmail({ from })` reads, so form notifications and
 EmDash's magic link share a sender. `resolveSender()`'s `noreply@<canonical>` default is unchanged,
 because `email check` must keep judging what a site would really send from. When no Cloudflare zone
 matches the name, `findZoneForHost` reports `absent: true` (distinct from a failed lookup) and the
-plan is `deferred`, not blocked: the step exits 0 under `setup all` and reports the release condition.
+plan is `deferred`, not blocked: the step exits 0 under `vitops setup` and reports the release condition.
 Until the zone exists the site has no verified sender, so notifications and magic link do not send;
 there is deliberately no agency fallback sender (whether Email Sending would allow one from a client
 worker is unverified).

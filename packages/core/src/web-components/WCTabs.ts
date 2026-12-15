@@ -1,3 +1,4 @@
+import { msg } from './utils/i18n.js';
 import { noChange, type PropertyValues } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import { linearKeyToMove } from './utils/keynav.js';
@@ -120,7 +121,7 @@ export class WCTabs extends BaseElement {
         headings[i]?.textContent?.trim() ||
         s.getAttribute('aria-label') ||
         s.dataset.label ||
-        `Tab ${i + 1}`,
+        msg(this, 'tabs.fallback', { n: i + 1 }),
     );
 
     const taken = new Set(

@@ -3,6 +3,8 @@
  * DOM (the element's own wiring is in `WCField.dom.test.ts`).
  */
 
+import { message as i18nMessage } from './i18n.js';
+
 /**
  * `aria-describedby` after adding and removing ids, keeping any the author wrote.
  *
@@ -64,9 +66,9 @@ export function shouldAnnounce(lastAnnounced: string, message: string): boolean 
 }
 
 /** What to say: the field's name, then its error, so it makes sense out of context. */
-export function spokenError(label: string, message: string): string {
+export function spokenError(label: string, message: string, lang = 'en'): string {
   const name = label.trim();
-  return name ? `${name}: ${message}` : message;
+  return name ? i18nMessage(lang, 'field.error', { name, message }) : message;
 }
 
 /** The value a control would submit, for `field-change`. A checkbox reports whether it is on. */

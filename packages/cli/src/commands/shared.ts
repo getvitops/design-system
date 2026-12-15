@@ -3,6 +3,7 @@
  * `legal`, `robots`, `reviews`, `icons`, and the `search`/`ads` subcommand groups
  * (in `commands/search.ts` / `commands/ads.ts`).
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,11 +34,23 @@ export function withRenameHint(message: string): string {
   return hint ? `${message}\n  ${hint}` : message;
 }
 
-/** The `--input`/`--site-env` pair every `Config`-anchored command accepts. */
-export const SITE_OPTS = {
-  input: { type: 'string', short: 'i', default: 'vitops.json' },
-  'site-env': { type: 'string', default: 'production' },
-} as const;
+/**
+ * Run another `vitops` command as a child of this one, with the same terminal, and return its exit
+ * code. Used where one command is made of others (`crm setup` runs `crm connect`) and a part's
+ * `process.exit` must not end the whole.
+ */
+export function runSelf(argv: string[]): number {
+  const r = spawnSync(process.execPath, [process.argv[1]!, ...argv], { stdio: 'inherit' });
+  return r.status ?? 1;
+}
+
+/** The `--input`/`--site-env` a `Config`-anchored command passes on to a child. */
+export function siteArgv(a: { values: Record<string, unknown> }): string[] {
+  const out: string[] = [];
+  if (typeof a.values['input'] === 'string') out.push('--input', a.values['input']);
+  if (typeof a.values['site-env'] === 'string') out.push('--site-env', a.values['site-env']);
+  return out;
+}
 
 /** Read a JSON file, or exit — the shape shared by every config loader below. */
 export function readJsonOrFail(path: string, notFoundLabel: string): unknown {
@@ -78,7 +91,7 @@ export async function loadConfig(path: string, siteEnv: string): Promise<Config>
   }
 }
 
-/** `loadConfig`, from an args object built by `SITE_OPTS` — the repeated preamble. */
+/** `loadConfig`, from parsed `--input`/`--site-env` flags — the repeated preamble. */
 export async function siteConfig(a: {
   path: (k: 'input') => string;
   str: (k: 'site-env') => string;

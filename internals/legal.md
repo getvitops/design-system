@@ -96,11 +96,58 @@ nothing is stored. Three consequences worth keeping:
 
 Notices, so a pending document is seen: the public page shows a warning callout (and
 `data-legal-review="pending|changed|reviewed"`), the admin has a **Legal pages** page and a dashboard widget
-listing what needs review, and `vitops audit` / `vitops setup domain --check` warn from the served
+listing what needs review, and `vitops audit` / `vitops domain setup --check` warn from the served
 attribute. They only warn: an unreviewed policy is a person's decision, not a build failure.
+
+**Each page has its own meta description, in three layers.** Without one, every legal page inherited the
+site tagline and SEO audits flagged them as duplicates. Most specific wins: an override typed on the
+admin's Legal page (plugin setting `legalMeta`, keyed like the review records), then
+`site.legal.<doc>.description` (a `Localizable`), then a hand-written EN/FR default per document
+(`LEGAL_DESCRIPTIONS` in `legal/descriptions.ts`, naming the business). Hand-written rather than lifted
+from the first paragraph, because the openings are legal prose and make poor snippets. Two rules:
+
+- **Metadata, not text.** It is outside `renderBody()`, so it never moves the hash: tuning a
+  description neither needs nor disturbs a review.
+- **A config map missing a language uses that language's default, not the default language's
+  value.** This deliberately differs from `t()`, so a French page never gets English copy.
+
+The template passes `legal.description` to `<Layout>`. Entries need the same, and EmDash's page
+context never reads the SEO panel, so every route passes `entryDescription(data)` (SEO panel, else
+`excerpt`).
 
 **Each document prints its own date, in one format.** `terms` and the cookie notice read their own
 `lastUpdated` (`site.legal.termsOfService.lastUpdated`, `site.legal.cookieConsent.lastUpdated`), never the
 privacy policy's; a document with no date prints none. `longDate()` and `updatedLine()` in
 `templates/shared.ts` are the one formatter. Contact emails and provider privacy URLs render as links in every
 document (`link()` / `urlLink()`).
+
+**Lead-log retention is derived, never typed twice.** When `site.notifications.persist` is set, the
+privacy policy adds "Details you send us through a form on this website are kept in our records for
+N and then deleted", with N formatted from `retentionDays` (`formatRetentionDays` in `derive.ts`):
+whole years only for an exact multiple of 365, otherwise exact days, because the store does not round
+and a published retention period is a promise ("6 months" for 180 days would be one it does not
+keep). The default (730) lives in one place, `DEFAULT_LEAD_RETENTION_DAYS` in `@getvitops/config`'s
+bare-literals `./providers` entry, read by the lead store (a Worker module, so it may not take a value
+from the zod root) and by this template; a test pins that they are the same number. The sentence sits
+beside the consumer's free-text `privacyPolicy.retention`, not instead of it, so `leadLogWarnings`
+(shown by `vitops validate`) flags the two coexisting, and flags a lead log with no generated policy at
+all. Because the sentence is part of the body the review hash binds to, changing `retentionDays`
+un-reviews the policy, which is the intent: the text a person approved no longer says what the store
+does.
+
+## Languages
+
+Every template has a Canadian-French twin (`templates/*.fr.ts`), keyed in `LOCALIZED_TEMPLATES[locale][jurisdiction]`.
+
+- **Facts and fragments.** `derivePolicyVars(cfg, locale)` takes its list fragments from `phrases.ts`. That is one table per language, and the French one is typed against the English, so a missing fragment is a type error. Provider purposes and countries the toolchain states itself go through `term()` before the cross-border dedupe. A processor the consumer declares is a fact and is published as written.
+- **Twins change together.** A French template keeps every branch and `${v.*}` of its English twin. The `*.fr.test.ts` parity tests compare heading and bullet counts per config, so a section added in one language and not the other fails.
+- **Which language.**
+  - Rendering defaults to `site.defaultLocale` (`legalLocale()`: any `fr*` is French).
+  - `legalLocales(cfg)` is every language in `site.locales`, default first.
+  - The default language is served at the bare route: `/privacy`, or `/confidentialite` on a French-default site, which also keeps answering at `/privacy`. Another language is prefixed: `/fr/confidentialite`.
+- **Review per language, on EmDash.** A lawyer who read the English has not read the French, so each copy has its own record.
+  - The default language keeps the bare key (`privacy`), so reviews made before languages existed survive.
+  - Another language uses `privacy:fr`.
+  - The admin shows one card per copy.
+  - Switching a site's default language makes its old English record no longer match. The French copy then reads "changed since review", which is correct.
+- **Not a translation service.** The French was written by the toolkit. `REVIEW_NOTICE_FR` says no translator or lawyer has reviewed it, and that stays true until one has.

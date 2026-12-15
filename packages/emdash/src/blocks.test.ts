@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vite-plus/test';
 import pkg from '../package.json' with { type: 'json' };
 import { TIERS } from '@getvitops/generator';
-import { BLOCKS, selectBlocks } from './blocks.ts';
+import { BLOCKS, DEVELOPER_ONLY_FIELDS, selectBlocks } from './blocks.ts';
 import { SECTION_FIELDS, vitopsBlockTypes } from './block-types.ts';
 import { SEMANTIC_TONES } from './astro/blocks/tone.ts';
 import { SEMANTIC_ICON_OPTIONS } from './icon-options.ts';
@@ -483,4 +483,66 @@ it('every block-type field slug is lowercase snake_case', () => {
     for (const v of type.versions)
       for (const f of v.fields)
         expect(f.slug, `${type.slug}.${f.slug}`).toMatch(/^[a-z][a-z0-9_]*$/);
+});
+
+describe('editorMode', () => {
+  const ids = (b: { fields?: { action_id: string }[] }) => (b.fields ?? []).map((f) => f.action_id);
+
+  it('offers the escape hatches to a developer by default', () => {
+    for (const block of selectBlocks())
+      expect(ids(block)).toEqual(expect.arrayContaining(['className', 'style']));
+  });
+
+  it('removes every developer-only field in client mode and keeps the rest', () => {
+    const client = selectBlocks({}, 'client');
+    expect(client.map((b) => b.type)).toEqual(BLOCKS.map((b) => b.type));
+    for (const [i, block] of client.entries()) {
+      for (const id of DEVELOPER_ONLY_FIELDS) expect(ids(block), block.type).not.toContain(id);
+      expect(ids(block)).toEqual(
+        ids(BLOCKS[i]!).filter((id) => !DEVELOPER_ONLY_FIELDS.includes(id)),
+      );
+      expect(ids(block)).toEqual(expect.arrayContaining(['theme', 'anchor']));
+    }
+  });
+
+  it('applies to the site’s own blocks too', () => {
+    const extra = {
+      type: 'site_quote',
+      label: 'Quote',
+      fields: [
+        { type: 'text_input', action_id: 'text', label: 'Text' },
+        { type: 'text_input', action_id: 'style', label: 'Style' },
+      ],
+    } as never;
+    const [own] = selectBlocks({ include: [], extra: [extra] }, 'client');
+    expect(ids(own!)).toEqual(['text']);
+  });
+});
+
+describe('block field defaults', () => {
+  // A pre-filled English `initial_value` is saved into the block, so a French site's editor got
+  // "Send" or "Read more" and the renderer's locale fallback (`ui(locale, …)`) never ran. Text
+  // that a visitor reads defaults to empty; the renderer supplies the locale's word. Prose starts
+  // with a capital; configuration values (`posts`, `40rem`, `16 / 9`) do not, and stay.
+  it('pre-fill no words into a text field', () => {
+    const offenders: string[] = [];
+    const walk = (fields: readonly unknown[], where: string): void => {
+      for (const f of fields as {
+        type?: string;
+        action_id?: string;
+        initial_value?: unknown;
+        fields?: unknown[];
+      }[]) {
+        if (
+          f.type === 'text_input' &&
+          typeof f.initial_value === 'string' &&
+          /^\p{Lu}\p{L}/u.test(f.initial_value)
+        )
+          offenders.push(`${where}.${f.action_id}: ${f.initial_value}`);
+        if (Array.isArray(f.fields)) walk(f.fields, `${where}.${f.action_id}`);
+      }
+    };
+    for (const block of BLOCKS) walk(block.fields ?? [], block.type);
+    expect(offenders).toEqual([]);
+  });
 });

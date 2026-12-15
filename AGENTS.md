@@ -305,7 +305,7 @@ Detail and rationale: [internals/crm.md](internals/crm.md).
 
 ## Client onboarding
 
-`SETUP.html` is the checklist and `vitops setup all` runs most of it in one pass (repo, hosting, Turnstile, email, CRM, search, ads, domain check). Never destructive. One agency bootstrap token (`VITOPS_CF_BOOTSTRAP_TOKEN`, only "API Tokens: Edit") mints a one-hour session token per run and the CI token. A step that waits on something that arrives later (the client's zone, the first deploy) is `deferred`, never `blocked` or failed; `setup domain` plans and checks but never performs the cutover.
+`SETUP.html` is the checklist and `vitops setup` runs most of it in one pass (repo, hosting, Turnstile, email, CRM, search, ads, domain check). Never destructive. One agency bootstrap token (`VITOPS_CF_BOOTSTRAP_TOKEN`, only "API Tokens: Edit") mints a one-hour session token per run and the CI token. A step that waits on something that arrives later (the client's zone, the first deploy) is `deferred`, never `blocked` or failed; `domain setup` plans and checks but never performs the cutover.
 
 Detail and rationale: [internals/client-onboarding.md](internals/client-onboarding.md).
 
@@ -439,7 +439,7 @@ Detail and rationale: [internals/build-system.md](internals/build-system.md).
 
 ## CI/CD
 
-An EmDash site is prod-first: `main` deploys one production worker (its `workers.dev` hostname until the domain is cut over), with an optional `stage` worker (`vitops setup stage`) pulled from production; `environments.<env>.url` is the target domain, `defaultUrl` where it is served now. The static template and older sites keep `dev → main`, where `dev` auto-deploys the `-dev` worker and `main`'s deploy waits on an admin approval. Client repos call reusable `site-*.yml` workflows pinned to `@v1`, a moving tag moved deliberately by `release-workflows.yml`. EmDash content truth is production. Never reset a database that is not named `*-stage`, `*-dev` or `*-rehearse-<digits>`.
+An EmDash site is prod-first: `main` deploys one production worker (its `workers.dev` hostname until the domain is cut over), with an optional `stage` worker (`vitops stage setup`) pulled from production; `environments.<env>.url` is the target domain, `defaultUrl` where it is served now. The static template and older sites keep `dev → main`, where `dev` auto-deploys the `-dev` worker and `main`'s deploy waits on an admin approval. Client repos call reusable `site-*.yml` workflows pinned to `@v1`, a moving tag moved deliberately by `release-workflows.yml`. EmDash content truth is production. Never reset a database that is not named `*-stage`, `*-dev` or `*-rehearse-<digits>`.
 
 Detail and rationale: [internals/ci-cd.md](internals/ci-cd.md).
 

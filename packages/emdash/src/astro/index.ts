@@ -8,11 +8,20 @@
  * `defineBlockComponents` / `<Blocks components={…}>`. EmDash does not merge it.
  */
 import Badges from './blocks/Badges.astro';
+import SplitLink from './blocks/SplitLink.astro';
+import Dialog from './blocks/Dialog.astro';
 import { resolveTheme } from './blocks/tone.ts';
 export { rootAttrs } from './blocks/attrs.ts';
 export { DESIGN_SAVE_PATH, DESIGN_TAG, designSavePurge, setPageCache } from './cache.ts';
 export type { CacheContext, CacheHintLike } from './cache.ts';
-export { loadEntry, loadEntryPage } from './entry-page.ts';
+export {
+  entryDescription,
+  entrySlug,
+  entryTranslations,
+  loadEntry,
+  loadEntryPage,
+} from './entry-page.ts';
+export { loadPosts, postDetails, type LoadPostsOptions } from './posts-query.ts';
 import WidgetArea from './blocks/WidgetArea.astro';
 import Accordion from './blocks/Accordion.astro';
 import ActionLink from './blocks/ActionLink.astro';
@@ -37,6 +46,8 @@ import Logos from './blocks/Logos.astro';
 import Marquee from './blocks/Marquee.astro';
 import Nav from './blocks/Nav.astro';
 import Pricing from './blocks/Pricing.astro';
+import Comparison from './blocks/Comparison.astro';
+import Posts from './blocks/Posts.astro';
 import Reviews from './blocks/Reviews.astro';
 import Section from './blocks/Section.astro';
 import Stats from './blocks/Stats.astro';
@@ -75,12 +86,16 @@ export const blockComponents = {
   vitops_callout: Callout,
   vitops_entries: Entries,
   vitops_pricing: Pricing,
+  vitops_comparison: Comparison,
+  vitops_posts: Posts,
   vitops_embed: Embed,
   vitops_flow: Flow,
   vitops_form: Form,
   vitops_reviews: Reviews,
   vitops_nav: Nav,
   vitops_badges: Badges,
+  vitops_splitLink: SplitLink,
+  vitops_dialog: Dialog,
   vitops_widgetArea: WidgetArea,
 };
 

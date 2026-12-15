@@ -1,5 +1,5 @@
 /**
- * `vitops setup repo|hosting` — GitHub repo/branch policy and Cloudflare dev
+ * `vitops repo setup|hosting` — GitHub repo/branch policy and Cloudflare dev
  * resources for a scaffolded project.
  *
  * A separate subpath (`@getvitops/utils/hosting`), matching `./onboarding` and
@@ -22,18 +22,23 @@ export type { HostingPlan, HostingResult, StepAction, StepPlan } from './plan.ts
 
 export { fetchWorkersSubdomain } from './cloudflare.ts';
 export {
+  accountTokens,
+  BOOTSTRAP_HINT,
   listPermissionGroups,
   mintToken,
   planToken,
   revokeToken,
   TOKEN_REQUIREMENTS,
+  USER_TOKENS,
 } from './cf-token.ts';
 export type {
+  Bootstrap,
   MintedToken,
   PermissionGroup,
   TokenFacts,
   TokenPlan,
   TokenPolicy,
+  TokenBase,
   TokenPurpose,
 } from './cf-token.ts';
 export {
@@ -43,7 +48,13 @@ export {
   workerNames,
 } from './worker-secrets.ts';
 export type { SecretWrite } from './worker-secrets.ts';
-export { patchCrm, patchDefaultUrl, patchEmailFrom, setDatabaseId } from './config-patch.ts';
+export {
+  patchCampaigns,
+  patchCrm,
+  patchDefaultUrl,
+  patchEmailFrom,
+  setDatabaseId,
+} from './config-patch.ts';
 export { STAGE_SUFFIX, stageWranglerConfig } from './stage-config.ts';
 export {
   patchStageEnvironment,
@@ -67,6 +78,8 @@ export {
   planD1Copy,
   rehearseDatabaseName,
   rewriteDbBinding,
+  SITE_URL_OPTIONS,
+  siteUrlSql,
   stageDatabaseName,
   tooBigStatements,
 } from './d1-copy.ts';

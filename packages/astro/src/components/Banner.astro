@@ -1,0 +1,48 @@
+---
+/**
+ * `<Banner message="We are closed on Monday." tone="warning" />`
+ *
+ * An announcement on the framework's `.banner` pattern, coloured by `tone` (`info`, `success`,
+ * `warning`, `danger`). `dismissible` (default) wraps it in `<wc-dismissable>` with a close
+ * button; without JS the banner simply stays. Not `<Callout>`, which is content that stays on
+ * purpose. The message may come from `message` or the default slot.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
+
+export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
+  message?: string;
+  tone?: 'info' | 'success' | 'warning' | 'danger';
+  dismissible?: boolean;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const { message, tone = 'info', dismissible = true, class: className, ...rest } = Astro.props;
+const TONES = ['info', 'success', 'warning', 'danger'];
+const bg = `bg-${TONES.includes(tone) ? tone : 'info'}`;
+const slotted = Astro.slots.has('default') ? (await Astro.slots.render('default')).trim() : '';
+const hasContent = Boolean(message || slotted);
+---
+
+{hasContent && dismissible && (
+  <wc-dismissable {...rest} class={className}>
+    <div class:list={['banner', bg, 'banner--dismissible']}>
+      <div class="banner__content">
+        {message}
+        <Fragment set:html={slotted} />
+      </div>
+      <button class="banner__close" data-dismiss aria-label={ui(locale, 'dismiss')}>
+        ✕
+      </button>
+    </div>
+  </wc-dismissable>
+)}
+{hasContent && !dismissible && (
+  <div {...rest} class:list={['banner', bg, className]}>
+    <div class="banner__content">
+      {message}
+      <Fragment set:html={slotted} />
+    </div>
+  </div>
+)}

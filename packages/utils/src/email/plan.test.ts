@@ -121,7 +121,7 @@ describe('deferred while the zone is absent', () => {
       new Set(['send.acme.ca']),
     );
     expect(p.domains[0]!.onboard.action).toBe('deferred');
-    expect(p.domains[0]!.onboard.detail).toContain('vitops setup all');
+    expect(p.domains[0]!.onboard.detail).toContain('vitops setup');
     expect(deferredDomains(p)).toHaveLength(1);
     expect(blockedDomains(p)).toHaveLength(0);
   });

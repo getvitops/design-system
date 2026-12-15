@@ -51,6 +51,21 @@ describe('hours', () => {
       { days: 'Sat', time: '9 am–1 pm' },
     ]);
   });
+  it('writes days and times the French way for a French locale', () => {
+    expect(clock('09:00', 'fr-CA')).toBe('9 h 00');
+    expect(clock('17:30', 'fr-CA')).toBe('17 h 30');
+    expect(clock('08:00', 'en-CA')).toBe('8 am');
+    expect(dayRange(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], 'fr-CA')).toBe(
+      'lun.–ven.',
+    );
+    expect(dayRange(['Saturday', 'Sunday'], 'fr-CA')).toBe('sam., dim.');
+    expect(
+      resolveHours(
+        [{ dayOfWeek: ['Monday', 'Tuesday', 'Wednesday'], opens: '08:00', closes: '17:00' }],
+        'fr-CA',
+      ),
+    ).toEqual([{ days: 'lun.–mer.', time: '8 h 00–17 h 00' }]);
+  });
 });
 
 describe('resolveContact', () => {

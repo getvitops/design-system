@@ -38,9 +38,11 @@ export {
 // see tiers.ts for why it can't be derived from naming convention.
 export {
   TIERS,
+  TIER_LADDER,
   TIER_NAMES,
   tierPatterns,
   tierTags,
+  type Stack,
   type Tier,
   type TierAstro,
   type TierCss,
@@ -94,6 +96,9 @@ export {
   resolvePrivacyContact,
   resolveAccessibilityContact,
   accessibilityStatementWarnings,
+  leadLogWarnings,
+  legalDescriptionWarnings,
+  LEGAL_DESCRIPTION_MAX,
   ACCESSIBILITY_LAWS,
   ACCESSIBILITY_TESTING,
   ACCESSIBILITY_REVIEW_CADENCES,
@@ -167,7 +172,17 @@ export {
   DOC_ORDER,
   DOC_SLUGS,
   LEGAL_PATHS,
+  LEGAL_PATHS_FR,
+  LEGAL_LOCALES,
   TEMPLATES,
+  TEMPLATES_FR,
+  defaultLegalLocale,
+  legalLocale,
+  legalLocales,
+  legalPath,
+  legalPaths,
+  legalDescription,
+  LEGAL_DESCRIPTIONS,
 } from './legal/index.ts';
 export type {
   GenerateLegalOptions,
@@ -180,6 +195,7 @@ export type {
   Block,
   Span,
   DocSet,
+  LegalLocale,
 } from './legal/index.ts';
 
 // robots.txt. A sibling of `generateLegal`: renders from a Config, not a

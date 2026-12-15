@@ -1,3 +1,4 @@
+import { langOf, localizeDefaults } from './utils/i18n.js';
 import { noChange } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import {
@@ -76,6 +77,7 @@ export class WCCombobox extends BaseElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    localizeDefaults(this, { emptyText: 'combobox.empty' });
     // Here rather than in setup: a reconnect skips setup (it is guarded), and the connection
     // signal removes this listener on disconnect.
     document.addEventListener('pointerdown', this.#onOutside, {
@@ -177,7 +179,12 @@ export class WCCombobox extends BaseElement {
     }
     input.removeAttribute('aria-activedescendant');
     if (this.#status) {
-      this.#status.textContent = statusText(this.#shown.length, input.value, this.emptyText);
+      this.#status.textContent = statusText(
+        this.#shown.length,
+        input.value,
+        this.emptyText,
+        langOf(this),
+      );
     }
   }
 

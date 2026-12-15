@@ -64,7 +64,10 @@ export default defineConfig({
   // outright on a clean checkout. CI sets `E2E_REUSE_BUILD` because the job downloads the
   // `site/dist` that Build & test already made, and building it a second time proves nothing.
   webServer: {
-    command: `${process.env.E2E_REUSE_BUILD ? '' : 'pnpm run build && '}pnpm exec astro preview --port ${PORT}`,
+    // `--ignore-lock`: under an AI agent Astro 7 detaches `preview` into the background, so
+    // Playwright's teardown stopped only the launcher, and the next run's
+    // `reuseExistingServer` silently tested the previous build (withastro/astro#17903).
+    command: `${process.env.E2E_REUSE_BUILD ? '' : 'pnpm run build && '}pnpm exec astro preview --ignore-lock --port ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

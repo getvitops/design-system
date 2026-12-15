@@ -263,6 +263,22 @@ describe('vitops_steps', () => {
       expect(all).toContain(cls);
     expect(await render(Steps, { steps, fill: 'x" onload="y' })).not.toContain('onload');
   });
+
+  it('is a timeline with dot markers and dates, machine-readable when ISO', async () => {
+    const html = await render(Steps, {
+      marker: 'dot',
+      steps: [
+        { date: '2019', title: 'Founded' },
+        { date: 'Spring 2024', title: 'Second location' },
+        { title: 'Undated' },
+      ],
+    });
+    expect(html).toContain('steps--timeline');
+    expect(html).toMatch(/<time class="steps__date" datetime="2019">2019<\/time>/);
+    expect(html).toContain('<span class="steps__date">Spring 2024</span>');
+    expect(html.match(/steps__date/g)).toHaveLength(2);
+    expect(await render(Steps, { steps: [{ title: 'A' }] })).not.toContain('steps--timeline');
+  });
 });
 
 describe('vitops_flow', () => {
@@ -489,8 +505,26 @@ describe('vitops_pricing', () => {
     expect(html).toContain('class="pricing-grid"');
     expect(html).toContain('--pricing-columns: 2; --pricing-card-rows: 4');
     expect(html).toContain('pricing-card pricing-card--featured');
-    expect(html).toContain('<h3 class="font-title">Pro</h3>');
+    // Styling alone does not say which plan is recommended: the heading says it to a screen reader.
+    expect(html).toMatch(
+      /<h3 class="font-title">Pro<span class="sr-only"> \(recommended\)<\/span><\/h3>/,
+    );
+    expect(html).toContain('<h3 class="font-title">Basic</h3>');
+    expect(html).not.toContain('pricing-card__badge');
     expect(html).toContain('pricing-card__feature');
+  });
+
+  it('shows a badge only when one is given, and then needs no hidden text', async () => {
+    const html = await render(Pricing, {
+      plans: [
+        { name: 'Basic', price: '$9' },
+        { name: 'Pro', price: '$29', featured: true, badge: 'Most popular' },
+      ],
+    });
+    expect(html.match(/pricing-card__badge/g)).toHaveLength(1);
+    expect(html).toContain('<span class="badge">Most popular</span>');
+    expect(html).toContain('<h3 class="font-title">Pro</h3>');
+    expect(html).not.toContain('(recommended)');
   });
 
   it('carries a yearly line and a note per plan', async () => {
@@ -732,6 +766,26 @@ describe('vitops_nav', () => {
     expect(html).toContain('navblock-k1');
   });
 
+  it('the subnav variant puts the section name inside the bar and the links in a row', async () => {
+    fixtures.menus = { 'footer-sitemap': menu };
+    const { default: Nav } = await import('./Nav.astro');
+    const html = await render(Nav, {
+      menu: 'footer-sitemap',
+      variant: 'subnav',
+      heading: 'Software',
+      depth: '3',
+      lastAtEnd: true,
+    });
+    expect(html).toContain('<nav class="subnav subnav--end" aria-label="Software">');
+    expect(html).toContain('<span class="subnav__label">Software</span>');
+    expect(html).toContain('navlist navlist--inline');
+    expect(html).not.toMatch(/<h\d/);
+    // One level only, whatever depth says: a bar has no room for sub-links.
+    expect(html).not.toContain('/services/web');
+    const plain = await render(Nav, { menu: 'footer-sitemap', variant: 'subnav' });
+    expect(plain).toContain('<nav class="subnav" aria-label="Footer site map">');
+  });
+
   it('a missing menu, an empty one or a non-slug name renders nothing', async () => {
     fixtures.menus = { empty: { label: 'E', items: [] } };
     const { default: Nav } = await import('./Nav.astro');
@@ -782,6 +836,26 @@ describe('vitops_section', () => {
     expect(html).toContain('Body copy');
     expect(html).toContain('class="logos"');
     expect(html).toContain('alt="Acme"');
+  }, 60_000);
+
+  it('flat drops the centred column and inner wrapper, keeping the head in the column', async () => {
+    const { default: Section } = await import('./Section.astro');
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(Section as unknown as Component, {
+      props: {
+        value: {
+          heading: 'Flat',
+          layout: 'flat',
+          width: 'spotlight',
+          body: [{ _type: 'vitops_logos', _key: 'c', logos: [{ image: '/x.svg', alt: 'Acme' }] }],
+        },
+      },
+    });
+    expect(html).not.toContain('section__inner');
+    expect(html).not.toContain('section__body');
+    expect(html).not.toContain('spotlight');
+    expect(html).toMatch(/<div class="centered">\s*<header class="section__head">/);
+    expect(html).toContain('class="logos"');
   }, 60_000);
 
   it('accents the lead-in like the heading, and attaches or aligns only on request', async () => {

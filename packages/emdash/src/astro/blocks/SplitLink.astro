@@ -1,0 +1,38 @@
+---
+/**
+ * Thin adapter over `@getvitops/astro`'s `<SplitLink />`: a link whose caret opens a dropdown of
+ * related links. The link (`label`, `href`) goes to a landing page; the rows of `items` are the
+ * dropdown. With no rows it renders a plain link, since a caret with
+ * nothing behind it would be a dead control.
+ */
+import SplitLink from '@getvitops/astro/components/SplitLink.astro';
+import { rootAttrs } from './attrs.ts';
+import { resolveBlockValue, rows, safeHref, text } from './value.ts';
+
+interface Value {
+  label?: string;
+  href?: string;
+  items?: unknown;
+  toggleLabel?: string;
+}
+
+const value = resolveBlockValue<Value>(Astro.props);
+const label = text(value.label);
+const href = safeHref(value.href);
+const toggleLabel = text(value.toggleLabel) || undefined;
+const items = rows<Record<string, unknown>>(value.items)
+  .map((row) => ({ label: text(row.label), href: safeHref(row.href) ?? '' }))
+  .filter((row) => row.label && row.href);
+const attrs = rootAttrs(value);
+---
+
+{label && href && items.length > 0 ? (
+  <SplitLink label={label} href={href} items={items} toggleLabel={toggleLabel} {...attrs} />
+) : (
+  label &&
+  href && (
+    <a href={href} {...attrs} class:list={['link', attrs.class]}>
+      {label}
+    </a>
+  )
+)}

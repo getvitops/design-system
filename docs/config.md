@@ -293,8 +293,8 @@ Deploy environments (production, dev, …): URL, API origin, analytics toggle, r
 
 - `<name>` (object)
   - `url` (string, required) — Target origin of this environment: the domain it is (or will be) served on. May name a domain the site does not control yet.
-  - `defaultUrl` (string) — The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops setup hosting`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.
-  - `onDomain` (boolean) — Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops setup domain` flips it at cutover.
+  - `defaultUrl` (string) — The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops hosting setup`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.
+  - `onDomain` (boolean) — Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops domain setup` flips it at cutover.
   - `api` (string) — API origin, when different from `url`.
   - `analytics` (boolean) — Whether analytics fire in this environment.
   - `ads` (boolean) — Whether `site.ads` pixels fire in this environment. Defaults to `analytics`, then true — a preview deployment sending pageviews is survivable, one firing conversion pixels is not, so this can be turned off on its own.
@@ -544,7 +544,7 @@ Analytics provider IDs (gated per environment via `environments.<env>.analytics`
 
 ### `notifications` *(optional)*
 
-Where site notifications (form submissions, tracked calls) are sent. TODO: `sms` and `persist` channels — only `email` is implemented.
+Where site notifications (form submissions, tracked calls) are sent, and whether submissions are also kept in the site database (`persist`). TODO: an `sms` channel — only `email` and `persist` are implemented.
 
 - `email` (one of) — Where conversion notifications are e-mailed. A bare address is shorthand for `{ provider: "cloudflare", to }`.
   - *one of*
@@ -556,6 +556,8 @@ Where site notifications (form submissions, tracked calls) are sent. TODO: `sms`
     - `replyTo` (string) — Reply-To header.
     - `binding` (string) — Workers `send_email` binding name (default `EMAIL`). Set it when using a restricted binding.
     - `verifySender` (boolean) — Set false to skip `vitops email check`'s deploy-time onboarding warning for this site — for a `from` domain the scan cannot see is correct (e.g. built dynamically), which would otherwise be a false positive.
+- `persist` (object) — Keep a durable, reviewable record of each form submission (its fields, the consent evidence and what was delivered where) in the site database, instead of relying on the notification email alone. Present means on; an empty object takes the defaults. On an EmDash site the rows live in a plugin storage collection of the site database, with a Leads admin page (`vitopsEmdash({ leads })`) to search, export and erase them. Holds personal data (name, email, phone, IP), and expires after `retentionDays`.
+  - `retentionDays` (integer) — How long a stored submission is kept. Default 730 (two years). Expired records are deleted when a later submission arrives or the Leads admin page opens, so a site that stops receiving submissions and whose admin nobody opens keeps its last expired rows. Choose a period you will actually honour: the generated privacy policy states exactly this number ("kept in our records for 2 years"), so it cannot say something else.
 - `actionUrl` (string) — Optional action-link template added to the conversion email (e.g. a link into your ad platform or your own CRM/portal). `{clickId}` is replaced with the ad click ID captured on `_ac` (gclid, fbclid, …). Omitted from the email when the event carries no click ID to interpolate, rather than rendering a broken link.
 
 ### `tracking` *(optional)*
@@ -593,7 +595,7 @@ Ad properties this site is linked to, keyed by platform. Read by `vitops ads set
     - `label` (string, required) — The conversion action label of a **separate** Google Ads action of type "Calls from a phone number on your website" (not the `conversionLabel.call` action, which counts `tel:` taps). Paired with `pixelId` as `AW-…/<label>`.
     - `number` (string, required) — The phone number exactly as the site displays it, e.g. `613-555-0100`. Google swaps its forwarding number in only where the page text matches these digits, so a differently formatted number on the page is silently never replaced.
     - `cache` (boolean) — Set false to stop Google caching the fetched forwarding number in a cookie (`phone_conversion_options.cache`). Default true, so the number follows the visitor across pages.
-  - `reporting` (client | server) — Google Ads only: `"client"` (default) fires the conversion via `gtag.js` in the browser at click/submit time; `"server"` uploads it via the Ads API from the conversion endpoint instead (see `conversionActionId`). An action with no matching `conversionActionId` keeps firing client-side regardless of this setting, so setting it before `conversionActionId` is filled in never silently drops a conversion.
+  - `reporting` (client | server) — Google Ads and Meta only: `"client"` (default) fires the conversion in the browser at click/submit time; `"server"` reports it from the conversion endpoint instead. Google uploads through the Data Manager API (see `conversionActionId`); Meta uses its Conversions API with `pixelId`, and needs an access token in the environment. Hashed email/phone are sent only when the visitor granted marketing cookies. For Google an action with no matching `conversionActionId` keeps firing client-side, so setting this before the id is filled in never silently drops a conversion.
   - `domain` (string) — Bare hostname to verify with this platform. Defaults to the host of `domains.canonical` — set it only when the ad account is verified against a different domain.
   - `domainVerification` (string) — The verification token from the platform UI, for the platforms that verify by DNS TXT (Meta, TikTok, Pinterest, Snapchat). `vitops ads setup` prompts for it and writes it here on first run. NOT a secret — it is published in DNS, and the platform fetching it back is the ownership proof, exactly like the IndexNow key. A value containing `=` is used as the whole record, which is the escape hatch if a platform changes its prefix.
   - `category` (marketing | analytics) — Consent category the tag waits on (default `marketing`). An ad pixel is advertising by default; `analytics` is for a site using one purely for its own measurement.
@@ -644,7 +646,7 @@ Push form submissions into a client CRM (HubSpot, Zoho Bigin, or Jobber) alongsi
 
 Email-list signups (waitlist, blog updates, reports) subscribed through a campaign tool (Zoho Campaigns or SendFox). Independent of `site.crm`: a signup carries its own opt-in. Read by `createConversionRoute()`'s `campaigns` option. Credentials never live here.
 
-- `provider` (zoho-campaigns | sendfox, required) — Which email-campaign tool holds the subscriber lists.
+- `provider` (zoho-campaigns | sendfox | google-contacts | microsoft-365 | zoho-contacts, required) — Which email-campaign tool holds the subscriber lists.
 - `enabled` (boolean) — Set false to keep the block on record without subscribing anyone.
 - `lists` (map, required) — Subscribable lists, keyed by the name a form submits (`waitlist`, `blog`, `reports`).
   - `<name>` (object)
@@ -653,8 +655,18 @@ Email-list signups (waitlist, blog updates, reports) subscribed through a campai
       - `listKey` (string, required)
     - `sendfox` (object) — SendFox list id. Required when `provider` is `sendfox`.
       - `listId` (number, required)
+    - `googleContacts` (object) — Google contact group resource name (`contactGroups/abc123`). Required when `provider` is `google-contacts`. `vitops campaigns setup` creates the group and records this.
+      - `group` (string, required)
+    - `microsoft365` (object) — Microsoft 365 contact folder id. Required when `provider` is `microsoft-365`. `vitops campaigns setup` creates the folder and records this.
+      - `folderId` (string, required)
 - `zohoCampaigns` (object) — Required when `provider` is `zoho-campaigns`.
   - `dataCenter` (com | ca | eu | in | com.au | jp, required) — The account's data centre — decides both the OAuth accounts host and the Campaigns API host (`campaigns.zoho.<dc>`, except `ca`, which is `campaigns.zohocloud.ca`).
+- `microsoft365` (object) — Required when `provider` is `microsoft-365`.
+  - `tenantId` (string, required) — Entra (Azure AD) tenant id or verified domain that owns the mailbox.
+  - `mailbox` (string, required) — User principal name of the one mailbox whose contacts are written (`news@acme.example`). Scope the app registration to this mailbox with an application access policy or RBAC for Applications: `Contacts.ReadWrite` as an application permission otherwise reaches every mailbox in the tenant.
+- `zohoContacts` (object) — Required when `provider` is `zoho-contacts`.
+  - `dataCenter` (com | ca, required) — The account's data centre: `com` or `ca` (`contacts.zohocloud.ca`). Decides the OAuth accounts host and the Contacts API host.
+  - `book` (org | personal, required) — Which address book a signup is written to. `org` is shared with EVERY user in the Zoho organization (Org Contacts); `personal` is the connected user's own My Contacts. Required, with no default, because the wrong choice exposes subscribers' details org-wide.
 - `consentField` (string) — Form field that carries the visitor's explicit opt-in (default `subscribe`). A signup is only attempted when it is ticked or submitted truthy; the tick is the consent record.
 - `listField` (string) — Form field naming the list key(s) to join (default `list`). May hold several keys; omit it when exactly one list is configured.
 - `mirrorToCrm` (boolean) — When `site.crm` is also configured, record the signup on the CRM contact as a fact ("Signed up: waitlist"), never as subscription state (default true). Turn off when the client already syncs the CRM to the campaign tool.
@@ -676,6 +688,9 @@ Legal pages: which documents exist, where they live, and the facts the generated
   - `enabled` (boolean, required)
   - `url` (string)
   - `lastUpdated` (string)
+  - `description` (one of) — Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.
+    - *one of*
+    - *one of*
   - `privacyOfficer` (one of) — Who privacy requests go to. Falls back to `contact`, then `primaryLocation`.
     - *one of*
     - *one of*
@@ -698,11 +713,17 @@ Legal pages: which documents exist, where they live, and the facts the generated
   - `enabled` (boolean, required)
   - `url` (string)
   - `lastUpdated` (string | null)
+  - `description` (one of) — Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.
+    - *one of*
+    - *one of*
   - `governingLaw` (string) — Governing-law clause, in prose (e.g. "the Province of Ontario"). Defaults from the contact address.
 - `accessibilityStatement` (object) — An accessibility statement generated from this block and `site.accessibility` (standard, level, high-contrast toggle). It asserts only what is declared: no conformance claim without `conformance` and `testedOn`, and `acceptedRisk` is never printed. Rendered by `vitops legal --doc accessibility`.
   - `enabled` (boolean, required)
   - `url` (string)
   - `lastUpdated` (string)
+  - `description` (one of) — Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.
+    - *one of*
+    - *one of*
   - `law` (aoda) — The accessibility statute the statement cites. `aoda` (Accessibility for Ontarians with Disabilities Act) is the only member today. AODA wording is printed **only** when this is set, so a client outside Ontario never gets a statutory claim that is not theirs.
   - `mandatory` (boolean) — The organization is legally required to conform (for AODA: 50 or more Ontario employees, or a public sector organization). The statement then says conformance is required rather than a goal. Not inferred from headcount: statute thresholds are not encoded here (see the `vitops-accessibility` skill for the tiers).
   - `conformance` (full | partial) — The site is fully or partially conformant with the target in `site.accessibility`. When unset the statement makes **no** conformance claim, only a goal. A claim needs `testedOn`, and `full` cannot be combined with `limitations`.
@@ -740,6 +761,9 @@ Legal pages: which documents exist, where they live, and the facts the generated
 - `cookieConsent` (object)
   - `enabled` (boolean, required)
   - `lastUpdated` (string) — When the cookie notice last changed, printed on that page. Its own date: the privacy policy and terms each carry theirs.
+  - `description` (one of) — Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.
+    - *one of*
+    - *one of*
   - `type` (opt-in | opt-out) — Consent model.
   - `position` (top | bottom | center)
   - `categories` (array of string)
@@ -769,9 +793,15 @@ Favicon/PWA asset generation (consumed by `@getvitops/utils` favicon tooling).
 
 - `source` (string, required) — Source image (SVG/PNG) the favicon set is generated from.
 - `lowResSource` (string) — Alternate source for small raster sizes (16/32px) when the main source scales down poorly.
-- `name` (string) — App name for the generated web manifest. Setting this AND `themeColor` is what makes the site installable: together they emit `site.webmanifest` (with `display: "standalone"`) and link it. Neither alone does anything. A marketing site that does not want a browser offering to install it should leave one of them unset.
+- `name` (string) — App name for the generated web manifest. Setting this AND `themeColor` emits `site.webmanifest` and links it, which gives supporting browsers the name, icons and colours for a cohesive theme. Neither alone does anything. Whether browsers may offer to install the site is a separate switch: `webmanifest.installable`.
 - `themeColor` (string) — Browser UI colour, emitted as `<meta name="theme-color">` on every page — so it applies with or without a manifest. Note it is also half the manifest switch: see `name`.
 - `backgroundColor` (string) — Background composited under the OPAQUE generated icons — `apple-touch-icon.png` and the maskable `icon-mask.png` — which are produced whether or not there is a manifest. Defaults to white, so a dark logo on a transparent source needs this set. It is also the manifest `background_color` when one is emitted, but it is not manifest-only.
+
+### `webmanifest` *(optional)*
+
+Web app manifest behaviour. The manifest itself is emitted when `favicon.name` and `favicon.themeColor` are both set.
+
+- `installable` (boolean) — Let browsers offer to install the site as an app (default false). On, the manifest says `display: "standalone"`, so Chromium and Edge show their install prompt and address-bar install icon. Off, it says `display: "browser"`: the manifest still themes the browser, but nothing offers to install it. No service worker is shipped either way.
 
 ### `deployment` *(optional)*
 
@@ -782,7 +812,7 @@ How the site is built and deployed (platform, commands, output directory) — in
 - `deployCommand` (string)
 - `outputDirectory` (string)
 - `type` (string)
-- `repo` (string) — `owner/name` of this site's GitHub repository. Read by the EmDash design-system-editor plugin route to auto-commit a client's admin edit back to `branch` — see AGENTS.md's "EmDash plugin as the design-system editing surface" section. Absent means that sync is skipped (the live override still applies); nothing else in this toolchain reads it today.
+- `repo` (string) — `owner/name` of this site's GitHub repository. Read by the EmDash design-system-editor plugin route to auto-commit a client's admin edit back to `branch`. Absent means that sync is skipped (the live override still applies); nothing else in this toolchain reads it today.
 - `branch` (string) — Branch the design-system-editor sync commits to. Default: `"dev"` when `environments.dev` exists (the older `dev → main` flow, where a commit there still needs the `promote` PR and admin approval to reach production), otherwise `"main"`, which is production's branch on a prod-first site.
 
 ### `lint` *(optional)*

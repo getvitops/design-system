@@ -98,19 +98,48 @@ const SHORT: Record<string, string> = {
   Sunday: 'Sun',
 };
 
-/** `08:00` to `8 am`, `17:30` to `5:30 pm`, `00:00` to `12 am`. Anything else is left as written. */
-export function clock(value: string): string {
+/**
+ * A French locale formats days and times through `Intl`; every other locale keeps the hand-written
+ * English forms below, which predate it and which existing footers already show.
+ */
+function isFrench(locale: string | undefined): locale is string {
+  return Boolean(locale?.toLowerCase().startsWith('fr'));
+}
+
+/** A day's short name in a French locale (`lun.`), from a fixed Monday-first week in UTC. */
+function shortDay(index: number, locale: string | undefined): string {
+  if (!isFrench(locale)) return SHORT[DAYS[index]!]!;
+  // 2024-01-01 was a Monday, so day `index` of `DAYS` is January `index + 1`.
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2024, 0, 1 + index)),
+  );
+}
+
+/**
+ * `08:00` to `8 am`, `17:30` to `5:30 pm`, `00:00` to `12 am`. Anything else is left as written.
+ * With a French `locale`, the time is written that locale's way instead (`9 h 00`).
+ */
+export function clock(value: string, locale?: string): string {
   const m = /^(\d{2}):(\d{2})$/.exec(value);
   if (!m) return value;
   const h = Number(m[1]);
   const min = m[2];
+  if (isFrench(locale))
+    return new Intl.DateTimeFormat(locale, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(2024, 0, 1, h, Number(min))));
   const suffix = h < 12 ? 'am' : 'pm';
   const hour = h % 12 === 0 ? 12 : h % 12;
   return min === '00' ? `${hour} ${suffix}` : `${hour}:${min} ${suffix}`;
 }
 
-/** `Mon–Fri`, `Mon, Wed`, `Sat`: consecutive days collapse to a range. */
-export function dayRange(days: string[]): string {
+/**
+ * `Mon–Fri`, `Mon, Wed`, `Sat`: consecutive days collapse to a range. A French `locale` names the
+ * days in French (`lun.–ven.`).
+ */
+export function dayRange(days: string[], locale?: string): string {
   const idx = [...new Set(days.map((d) => DAYS.indexOf(d as (typeof DAYS)[number])))]
     .filter((i) => i >= 0)
     .sort((a, b) => a - b);
@@ -118,14 +147,14 @@ export function dayRange(days: string[]): string {
   for (let i = 0; i < idx.length;) {
     let j = i;
     while (j + 1 < idx.length && idx[j + 1] === idx[j]! + 1) j++;
-    const first = SHORT[DAYS[idx[i]!]!]!;
-    const last = SHORT[DAYS[idx[j]!]!]!;
+    const first = shortDay(idx[i]!, locale);
+    const last = shortDay(idx[j]!, locale);
     parts.push(
       j - i >= 2
         ? `${first}–${last}`
         : idx
             .slice(i, j + 1)
-            .map((k) => SHORT[DAYS[k]!])
+            .map((k) => shortDay(k, locale))
             .join(', '),
     );
     i = j + 1;
@@ -133,18 +162,21 @@ export function dayRange(days: string[]): string {
   return parts.join(', ');
 }
 
-export function resolveHours(hours: LocationLike['hours']): FooterContact['hours'] {
+export function resolveHours(
+  hours: LocationLike['hours'],
+  locale?: string,
+): FooterContact['hours'] {
   const rows: { first: number; days: string; time: string }[] = [];
   for (const h of hours ?? []) {
     const days = Array.isArray(h.dayOfWeek) ? h.dayOfWeek.filter((d) => typeof d === 'string') : [];
     const opens = text(h.opens);
     const closes = text(h.closes);
-    const label = dayRange(days as string[]);
+    const label = dayRange(days as string[], locale);
     if (!label || !opens || !closes) continue;
     const first = Math.min(
       ...(days as string[]).map((d) => DAYS.indexOf(d as (typeof DAYS)[number])),
     );
-    rows.push({ first, days: label, time: `${clock(opens)}–${clock(closes)}` });
+    rows.push({ first, days: label, time: `${clock(opens, locale)}–${clock(closes, locale)}` });
   }
   return rows.sort((a, b) => a.first - b.first).map(({ days, time }) => ({ days, time }));
 }
@@ -180,10 +212,14 @@ function pickLocation(org: OrganizationLike, location?: string): LocationLike | 
   return key ? locs[key] : undefined;
 }
 
-/** The contact column's content, or `null` when the config states none of it. */
+/**
+ * The contact column's content, or `null` when the config states none of it. `locale` is the
+ * language the opening hours are written in (English unless it is French).
+ */
 export function resolveContact(
   org: OrganizationLike | undefined,
   location?: string,
+  locale?: string,
 ): FooterContact | null {
   if (!org) return null;
   const loc = pickLocation(org, location);
@@ -192,7 +228,7 @@ export function resolveContact(
   const address = addressLines(org.address).length
     ? addressLines(org.address)
     : addressLines(loc?.address);
-  const hours = resolveHours(loc?.hours);
+  const hours = resolveHours(loc?.hours, locale);
   const links = Object.entries(org.links ?? {}).flatMap(([key, value]) => {
     const href = safeUrl(value);
     const label = LINK_LABELS[key];

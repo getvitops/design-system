@@ -26,14 +26,14 @@ body:
     id: output-format
     attributes:
       label: Output format
-      options: [css, bricks, tailwind, design, Not applicable]
+      options: [css, tailwind, design, bricks (deprecated), Not applicable]
     validations:
       required: true
   - type: dropdown
     id: platform
     attributes:
       label: Platform
-      options: [EmDash, Static Astro, Bricks / WordPress, Other]
+      options: [EmDash, Static Astro, Bricks / WordPress (deprecated), Other]
     validations:
       required: true
   - type: textarea

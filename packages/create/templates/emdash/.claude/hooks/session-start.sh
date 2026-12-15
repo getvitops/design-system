@@ -2,8 +2,8 @@
 #
 # SessionStart hook for Claude Code on the web.
 #
-# The web container ships Node 20/21/22, but this project pins Node 24 via
-# `devEngines` in package.json. This hook installs Node 24 (via the image's
+# The web container ships Node 20/21/22, but this project pins Node 26 via
+# `devEngines` in package.json. This hook installs Node 26 (via the image's
 # nvm), makes it win over the baked-in Node on PATH for the whole session,
 # activates the pinned pnpm, and installs dependencies so `astro check`,
 # builds, and the EmDash CLI all run against the version the project expects.
@@ -14,21 +14,21 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
 	exit 0
 fi
 
-# --- Node 24 (matches package.json > devEngines.runtime) ---------------------
+# --- Node 26 (matches package.json > devEngines.runtime) ---------------------
 export NVM_DIR="${NVM_DIR:-/opt/nvm}"
 # shellcheck disable=SC1091
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 
-nvm install 24
-nvm alias default 24
+nvm install 26
+nvm alias default 26
 
 # The base image prepends its own node bin dir to PATH, ahead of nvm's shims,
-# so a plain `node` resolves to the baked-in version. Put Node 24's bin dir
+# so a plain `node` resolves to the baked-in version. Put Node 26's bin dir
 # first for this session and persist it to every subsequent tool call via
 # $CLAUDE_ENV_FILE.
-NODE24_BIN="$(dirname "$(nvm which 24)")"
-export PATH="$NODE24_BIN:$PATH"
-echo "export PATH=\"$NODE24_BIN:\$PATH\"" >> "$CLAUDE_ENV_FILE"
+NODE26_BIN="$(dirname "$(nvm which 26)")"
+export PATH="$NODE26_BIN:$PATH"
+echo "export PATH=\"$NODE26_BIN:\$PATH\"" >> "$CLAUDE_ENV_FILE"
 
 # --- Dependencies (pnpm, pinned via package.json > packageManager) -----------
 # pnpm is the bootstrap here: `vp` (Vite+) is a devDependency, so it only exists

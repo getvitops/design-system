@@ -69,7 +69,12 @@ const SECTION_FIELDS_V1: BlockFieldDefinition[] = [
   { slug: 'secondary_label', label: 'Second link text', type: 'string' },
   { slug: 'secondary_href', label: 'Second link URL', type: 'string' },
   { slug: 'body', label: 'Content (any blocks)', type: 'portableText' },
-  select('layout', 'Layout', ['stack', 'center', 'split'], 'stack'),
+  select(
+    'layout',
+    'Layout (flat: no centred column or inner wrapper, so the body blocks set their own width)',
+    ['stack', 'center', 'split', 'flat'],
+    'stack',
+  ),
   select(
     'stack',
     'Spacing (rhythm: head and body use the vertical-rhythm scale, as a page opener or prose stack)',

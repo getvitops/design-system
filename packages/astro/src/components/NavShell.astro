@@ -27,6 +27,7 @@
  * panel, so it works from the first paint and degrades to a visible panel if the
  * Popover API is missing.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 interface Props {
   /**
    * The panel's id, and the `popovertarget` the toggle points at.
@@ -64,6 +65,7 @@ interface Props {
   class?: string;
 }
 
+const locale = pageLocale(Astro);
 const {
   id,
   label,
@@ -106,7 +108,7 @@ const edge = side === 'end' ? 'drawer--right' : 'drawer--left';
         <button
           class="navshell__toggle"
           popovertarget={id}
-          aria-label={toggleLabel ?? `Open ${label}`}
+          aria-label={toggleLabel ?? ui(locale, 'openNamed', { label })}
         >
           <slot name="toggle-label">{label}</slot>
         </button>
@@ -119,7 +121,7 @@ const edge = side === 'end' ? 'drawer--right' : 'drawer--left';
       class="navshell__close"
       popovertarget={id}
       popovertargetaction="hide"
-      aria-label={`Close ${label}`}
+      aria-label={ui(locale, 'closeNamed', { label })}
     >
       &times;
     </button>

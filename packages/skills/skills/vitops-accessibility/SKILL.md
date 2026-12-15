@@ -36,7 +36,7 @@ example a designer's mocks miss contrast). Either can be a legitimate decision.
 ## `site.accessibility`
 
 In `vitops.json`: `{ standard: 'wcag20' | 'wcag21' | 'wcag22', level: 'none' | 'A' | 'AA' | 'AAA', acceptedRisk?: string }`
-(schema: `packages/config/src/accessibility.ts`). It records the client's **target**, not a
+(schema: `vp exec vitops docs config site.accessibility`). It records the client's **target**, not a
 conformance claim. New scaffolds default to `wcag21` / `AA`.
 
 - Unset, `AA` and `AAA`: a WCAG 2 contrast-ratio miss **fails the generator build**; at `A`/`none` it only warns.
@@ -94,7 +94,7 @@ tokens, so there is nothing for the layer to re-point and the toggle is inert th
   and **fails a page that has no toggle** or where a contrast failure survives the layer. Do not set
   it for a site that does not render the toggle everywhere: that would downgrade a real failure.
 - **Forced colours:** the focus ring, masthead, sitenav, floating surfaces (an outline) and the
-  switch are covered and tested (`site/e2e/forced-colors.e2e.ts`). Other patterns that mark a
+  switch are covered and tested in the toolkit's own end-to-end suite. Other patterns that mark a
   boundary with `box-shadow` alone have not been individually checked; say so rather than implying
   every pattern is covered.
 
@@ -103,8 +103,8 @@ tokens, so there is nothing for the layer to re-point and the toggle is inert th
 Use the existing mechanisms; do not restate them here.
 
 - **Markup first.** Prefer native HTML and platform features. Tier-2 web components must have
-  an accessible no-JS fallback (see AGENTS.md "Component architecture"); `site/e2e/no-js-fallback.e2e.ts`
-  and `site/e2e/forced-colors.e2e.ts` prove it for focus rings and fallbacks.
+  an accessible no-JS fallback; the toolkit's own end-to-end suite runs
+  real Chromium with JavaScript off and with forced colours to prove it for focus rings and fallbacks.
 - **Run `vitops audit`** (axe + Lighthouse; a second axe pass when `contrastToggle` is set) on a built site. Reports go to `.vitops/audit/`
   (`report.json`, `report.md`, `report.html`). **They are build artifacts only: never publish them
   in the site**, because they list every violation. The report's `MANUAL_CHECKS` list is what

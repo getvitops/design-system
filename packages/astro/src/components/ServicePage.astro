@@ -11,6 +11,7 @@
  *     <p>Your own copy.</p>
  *   </ServicePage>
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import Service from '../schemas/Service.astro';
 import { t } from '@getvitops/utils';
 import { serviceToGraph, type ServiceSource } from '../schemas/graph-adapters.ts';
@@ -48,8 +49,8 @@ const {
   schema = true,
   labels: labelOverrides,
 } = Astro.props;
-const labels = { offers: 'Pricing', ...labelOverrides };
 const active = locale ?? defaultLocale;
+const labels = { offers: ui(active || pageLocale(Astro), 'pricing'), ...labelOverrides };
 const name = t(service.name, active, defaultLocale);
 const description = t(service.description, active, defaultLocale);
 const Heading = `h${level}` as 'h1';

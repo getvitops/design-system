@@ -98,101 +98,17 @@ export function outlineTag(
   return `h${clamped}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 }
 
-/** One run of inline text, optionally a link. */
-export interface Run {
-  text: string;
-  href?: string;
-  /** Written `**like this**`. */
-  strong?: boolean;
-}
-
-/**
- * Plain text with `[label](url)` links, as runs a template renders with no `set:html`.
- *
- * Repeater sub-fields are scalar strings, so a card's body cannot hold a link node; this is
- * the smallest syntax that lets an editor write one. Every `href` goes through
- * {@link safeHref}, and an unsafe one degrades to its label as plain text. Anything else —
- * including HTML — stays literal text, which the template escapes.
- */
-export function linkRuns(input: unknown): Run[] {
-  const source = text(input);
-  const runs: Run[] = [];
-  let last = 0;
-  for (const m of source.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
-    if (m.index > last) runs.push(...strongRuns(source.slice(last, m.index)));
-    const href = safeHref(m[2]);
-    runs.push(href ? { text: m[1]!, href } : { text: m[1]! });
-    last = m.index + m[0].length;
-  }
-  if (last < source.length) runs.push(...strongRuns(source.slice(last)));
-  return runs;
-}
-
-/** `**bold**` spans as `strong` runs. Unbalanced stars stay literal. */
-function strongRuns(source: string): Run[] {
-  const runs: Run[] = [];
-  let last = 0;
-  for (const m of source.matchAll(/\*\*([^*]+)\*\*/g)) {
-    if (m.index > last) runs.push({ text: source.slice(last, m.index) });
-    runs.push({ text: m[1]!, strong: true });
-    last = m.index + m[0].length;
-  }
-  if (last < source.length) runs.push({ text: source.slice(last) });
-  return runs;
-}
-
-/** One block of a rich body: a paragraph, or a list whose items are lines. */
-export type BodyBlock = { kind: 'p'; text: string } | { kind: 'ul' | 'ol'; items: string[] };
-
-/**
- * A multiline editor field as paragraphs and lists. Blank lines separate blocks; a block whose
- * every line starts `- ` or `* ` is a bullet list, one whose every line starts `1. ` (any
- * number) is a numbered list, and anything else is a paragraph (its lines joined by a space).
- * Each text is for `linkRuns()`, so links and `**bold**` work in all of them and nothing is HTML.
- */
-export function bodyBlocks(input: unknown): BodyBlock[] {
-  return text(input)
-    .split(/\n\s*\n/)
-    .map((chunk) => chunk.trim())
-    .filter(Boolean)
-    .map((chunk): BodyBlock => {
-      const lines = chunk
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
-      if (lines.every((l) => /^[-*] +\S/.test(l)))
-        return { kind: 'ul', items: lines.map((l) => l.replace(/^[-*] +/, '')) };
-      if (lines.every((l) => /^\d+[.)] +\S/.test(l)))
-        return { kind: 'ol', items: lines.map((l) => l.replace(/^\d+[.)] +/, '')) };
-      return { kind: 'p', text: lines.join(' ') };
-    });
-}
-
-/** A rich body as plain text, for structured data: links and bold flattened, list items joined. */
-export function bodyPlainText(blocks: BodyBlock[]): string {
-  const flat = (t: string) =>
-    linkRuns(t)
-      .map((r) => r.text)
-      .join('');
-  return blocks.map((b) => (b.kind === 'p' ? flat(b.text) : b.items.map(flat).join(' '))).join(' ');
-}
-
-/**
- * A heading with accent marks: `Two services. *One team.*` → the starred run is `accent`.
- * Unbalanced stars stay literal.
- */
-export function accentRuns(input: unknown): { text: string; accent: boolean }[] {
-  const source = text(input);
-  const runs: { text: string; accent: boolean }[] = [];
-  let last = 0;
-  for (const m of source.matchAll(/\*([^*]+)\*/g)) {
-    if (m.index > last) runs.push({ text: source.slice(last, m.index), accent: false });
-    runs.push({ text: m[1]!, accent: true });
-    last = m.index + m[0].length;
-  }
-  if (last < source.length) runs.push({ text: source.slice(last), accent: false });
-  return runs;
-}
+// The inline-markup runs live in `@getvitops/astro` (`<InlineText>`), so a component outside EmDash
+// renders an editor's text the same way; re-exported for the block adapters.
+import {
+  accentRuns,
+  bodyBlocks,
+  bodyPlainText,
+  linkRuns,
+  type BodyBlock,
+  type Run,
+} from '@getvitops/astro/components/inline-text.ts';
+export { accentRuns, bodyBlocks, bodyPlainText, linkRuns, type BodyBlock, type Run };
 
 /** Non-empty trimmed lines of a multiline field (a checklist, a feature list). */
 export function lines(input: unknown): string[] {

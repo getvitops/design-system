@@ -10,8 +10,15 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
-// The page language is the site's first declared locale, not a hard-coded one.
-const lang = Object.keys(config.site?.locales ?? {})[0] ?? 'en';
+// The page language: screen readers pick their pronunciation from it, and the toolkit's components
+// choose their default text by it. Astro's current locale when i18n routing is on, else the site's
+// `defaultLocale` (not merely the first `locales` key, which JSON order does not promise to mean
+// anything), else English.
+const lang =
+  Astro.currentLocale ??
+  config.site?.defaultLocale ??
+  Object.keys(config.site?.locales ?? {})[0] ??
+  'en';
 ---
 
 <html lang={lang}>

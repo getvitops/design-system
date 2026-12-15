@@ -33,10 +33,16 @@ export {
   categoryOf,
   isAdProvider,
   renderTag,
+  serverReportingSteps,
   tagId,
   txtRecord,
 } from './providers.ts';
-export type { AdPlatform, AdTagSpec, AdVerificationSpec } from './providers.ts';
+export type {
+  AdPlatform,
+  AdTagSpec,
+  AdVerificationSpec,
+  ServerReportingSpec,
+} from './providers.ts';
 
 export { normalizeConversionActionIds, normalizeConversionLabels } from './types.ts';
 export type {

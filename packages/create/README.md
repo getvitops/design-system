@@ -56,7 +56,7 @@ with every relevant `@getvitops/*` package pre-wired:
   `promote` agent skill (`.agents/skills/promote/`) that opens the
   `dev → main` PR with auto-merge.
 - **AI tooling baked in** — `.mcp.json` with the Astro + EmDash docs MCP
-  servers, and a Claude Code web SessionStart hook that installs Node 24
+  servers, and a Claude Code web SessionStart hook that installs Node 26
   (matching `devEngines`) and the pinned pnpm in the remote container.
 
 The scaffolded README walks through local dev (`pnpm dev` — no Cloudflare
@@ -77,8 +77,9 @@ Template dependencies must use concrete npm ranges (no `workspace:*` /
 placeholder imagery shared across templates — `vp create` copies only the
 one directory a template names, so there's no step that could copy a
 sibling `assets/` for you. Mirror any new file into each template's
-`src/assets/placeholder/` by hand; `templates.test.ts` asserts every mirror
-stays byte-identical to the source.
+`src/assets/placeholder/`, and into the emdash template's `public/placeholder/`
+(content names images by URL), by hand; `templates.test.ts` asserts every
+mirror stays byte-identical to the source.
 
 ## Changelog
 

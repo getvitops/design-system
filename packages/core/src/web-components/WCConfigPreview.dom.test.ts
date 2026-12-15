@@ -18,6 +18,10 @@ let calls: unknown[];
 const flush = async () => {
   await vi.advanceTimersByTimeAsync(250);
 };
+const edit = async () => {
+  source.dispatchEvent(new Event('config-change'));
+  await flush();
+};
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -47,7 +51,13 @@ const style = () => document.getElementById('vitops-preview');
 const status = () => element.querySelector('[role="status"]')!;
 
 describe('<wc-config-preview>', () => {
-  it('renders the base merged with the form, once, as a single style element at the end of head', () => {
+  it('renders nothing until the first edit, so the generator is not fetched on load', () => {
+    expect(calls).toEqual([]);
+    expect(style()).toBeNull();
+  });
+
+  it('renders the base merged with the form, once, as a single style element at the end of head', async () => {
+    await edit();
     expect(calls[0]).toEqual({ a: 1, b: 2 });
     expect(document.querySelectorAll('#vitops-preview')).toHaveLength(1);
     expect(document.head.lastElementChild).toBe(style());
@@ -61,7 +71,15 @@ describe('<wc-config-preview>', () => {
     expect(document.querySelectorAll('#vitops-preview')).toHaveLength(1);
   });
 
+  it('applies nothing when the first edit is refused', async () => {
+    source.value = { bad: true };
+    await edit();
+    expect(style()).toBeNull();
+    expect(status().textContent).toContain('names no hue');
+  });
+
   it('keeps the last good CSS and says why when the generator refuses a document', async () => {
+    await edit();
     const good = style()!.textContent;
     source.value = { bad: true };
     source.dispatchEvent(new Event('config-change'));
@@ -75,6 +93,7 @@ describe('<wc-config-preview>', () => {
   });
 
   it('unticking the toggle removes the preview, and ticking it brings it back', async () => {
+    await edit();
     const toggle = element.querySelector('input[type="checkbox"]') as HTMLInputElement;
     toggle.checked = false;
     toggle.dispatchEvent(new Event('change'));
@@ -86,6 +105,8 @@ describe('<wc-config-preview>', () => {
   });
 
   it('Reset removes the style and stops previewing', async () => {
+    await edit();
+    expect(style()).not.toBeNull();
     (element.querySelector('button') as HTMLButtonElement).click();
     expect(style()).toBeNull();
     source.dispatchEvent(new Event('config-change'));

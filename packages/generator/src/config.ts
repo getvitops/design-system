@@ -342,11 +342,11 @@ const EnvironmentSchema = z.strictObject({
   ),
   defaultUrl: desc(
     z.optional(z.url()),
-    "The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops setup hosting`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.",
+    "The worker's own hostname (`<name>.<account>.workers.dev`), written by `vitops hosting setup`. While set, and until `onDomain` is true, the environment is served from here: canonical URLs use it and robots is `noindex,nofollow`.",
   ),
   onDomain: desc(
     z.optional(z.boolean()),
-    'Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops setup domain` flips it at cutover.',
+    'Whether `url` is live. Only meaningful with `defaultUrl`: unset or false serves from `defaultUrl`; true serves from `url`. `vitops domain setup` flips it at cutover.',
   ),
   api: desc(z.optional(z.url()), 'API origin, when different from `url`.'),
   analytics: desc(z.optional(z.boolean()), 'Whether analytics fire in this environment.'),
@@ -708,10 +708,20 @@ export const ACCESSIBILITY_REVIEW_CADENCES = ['annually', 'semi-annually', 'quar
  */
 const HttpUrl = z.url().check(z.regex(/^https?:\/\//i));
 
+/**
+ * A legal document's meta description. One schema for all four documents, so they cannot drift.
+ * Resolved by `legalDescription()` (`legal/descriptions.ts`).
+ */
+const LegalDescriptionSchema = desc(
+  z.optional(LocalizableSchema),
+  "Meta description of this document's page (what a search result shows under its title): a string for every language, or `{ en, fr }`. A language missing from the map gets the generated default in that language. Unset, a generated default naming the business is used, so legal pages never share the site tagline. On EmDash an editor can override it per page in the Legal admin.",
+);
+
 const AccessibilityStatementSchema = z.strictObject({
   enabled: z.boolean(),
   url: z.optional(z.url()),
   lastUpdated: z.optional(IsoDate),
+  description: LegalDescriptionSchema,
   law: desc(
     z.optional(z.enum(ACCESSIBILITY_LAWS)),
     'The accessibility statute the statement cites. `aoda` (Accessibility for Ontarians with Disabilities Act) is the only member today. AODA wording is printed **only** when this is set, so a client outside Ontario never gets a statutory claim that is not theirs.',
@@ -995,7 +1005,7 @@ const SiteSectionSchema = z.strictObject({
   ),
   notifications: desc(
     NotificationsSchema,
-    'Where site notifications (form submissions, tracked calls) are sent. TODO: `sms` and `persist` channels — only `email` is implemented.',
+    'Where site notifications (form submissions, tracked calls) are sent, and whether submissions are also kept in the site database (`persist`). TODO: an `sms` channel — only `email` and `persist` are implemented.',
   ),
   tracking: desc(TrackingSchema, 'Ad-click attribution for conversion tracking.'),
   ads: desc(
@@ -1027,6 +1037,7 @@ const SiteSectionSchema = z.strictObject({
             enabled: z.boolean(),
             url: z.optional(z.url()),
             lastUpdated: z.optional(IsoDate),
+            description: LegalDescriptionSchema,
             privacyOfficer: desc(
               z.optional(ContactConfigSchema),
               'Who privacy requests go to. Falls back to `contact`, then `primaryLocation`.',
@@ -1054,6 +1065,7 @@ const SiteSectionSchema = z.strictObject({
             enabled: z.boolean(),
             url: z.optional(z.url()),
             lastUpdated: z.optional(z.nullable(IsoDate)),
+            description: LegalDescriptionSchema,
             governingLaw: desc(
               z.optional(z.string()),
               'Governing-law clause, in prose (e.g. "the Province of Ontario"). Defaults from the contact address.',
@@ -1071,6 +1083,7 @@ const SiteSectionSchema = z.strictObject({
               z.optional(IsoDate),
               'When the cookie notice last changed, printed on that page. Its own date: the privacy policy and terms each carry theirs.',
             ),
+            description: LegalDescriptionSchema,
             type: desc(z.optional(z.enum(['opt-in', 'opt-out'])), 'Consent model.'),
             position: z.optional(z.enum(['top', 'bottom', 'center'])),
             categories: z.optional(z.array(z.string())),
@@ -1124,7 +1137,7 @@ const SiteSectionSchema = z.strictObject({
         ),
         name: desc(
           z.optional(z.string()),
-          'App name for the generated web manifest. Setting this AND `themeColor` is what makes the site installable: together they emit `site.webmanifest` (with `display: "standalone"`) and link it. Neither alone does anything. A marketing site that does not want a browser offering to install it should leave one of them unset.',
+          'App name for the generated web manifest. Setting this AND `themeColor` emits `site.webmanifest` and links it, which gives supporting browsers the name, icons and colours for a cohesive theme. Neither alone does anything. Whether browsers may offer to install the site is a separate switch: `webmanifest.installable`.',
         ),
         themeColor: desc(
           z.optional(z.string()),
@@ -1137,6 +1150,17 @@ const SiteSectionSchema = z.strictObject({
       }),
     ),
     'Favicon/PWA asset generation (consumed by `@getvitops/utils` favicon tooling).',
+  ),
+  webmanifest: desc(
+    z.optional(
+      z.strictObject({
+        installable: desc(
+          z.optional(z.boolean()),
+          'Let browsers offer to install the site as an app (default false). On, the manifest says `display: "standalone"`, so Chromium and Edge show their install prompt and address-bar install icon. Off, it says `display: "browser"`: the manifest still themes the browser, but nothing offers to install it. No service worker is shipped either way.',
+        ),
+      }),
+    ),
+    'Web app manifest behaviour. The manifest itself is emitted when `favicon.name` and `favicon.themeColor` are both set.',
   ),
   deployment: desc(
     DeploymentSchema,
@@ -1803,16 +1827,31 @@ export function validateConfig(input: unknown): ConfigValidationResult {
   if (site.campaigns) {
     const at = ['site', 'campaigns'];
     const provider = site.campaigns.provider;
-    if (provider === 'zoho-campaigns' && site.campaigns.zohoCampaigns == null)
+    // What each provider needs: the per-list id slot, and the block beside `lists` if it has one.
+    const needs: Record<
+      typeof provider,
+      {
+        idKey?: 'zohoCampaigns' | 'sendfox' | 'googleContacts' | 'microsoft365';
+        block?: 'zohoCampaigns' | 'microsoft365' | 'zohoContacts';
+      }
+    > = {
+      'zoho-campaigns': { idKey: 'zohoCampaigns', block: 'zohoCampaigns' },
+      sendfox: { idKey: 'sendfox' },
+      'google-contacts': { idKey: 'googleContacts' },
+      'microsoft-365': { idKey: 'microsoft365', block: 'microsoft365' },
+      // Labels only: Zoho's API cannot add a contact to a category, so a list has no id slot.
+      'zoho-contacts': { block: 'zohoContacts' },
+    };
+    const { idKey, block } = needs[provider];
+    if (block && site.campaigns[block] == null)
       errors.push(
         issue(
-          [...at, 'zohoCampaigns'],
-          'site.campaigns.provider is "zoho-campaigns" but site.campaigns.zohoCampaigns is missing',
+          [...at, block],
+          `site.campaigns.provider is "${provider}" but site.campaigns.${block} is missing`,
         ),
       );
     for (const [key, list] of Object.entries(site.campaigns.lists)) {
-      const idKey = provider === 'zoho-campaigns' ? 'zohoCampaigns' : 'sendfox';
-      if (list[idKey] == null)
+      if (idKey && list[idKey] == null)
         errors.push(
           issue(
             [...at, 'lists', key, idKey],
@@ -1968,6 +2007,60 @@ export function accessibilityStatementWarnings(cfg: Config): string[] {
     out.push(
       `accessibilityStatement: site.accessibility.level is "${level}", so the statement will name that as the target. Most accessibility law asks for AA.`,
     );
+  return out;
+}
+
+/**
+ * Warnings for a site that keeps its form submissions (`site.notifications.persist`): the lead log
+ * holds names, addresses, phone numbers and IPs, and a visitor is owed a statement of how long. Not
+ * errors, so they never block a build; the same shape as `accessibilityStatementWarnings`.
+ *
+ * The privacy policy states the period itself, derived from `retentionDays` (`leadRetention` in
+ * `legal/derive.ts`), so the one way it goes wrong is that the policy is not being generated.
+ */
+export function leadLogWarnings(cfg: Config): string[] {
+  const persist = cfg.site.notifications?.persist;
+  if (!persist) return [];
+  const out: string[] = [];
+  const policy = cfg.site.legal?.privacyPolicy;
+  if (!policy?.enabled)
+    out.push(
+      'notifications.persist keeps form submissions (names, emails, phone numbers, IPs), but `site.legal.privacyPolicy` is not enabled, so no generated policy tells visitors how long they are kept. Enable it, or state the period in your own policy.',
+    );
+  else if (policy.retention)
+    out.push(
+      '`site.legal.privacyPolicy.retention` and `site.notifications.persist` both state a retention period, and the privacy policy publishes both. Check they agree: the first is your own wording, the second is what the lead log actually enforces.',
+    );
+  return out;
+}
+
+/** Longer than this, a search result cuts the description off. */
+export const LEGAL_DESCRIPTION_MAX = 160;
+
+/**
+ * Warnings for a `site.legal.<doc>.description` that a search result would truncate. Not errors,
+ * so they never block a build; the same shape as `accessibilityStatementWarnings`.
+ */
+export function legalDescriptionWarnings(cfg: Config): string[] {
+  const legal = cfg.site.legal;
+  const blocks = {
+    privacyPolicy: legal?.privacyPolicy,
+    termsOfService: legal?.termsOfService,
+    cookieConsent: legal?.cookieConsent,
+    accessibilityStatement: legal?.accessibilityStatement,
+  };
+  const out: string[] = [];
+  for (const [name, block] of Object.entries(blocks)) {
+    const value = block?.description;
+    if (value == null) continue;
+    const entries: [string, string][] =
+      typeof value === 'string' ? [['', value]] : Object.entries(value);
+    for (const [locale, text] of entries)
+      if (text.trim().length > LEGAL_DESCRIPTION_MAX)
+        out.push(
+          `legal.${name}.description${locale ? `.${locale}` : ''} is ${text.trim().length} characters; search results cut descriptions off at about ${LEGAL_DESCRIPTION_MAX}.`,
+        );
+  }
   return out;
 }
 

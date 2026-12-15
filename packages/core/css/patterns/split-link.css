@@ -57,6 +57,12 @@
   }
 }
 
+/* A `popovertarget` toggle reports its expanded state to assistive tech natively but sets no
+   attribute, so the caret reads the panel's own state as well. */
+.split-link:has(> .split-link__panel:is(:popover-open, .\:popover-open)) .split-link__caret {
+  rotate: 180deg;
+}
+
 /* ── Panel — the content box (shared by the live popover and the builder's
       always-visible editing variant, which omits the `popover` attribute) ───── */
 .split-link__panel {

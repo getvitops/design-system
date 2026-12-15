@@ -28,6 +28,9 @@ export {
   serializeTrackingCookie,
 } from './cookie.ts';
 
+export { CONSENT_COOKIE, CONSENT_COOKIE_VERSION, readMarketingConsent } from './consent.ts';
+export type { MarketingConsent } from './consent.ts';
+
 export { getPrimaryClickId, identifyPlatform } from './platform.ts';
 
 export {

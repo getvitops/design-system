@@ -49,7 +49,7 @@ before promising a client either: country lists change.
 - Google decides who is shown a number (ad click, remembered for a while in a cookie; `cache: false`
   turns that cache off). Only one number per page can be tracked this way.
 - **Double counting:** one call can count as the tap action and the call action. In Google Ads make
-  one secondary. `vitops ads lint` reminds you when both are set.
+  one secondary. `vitops ads check` reminds you when both are set.
 - **Verification:** with a swapped number Google can't verify the domain by scanning the page. Link
   Search Console. A tag installed through Google Tag Manager can't verify it either, so don't move this
   tag into GTM.
@@ -82,7 +82,7 @@ before promising a client either: country lists change.
 - The tap beacon carries which number was dialled, so the conversion notification says e.g. "Number
   shown: meta tracking number". The call itself is attributed by the provider's own reporting.
 - The decision lives in `@getvitops/utils/tracking`'s `selectPhoneNumber()` (pure, tested). The
-  capture script `packages/astro/src/scripts/tracking.ts` mirrors it because it is inlined into the
+  capture script that `@getvitops/astro`'s `<Tracking />` inlines mirrors it because it is inlined into the
   document; `tracking.test.ts` pins the two, so change them together.
 
 ## Privacy policy
@@ -101,6 +101,6 @@ watch the Report-Only console on a landing page with `#google-wcc-debug` for the
 
 ## Verifying a change
 
-- `vitops validate` / `vitops ads lint` after editing `vitops.json`.
+- `vitops validate` / `vitops ads check` after editing `vitops.json`.
 - In a browser: load `/?fbclid=test` and confirm the Meta number appears and the `tel:` href matches;
   load `/` and confirm the real number; load with JavaScript disabled and confirm the real number.

@@ -115,6 +115,32 @@
   }
 }
 
+/* A timeline (`steps--timeline`): a dot instead of the number, and each item can open with its date
+   (`.steps__date`, a `<time>`). The dot sits on the date's line, so the connector starts below it.
+   Composes with `--row`, `--cards` and `--animated`, which read the same properties. */
+.steps.steps--timeline {
+  /* Its own property: `--steps-marker-size` is a pattern token a site sets for the numbered disc. */
+  --_marker: var(--steps-dot-size, 0.875rem);
+  --_dot-offset: var(--steps-dot-offset, 0.35em);
+
+  .steps__item::before {
+    content: '';
+    margin-block-start: var(--_dot-offset);
+    background-color: var(--tone-solid, currentColor);
+  }
+
+  .steps__item:not(:last-child)::after {
+    inset-block-start: calc(var(--_marker) + var(--_dot-offset));
+  }
+}
+
+.steps .steps__date {
+  font-size: var(--steps-date-size, 0.875em);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tone-solid, currentColor);
+}
+
 /* A compact sequence (`steps--compact`): small outlined markers, a divider between steps instead of
    a connector, and a smaller title. The sizes are the same properties the default reads, so a
    block's `style` field still wins. */
@@ -228,6 +254,11 @@
       inset-block-end: auto;
       inline-size: auto;
       block-size: var(--_line);
+    }
+
+    /* The dot sits above the date here, not beside it, so it needs no offset. */
+    &.steps--timeline .steps__item::before {
+      margin-block-start: 0;
     }
   }
 }

@@ -3,7 +3,7 @@
 #
 # There is no dev branch and no promotion step. Pages render on demand and are cached at the edge,
 # so a publish in the EmDash admin is live on the next request with no deploy; this workflow ships
-# code only. Want somewhere to try a change first? `vitops setup stage` adds an optional stage
+# code only. Want somewhere to try a change first? `vitops stage setup` adds an optional stage
 # worker (stage.<domain>) pulled from production, with its own deploy workflow.
 #
 # Deploys via the vitops toolchain's reusable EmDash deploy workflow — see
@@ -12,7 +12,7 @@
 # deliberately if you want to pick up a change.
 #
 # Approval: by default this deploys on push. To require an admin's approval first, run
-# `vitops setup repo --require-approval` (it creates the `production` environment with required
+# `vitops repo setup --require-approval` (it creates the `production` environment with required
 # reviewers; needs GitHub Pro/Team on a private repo).
 #
 # Required repo secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID

@@ -1,38 +1,13 @@
 ---
 /**
- * A multiline editor field as paragraphs and lists (`bodyBlocks()`), with `[text](url)` links and
- * `**bold**` inside each. Internal to the block adapters; no `set:html`, so editor text cannot
- * inject markup.
+ * A multiline editor field as paragraphs and lists: `@getvitops/astro`'s `<TextBody>`, kept under
+ * this name for the block adapters.
  */
-import RichText from './RichText.astro';
-import { bodyBlocks } from './value.ts';
+import TextBody from '@getvitops/astro/components/TextBody.astro';
 
 interface Props {
   text: unknown;
 }
-const blocks = bodyBlocks(Astro.props.text);
 ---
 
-{blocks.map((block) =>
-  block.kind === 'p' ? (
-    <p>
-      <RichText text={block.text} />
-    </p>
-  ) : block.kind === 'ul' ? (
-    <ul>
-      {block.items.map((item) => (
-        <li>
-          <RichText text={item} />
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <ol>
-      {block.items.map((item) => (
-        <li>
-          <RichText text={item} />
-        </li>
-      ))}
-    </ol>
-  ),
-)}
+<TextBody text={Astro.props.text} />

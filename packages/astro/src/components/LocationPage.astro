@@ -41,6 +41,7 @@
  * (`<Carousel>`, `<Gallery>`); the JSON-LD still lists them.
  */
 import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
 import LocalBusiness from '../schemas/LocalBusiness.astro';
 import { t } from '@getvitops/utils';
 import { locationToLocalBusiness, type LocationSource } from '../schemas/graph-adapters.ts';
@@ -72,17 +73,20 @@ export interface Props extends Omit<HTMLAttributes<'article'>, 'slot'> {
   labels?: Partial<Labels>;
 }
 
-const DEFAULT_LABELS: Labels = {
-  hours: 'Opening hours',
-  days: 'Days',
-  openingTimes: 'Hours',
-  special: 'Holiday and special hours',
-  dates: 'Dates',
-  closed: 'Closed',
-  photos: 'Photos',
-  phone: 'Phone',
-  email: 'Email',
-};
+/** The visible words in `locale`'s language (English unless it is French). */
+function defaultLabels(locale: string): Labels {
+  return {
+    hours: ui(locale, 'hours'),
+    days: ui(locale, 'days'),
+    openingTimes: ui(locale, 'openingTimes'),
+    special: ui(locale, 'specialHours'),
+    dates: ui(locale, 'dates'),
+    closed: ui(locale, 'closed'),
+    photos: ui(locale, 'photos'),
+    phone: ui(locale, 'phone'),
+    email: ui(locale, 'email'),
+  };
+}
 
 const {
   location,
@@ -95,8 +99,8 @@ const {
   class: className,
   ...rest
 } = Astro.props;
-const labels = { ...DEFAULT_LABELS, ...labelOverrides };
 const active = locale ?? defaultLocale;
+const labels = { ...defaultLabels(active || pageLocale(Astro)), ...labelOverrides };
 const name = t(location.name, active, defaultLocale);
 const description = t(location.description, active, defaultLocale);
 const Heading = `h${level}` as 'h1';

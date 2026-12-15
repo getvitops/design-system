@@ -1,4 +1,5 @@
 ---
+import { pageLocale, ui } from '../ui-strings.ts';
 import Icon from './Icon.astro';
 
 type Attrs = Record<string, string | number | boolean>;
@@ -44,10 +45,11 @@ interface Props {
   iconResolver?: (name: string) => string;
 }
 
+const locale = pageLocale(Astro);
 const {
   id,
   label,
-  closeLabel = 'Close',
+  closeLabel = ui(locale, 'close'),
   closeButton = true,
   position = 'left',
   trigger,
@@ -75,10 +77,12 @@ const { class: dialogAttrClass, style: dialogAttrStyle, ...dialogRestAttrs } = a
     commandfor={id}
     command="show-modal"
     class:list={[trigger?.class || 'btn', triggerAttrClass]}
-    aria-label={trigger?.label || 'Open drawer'}
+    aria-label={trigger?.label || ui(locale, 'openDrawer')}
     {...triggerRestAttrs}
   >
-    <span class:list={[trigger?.icon && 'visually-hidden']}>{trigger?.label || 'Open'}</span>
+    <span class:list={[trigger?.icon && 'visually-hidden']}>
+      {trigger?.label || ui(locale, 'open')}
+    </span>
     {trigger?.icon && <Icon name={iconResolver(trigger.icon)} />}
   </button>
 </slot>

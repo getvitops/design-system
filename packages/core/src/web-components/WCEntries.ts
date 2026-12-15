@@ -1,3 +1,4 @@
+import { msg } from './utils/i18n.js';
 import { BaseElement } from './BaseElement.js';
 import { initFromLightDom } from './utils/upgrade.js';
 import { scrollBehavior } from './utils/motion.js';
@@ -290,7 +291,7 @@ export class WCEntries extends BaseElement {
   #createNav(): void {
     const nav = document.createElement('nav');
     nav.classList.add('entries__nav');
-    nav.setAttribute('aria-label', 'Column selector');
+    nav.setAttribute('aria-label', msg(this, 'entries.columns'));
     // Not `aria-hidden`: these are real, focusable buttons, and hiding a focusable element
     // from assistive tech leaves a keyboard user on a control nothing announces. The table
     // they steer stays `aria-hidden` (it duplicates the `<dl>`, which is what AT reads) and

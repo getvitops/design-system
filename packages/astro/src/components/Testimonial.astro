@@ -1,0 +1,81 @@
+---
+/**
+ * `<Testimonial quote="They rebuilt our site in a week." author="Sam Lee" role="Owner, Lee Bakery" rating={5} />`
+ *
+ * One customer quote on the `.pull-quote` pattern: the quote, who said it, and an optional 1 to 5
+ * star rating, named for screen readers ("Rated 4 out of 5" in the page's language). Plain HTML,
+ * no JS.
+ *
+ * `schema` emits `Review` JSON-LD, built only from what the page shows, and only with `itemName`
+ * (the reviewed business), a rating and an author. Off by default: Google treats a business
+ * marking up reviews of itself as ineligible for review rich results and may take manual action.
+ * `date` (ISO) becomes the review's `datePublished`.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import SchemaReview from '../schemas/Review.astro';
+import { pageLocale, ui } from '../ui-strings.ts';
+
+export interface Props extends Omit<HTMLAttributes<'figure'>, 'slot'> {
+  quote: string;
+  author?: string;
+  role?: string;
+  rating?: number | undefined;
+  date?: string | undefined;
+  schema?: boolean;
+  itemName?: string;
+  class?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  quote,
+  author = '',
+  role = '',
+  rating: rawRating,
+  date: rawDate,
+  schema = false,
+  itemName = '',
+  class: className,
+  ...rest
+} = Astro.props;
+const n = Math.round(Number(rawRating));
+const rating = n >= 1 && n <= 5 ? n : 0;
+const date = rawDate && /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate : undefined;
+const ld = Boolean(schema && quote && author && rating && itemName);
+---
+
+{quote && (
+  <>
+    {ld && (
+      <SchemaReview
+        itemReviewed={{ type: 'LocalBusiness', name: itemName }}
+        reviewRating={{ ratingValue: rating }}
+        author={{ name: author }}
+        datePublished={date}
+        reviewBody={quote}
+      />
+    )}
+    <figure {...rest} class:list={['pull-quote-figure', className]}>
+      <blockquote class="pull-quote">
+        {rating > 0 && (
+          <span
+            class="testimonial__stars"
+            role="img"
+            aria-label={ui(locale, 'starsOutOf5', { rating })}
+          >
+            {'★'.repeat(rating)}
+            <span aria-hidden="true">{'☆'.repeat(5 - rating)}</span>
+          </span>
+        )}
+        <p>{quote}</p>
+        {(author || role) && (
+          <footer class="pull-quote__attribution">
+            {author}
+            {author && role && ', '}
+            {role}
+          </footer>
+        )}
+      </blockquote>
+    </figure>
+  </>
+)}

@@ -1,3 +1,4 @@
+import { msg } from './utils/i18n.js';
 import { noChange } from 'lit';
 import { BaseElement } from './BaseElement.js';
 import {
@@ -90,7 +91,7 @@ export class WCContrastToggle extends BaseElement {
       label.className = 'contrast-toggle';
       input = document.createElement('input');
       input.type = 'checkbox';
-      label.append(input, ' High contrast');
+      label.append(input, ` ${msg(this, 'contrast.label')}`);
       this.append(label);
     }
     this.#input = input;

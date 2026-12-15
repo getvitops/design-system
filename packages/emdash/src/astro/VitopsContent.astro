@@ -5,7 +5,9 @@
  *
  *     <VitopsContent value={page.data.content} />
  *
- * Content with no band renders exactly as `<PortableText>` would, in a `.centered` reading column.
+ * Content with no band renders exactly as `<PortableText>` would, in a `.centered rhythm longform`
+ * reading column: `.longform` sizes the editor's own headings for a body rather than a page and
+ * gives their lists markers (core `patterns/longform.css`).
  * A run of blocks between (or before) bands gets that column here because `<main>` is a plain
  * landmark, not a layout: a band owns its width, so nothing above it may constrain it. Imported
  * lazily for the same cycle `Section.astro` explains.
@@ -16,9 +18,15 @@ import { bandToSection, groupBands } from './blocks/band.ts';
 
 // `components` is `<PortableText>`'s prop, forwarded to the plain runs AND to the blocks inside each band:
 //     <VitopsContent value={page.data.content} components={{ type: { vitops_hero: MyHero } }} />
-const { value, components } = Astro.props as {
+// `longform={false}` drops `.longform`, for a site whose body headings should keep the page roles.
+const {
+  value,
+  components,
+  longform = true,
+} = Astro.props as {
   value: unknown;
   components?: Record<string, unknown>;
+  longform?: boolean;
 };
 const groups = groupBands(value);
 ---
@@ -27,7 +35,7 @@ const groups = groupBands(value);
   group.kind === 'band' ? (
     <Section node={bandToSection(group.band, group.body)} components={components} />
   ) : (
-    <div class="centered rhythm">
+    <div class:list={['centered rhythm', longform && 'longform']}>
       <PortableText value={group.blocks as never} components={components as never} />
     </div>
   ),

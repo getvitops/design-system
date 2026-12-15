@@ -42,10 +42,15 @@ describe('faviconManifest', () => {
     expect(m.short_name).toBe('Vitops'); // defaults to name
     expect(m.theme_color).toBe('#2f6f5e');
     expect(m.background_color).toBe('#000');
-    expect(m.display).toBe('standalone');
+    expect(m.display).toBe('browser'); // not installable unless opted in
     const icons = m.icons as Array<Record<string, string>>;
     expect(icons.map((i) => i.sizes)).toEqual(['192x192', '512x512', '512x512']);
     expect(icons.find((i) => i.purpose === 'maskable')?.src).toBe('/icon-mask.png');
+  });
+
+  it('is installable (display: standalone) only when opted in', () => {
+    expect(faviconManifest({ name: 'Vitops', installable: true }).display).toBe('standalone');
+    expect(faviconManifest({ name: 'Vitops', installable: false }).display).toBe('browser');
   });
 });
 

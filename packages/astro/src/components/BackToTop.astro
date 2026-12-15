@@ -13,6 +13,7 @@
  *
  * The target must exist: `#top` is the document itself and always works.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -23,7 +24,8 @@ interface Props {
   class?: string;
 }
 
-const { label = 'Back to top', target = '#top', class: className } = Astro.props;
+const locale = pageLocale(Astro);
+const { label = ui(locale, 'backToTop'), target = '#top', class: className } = Astro.props;
 if (!/^#[A-Za-z][\w-]*$/.test(target))
   throw new Error(`BackToTop: target "${target}" must be an in-page "#anchor".`);
 ---

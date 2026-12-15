@@ -10,7 +10,7 @@ export const AdProviderSchema = z.enum(AD_PROVIDERS);
  * Facts, not prose — the same rule the legal block follows. This records *which*
  * account and *which* tag id, and the platform capability table decides what can be
  * done about them. It is also what finally lets the rest of the toolchain see an ad
- * pixel: the generated cookie notice discloses its cookies, `vitops ads lint`
+ * pixel: the generated cookie notice discloses its cookies, `vitops ads check`
  * checks its click ID is captured, and the consent gate is handed the cookie names
  * to clear on revoke. A pixel pasted into a template is invisible to all three.
  */
@@ -87,11 +87,13 @@ export const AdPropertySchema = z.strictObject({
   ),
   reporting: desc(
     z.optional(z.enum(['client', 'server'])),
-    'Google Ads only: `"client"` (default) fires the conversion via `gtag.js` in the ' +
-      'browser at click/submit time; `"server"` uploads it via the Ads API from the ' +
-      'conversion endpoint instead (see `conversionActionId`). An action with no matching ' +
-      '`conversionActionId` keeps firing client-side regardless of this setting, so setting ' +
-      'it before `conversionActionId` is filled in never silently drops a conversion.',
+    'Google Ads and Meta only: `"client"` (default) fires the conversion in the browser ' +
+      'at click/submit time; `"server"` reports it from the conversion endpoint instead. ' +
+      'Google uploads through the Data Manager API (see `conversionActionId`); Meta uses its ' +
+      'Conversions API with `pixelId`, and needs an access token in the environment. ' +
+      'Hashed email/phone are sent only when the visitor granted marketing cookies. For Google an ' +
+      'action with no matching `conversionActionId` keeps firing client-side, so setting this ' +
+      'before the id is filled in never silently drops a conversion.',
   ),
   domain: desc(
     z.optional(z.string()),

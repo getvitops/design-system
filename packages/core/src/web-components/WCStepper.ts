@@ -1,3 +1,4 @@
+import { msg } from './utils/i18n.js';
 import { itemState, moveBy, resolveTarget, stepFromHash } from './utils/stepper.js';
 import { initFromLightDom } from './utils/upgrade.js';
 
@@ -115,8 +116,14 @@ export class WCStepper extends HTMLElement {
     const last = index === this.#steps.length - 1;
     const actions = document.createElement('div');
     actions.className = 'stepper__actions';
-    if (index > 0) actions.append(this.#button('back', this.getAttribute('back-label') ?? 'Back'));
-    if (!last) actions.append(this.#button('next', this.getAttribute('next-label') ?? 'Next'));
+    if (index > 0)
+      actions.append(
+        this.#button('back', this.getAttribute('back-label') ?? msg(this, 'stepper.back')),
+      );
+    if (!last)
+      actions.append(
+        this.#button('next', this.getAttribute('next-label') ?? msg(this, 'stepper.next')),
+      );
     if (actions.childElementCount > 0) step.append(actions);
     // The heading takes focus when the step is shown; it is not otherwise a tab stop.
     const heading = step.querySelector<HTMLElement>(HEADING);
@@ -215,9 +222,9 @@ export class WCStepper extends HTMLElement {
     let node = link.querySelector<HTMLElement>(':scope > .stepper__state');
     const text =
       state === 'complete'
-        ? (this.getAttribute('complete-label') ?? 'complete')
+        ? (this.getAttribute('complete-label') ?? msg(this, 'stepper.complete'))
         : state === 'invalid'
-          ? (this.getAttribute('invalid-label') ?? 'needs attention')
+          ? (this.getAttribute('invalid-label') ?? msg(this, 'stepper.invalid'))
           : '';
     if (!text) {
       node?.remove();

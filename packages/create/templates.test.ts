@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import { resolveConfig, validateConfig } from '@getvitops/generator';
+import { resolveConfig, TIER_LADDER, validateConfig } from '@getvitops/generator';
 import { LEGAL_PATHS, enabledDocs } from '@getvitops/generator/legal';
 // @ts-ignore — a cross-package source import; `allowImportingTsExtensions` is off here.
 import { CONSENT_STUB, THEME_SCRIPT } from '../astro/src/inline-scripts.ts';
 // @ts-ignore — a cross-package source import; `allowImportingTsExtensions` is off here.
 import { SECTION_SLUG, vitopsBlockTypes } from '../emdash/src/block-types.ts';
+import { AD_PLATFORMS } from '@getvitops/utils/ads';
 
 /**
  * Scaffolded projects live OUTSIDE this monorepo, so every dependency
@@ -40,8 +41,12 @@ const templateNames = readdirSync(TEMPLATES, { withFileTypes: true })
  * project ships the wrong file.
  */
 const ASSETS_DIR = join(import.meta.dirname, 'assets');
-const MIRRORS = [
+const MIRRORS: { from: string; to: string; only?: string[] }[] = [
   { from: 'placeholder', to: join('src', 'assets', 'placeholder') },
+  // EmDash content (the seed, a block's image field) names an image by URL, and a file under
+  // src/assets/ has none until the bundler hashes it, so the EmDash template also serves the
+  // placeholders from public/.
+  { from: 'placeholder', to: join('public', 'placeholder'), only: ['emdash'] },
   { from: 'sop', to: '.' },
 ];
 const sourceFiles = (dir: string) =>
@@ -174,19 +179,22 @@ describe.each(templateNames)('template %s', (name) => {
     expect(result.ok, result.ok ? '' : JSON.stringify(result.errors, null, 2)).toBe(true);
   });
 
-  describe.each(MIRRORS)('mirrors assets/$from byte-for-byte into $to', ({ from, to }) => {
-    it('matches', () => {
-      const sourceFileMap = sourceFiles(join(ASSETS_DIR, from));
-      const destDir = join(TEMPLATES, name, to);
-      for (const [filename, expected] of sourceFileMap) {
-        const actual = readFileSync(join(destDir, filename));
-        expect(
-          actual.equals(expected),
-          `${to}/${filename} drifted from assets/${from}/${filename}`,
-        ).toBe(true);
-      }
-    });
-  });
+  describe.each(MIRRORS.filter((m) => !m.only || m.only.includes(name)))(
+    'mirrors assets/$from byte-for-byte into $to',
+    ({ from, to }) => {
+      it('matches', () => {
+        const sourceFileMap = sourceFiles(join(ASSETS_DIR, from));
+        const destDir = join(TEMPLATES, name, to);
+        for (const [filename, expected] of sourceFileMap) {
+          const actual = readFileSync(join(destDir, filename));
+          expect(
+            actual.equals(expected),
+            `${to}/${filename} drifted from assets/${from}/${filename}`,
+          ).toBe(true);
+        }
+      });
+    },
+  );
 });
 
 /**
@@ -337,7 +345,9 @@ describe('emdash seed menus', () => {
 
   it('renders the generated pages from [...slug].astro and mounts the Legal admin page', () => {
     const read = (file: string) => readFileSync(join(TEMPLATES, 'emdash', file), 'utf8');
-    expect(read('src/pages/[...slug].astro')).toMatch(/resolveLegalDoc\(config, slug\)/);
+    expect(read('src/pages/[...slug].astro')).toMatch(
+      /resolveLegalDoc\(config, Astro\.params\.slug/,
+    );
     expect(read('astro.config.mjs')).toMatch(/legal: true/);
   });
 });
@@ -393,25 +403,32 @@ describe('emdash template landing pages', () => {
 describe('emdash template rendering mode', () => {
   const read = (file: string) => readFileSync(join(TEMPLATES, 'emdash', file), 'utf8');
 
-  it.each(['index', '[...slug]', 'landings/[slug]', '404'])(
-    'src/pages/%s.astro does not prerender',
-    (page) => {
-      const route = read(`src/pages/${page}.astro`);
-      expect(route).not.toMatch(/prerender\s*=\s*true/);
-      expect(route).not.toContain('getStaticPaths');
-    },
-  );
+  it.each([
+    'index',
+    '[...slug]',
+    'landings/[slug]',
+    '[...lang]/posts/index',
+    '[...lang]/posts/[slug]',
+    '404',
+  ])('src/pages/%s.astro does not prerender', (page) => {
+    const route = read(`src/pages/${page}.astro`);
+    expect(route).not.toMatch(/prerender\s*=\s*true/);
+    expect(route).not.toContain('getStaticPaths');
+  });
 
-  it.each(['index', '[...slug]', 'landings/[slug]'])(
-    'src/pages/%s.astro tags its response with the entry’s cache hint',
-    (page) => {
-      // `loadEntry`/`loadEntryPage` query, tag and handle a miss in the one correct order, so a route
-      // that uses either cannot forget the hint; a hand-rolled route must still call `setPageCache`.
-      expect(read(`src/pages/${page}.astro`)).toMatch(
-        /loadEntry(Page)?\(Astro, |setPageCache\(Astro, cacheHint\)/,
-      );
-    },
-  );
+  it.each([
+    'index',
+    '[...slug]',
+    'landings/[slug]',
+    '[...lang]/posts/index',
+    '[...lang]/posts/[slug]',
+  ])('src/pages/%s.astro tags its response with the entry’s cache hint', (page) => {
+    // `loadEntry`/`loadEntryPage`/`loadPosts` query and tag in the one correct order, so a route
+    // that uses one cannot forget the hint; a hand-rolled route must still call `setPageCache`.
+    expect(read(`src/pages/${page}.astro`)).toMatch(
+      /(loadEntry(Page)?|loadPosts)\(Astro, |setPageCache\(Astro, cacheHint\)/,
+    );
+  });
 
   it('wires the route cache and rules from vitopsHosting()', () => {
     const config = read('astro.config.mjs');
@@ -468,7 +485,7 @@ describe.each(templateNames.filter((n) => n !== 'emdash'))('%s promote.yml permi
 
 /**
  * The emdash template is prod-first: one `main` branch deploying one production worker, with an
- * optional stage worker added by `vitops setup stage`. These pin the wiring that would quietly
+ * optional stage worker added by `vitops stage setup`. These pin the wiring that would quietly
  * bring the old dev → main flow back.
  */
 describe('emdash prod-first workflows', () => {
@@ -496,7 +513,7 @@ describe('emdash prod-first workflows', () => {
     expect(pkg).toContain('vitops emdash wrangler --env stage');
   });
 
-  it('declares production only; stage is added by `vitops setup stage`', () => {
+  it('declares production only; stage is added by `vitops stage setup`', () => {
     const cfg = JSON.parse(readFileSync(join(TEMPLATES, 'emdash', 'vitops.json'), 'utf8')) as {
       site: { environments: Record<string, unknown> };
     };
@@ -664,16 +681,10 @@ describe.each(templateNames)('template %s AGENTS.md stays lean', (name) => {
     expect(text.split('\n').length).toBeLessThanOrEqual(BUDGET[name] ?? 55);
   });
 
-  it('lists a skill only if it exists and applies to this template', () => {
-    const SKILLS = join(import.meta.dirname, '..', 'skills', 'skills');
-    const listed = [...text.matchAll(/^- \[([\w-]+)\]\(\.agents\/skills\//gm)].map((m) => m[1]!);
-    expect(listed.length).toBeGreaterThan(0);
-    const known = new Set([...readdirSync(SKILLS), 'vitops-design-system']);
-    for (const skill of listed) {
-      expect(known.has(skill), `${skill} is not a shipped skill`).toBe(true);
-      if (name === 'static') expect(skill.startsWith('emdash-'), `${skill} on static`).toBe(false);
-    }
-    if (name === 'emdash') expect(listed).toContain('emdash-building-pages');
+  it('states the two rungs for its stack, and never EmDash guidance on a static site', () => {
+    const stack = name === 'emdash' ? 'emdash' : 'astro';
+    for (const rung of TIER_LADDER[stack].rungs) expect(text).toContain(rung);
+    if (name === 'static') expect(text).not.toMatch(/vitops_|HTML block|emdash-/);
   });
 
   it('carries no version stamp, which would churn the file on every release', () => {
@@ -685,4 +696,21 @@ it('skills-lock.json is identical across templates', () => {
   const lock = (dir: string) => readFileSync(join(dir, 'skills-lock.json'), 'utf8');
   const [first, ...rest] = templateNames.map((t) => lock(join(TEMPLATES, t)));
   for (const other of rest) expect(other).toBe(first);
+});
+
+describe('emdash template: server-side ad reporting secrets', () => {
+  const track = readFileSync(
+    join(import.meta.dirname, 'templates/emdash/src/pages/api/track.ts'),
+    'utf8',
+  );
+  // `vitops ads setup|lint` tell an operator which Worker secrets to set from `AD_PLATFORMS`; the
+  // route must read exactly those names or the advice sends them to set a secret nothing reads.
+  for (const [provider, platform] of Object.entries(AD_PLATFORMS)) {
+    if (!platform.server) continue;
+    for (const name of [...platform.server.secrets, ...platform.server.optionalSecrets]) {
+      it(`${provider}: track.ts reads ${name}`, () => {
+        expect(track).toContain(`'${name}'`);
+      });
+    }
+  }
 });

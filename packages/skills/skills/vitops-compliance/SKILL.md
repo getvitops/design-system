@@ -60,9 +60,9 @@ Pointers only; the topic files hold the facts and their dates.
 
 ## 5. Where decisions are recorded
 
-- `site.accessibility`: `standard`, `level`, `acceptedRisk` (`packages/config/src/accessibility.ts`).
+- `site.accessibility`: `standard`, `level`, `acceptedRisk` (`vp exec vitops docs config site.accessibility`).
 - `site.legal.jurisdiction` (`ca` or `qc`) and `site.legal.privacyPolicy.processors`
-  (`packages/generator/src/config.ts`); generated documents come from `vitops legal`.
+  (`vp exec vitops docs config site.legal`); generated documents come from `vitops legal`.
 - `site.analytics`, `site.ads`, `site.crm`, `site.tracking`: the facts that drive the consent gate
   and the generated cookie notice (see `vitops-consent`, `vitops-ads`).
 - `site.locales` and `site.defaultLocale`: whether a French version is published.

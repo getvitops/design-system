@@ -1,0 +1,42 @@
+---
+/**
+ * Thin adapter over `@getvitops/astro`'s `<PostList />`: `loadPosts()` queries the newest published
+ * entries of a collection (optionally one category) in the page's language and tags the page's cache
+ * with them. EmDash's own `Image` renders each featured image, so every media provider works; it is
+ * imported only when a post has one.
+ */
+import PostList from '@getvitops/astro/components/PostList.astro';
+import { loadPosts } from '../posts-query.ts';
+import { rootAttrs } from './attrs.ts';
+import { postLimit } from './posts.ts';
+import { headingTag, resolveBlockValue } from './value.ts';
+
+interface Value {
+  collection?: string;
+  category?: string;
+  limit?: number | string;
+  columns?: string | number;
+  showCategory?: boolean;
+  level?: string | number;
+}
+
+const value = resolveBlockValue<Value>(Astro.props);
+const posts = await loadPosts(Astro, {
+  collection: value.collection ?? 'posts',
+  category: value.category,
+  limit: postLimit(value.limit),
+  eyebrow: value.showCategory !== false,
+});
+const level = Number(headingTag(value.level, 3).slice(1)) as 2 | 3 | 4 | 5 | 6;
+// Lazily: `emdash/ui` imports the block-component map this file is part of, and a static import
+// would make a cycle that empties it (see blocks.test.ts).
+const Image = posts.some((p) => p.image) ? (await import('emdash/ui')).Image : undefined;
+---
+
+<PostList
+  posts={posts}
+  level={level}
+  columns={Number(value.columns) || 3}
+  image={Image}
+  {...rootAttrs(value)}
+/>

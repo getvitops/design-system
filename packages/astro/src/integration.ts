@@ -49,7 +49,8 @@ import {
 import { type GetvitopsAdsOptions, resolveAds } from './ads.ts';
 import { writePagesSitemap } from './pages-sitemap.ts';
 import { type HeadFont, resolveFonts } from './fonts.ts';
-import { localeConsistencyWarnings } from './i18n.ts';
+import { astroI18nFromSite, localeConsistencyWarnings } from './i18n.ts';
+import { DEFAULT_LOCALE_GLOBAL } from './ui-strings.ts';
 import {
   type GetvitopsPolyfillOptions,
   type HeadPolyfillData,
@@ -66,7 +67,7 @@ export interface GetvitopsFaviconOptions {
   /** Source SVG or PNG. */
   source: string;
   lowResSource?: string;
-  /** App name → enables `site.webmanifest`. */
+  /** App name → enables `site.webmanifest` (theming only; see `webmanifest.installable`). */
   name?: string;
   /** PWA theme color (also `<meta name="theme-color">`). */
   themeColor?: string;
@@ -143,6 +144,14 @@ export interface GetvitopsCssOptions {
    */
   purge?: boolean;
   /**
+   * Prepare per-page CSS for on-demand routes (default true, tailwind format only). The build
+   * splits the stylesheet into a shared core file and an index of the pattern rules after it, and
+   * writes `/_vitops/page-css/manifest.json`. Nothing changes on a page until the site adds
+   * `vitopsPageCss()` from `@getvitops/astro/middleware` to its `src/middleware.ts`, which then
+   * inlines only the rules each rendered page uses. `VITOPS_PAGE_CSS=0` also turns it off.
+   */
+  pageCss?: boolean;
+  /**
    * Also flip to dark when the visitor's OS asks and they have made no explicit
    * choice — `@media (prefers-color-scheme: dark)`.
    *
@@ -165,6 +174,12 @@ export interface GetvitopsSiteOptions {
   input: string;
   /** Environment whose A/B variant applies (default 'production'). */
   siteEnv?: string;
+  /**
+   * Set Astro's `i18n` from `site.locales` when the site has more than one language (default true):
+   * the default language at the bare route, every other one under its prefix (`/fr/…`). Skipped when
+   * `astro.config.mjs` sets its own `i18n`, which then only gets checked against `site.locales`.
+   */
+  i18n?: boolean;
 }
 
 export interface GetvitopsLegalOptions {
@@ -266,6 +281,13 @@ export interface GetvitopsOptions {
    */
   site?: GetvitopsSiteOptions;
   favicon?: GetvitopsFaviconOptions;
+  /**
+   * Web manifest behaviour. `installable` (default: the site config's
+   * `site.webmanifest.installable`, else false) writes `display: "standalone"`,
+   * so Chromium and Edge offer to install the site; otherwise the manifest says
+   * `display: "browser"` and only themes it.
+   */
+  webmanifest?: { installable?: boolean };
   /**
    * Encode raw video into WebM + an MP4 fallback + a poster frame.
    *
@@ -868,6 +890,16 @@ function siteCrmEnabled(configPath: string, siteEnv: string): boolean {
   }
 }
 
+/** Is `site.campaigns` configured and not explicitly disabled? Same shape as `siteCrmEnabled`. */
+function siteCampaignsEnabled(configPath: string, siteEnv: string): boolean {
+  try {
+    const cfg = resolveConfig(JSON.parse(readFileSync(configPath, 'utf8')), siteEnv);
+    return Boolean(cfg.site.campaigns && cfg.site.campaigns.enabled !== false);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The consent + tracking facts a site config already states.
  *
@@ -1214,6 +1246,20 @@ function readsAsConfig(path: string): boolean {
   }
 }
 
+/** Whether the site config sets `site.webmanifest.installable`; false when absent or unreadable. */
+function siteInstallable(root: string, siteInput: string | undefined, siteEnv?: string): boolean {
+  if (!siteInput) return false;
+  try {
+    const cfg = resolveConfig(
+      JSON.parse(readFileSync(resolve(root, siteInput), 'utf8')),
+      siteEnv ?? 'production',
+    );
+    return cfg.site.webmanifest?.installable === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Whether the site config sets `site.icons.sprite` — the fact that makes the generator emit icons.svg. */
 function siteWantsSprite(root: string, siteInput: string | undefined, siteEnv?: string): boolean {
   if (!siteInput) return false;
@@ -1293,6 +1339,7 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
   // Decided in `astro:config:setup` (need the resolved format and the command), read in
   // `astro:build:done`.
   let purgeCss = false;
+  let pageCss = false;
   let preloadElements = false;
   return {
     name: '@getvitops/astro',
@@ -1370,8 +1417,25 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             resolve(root, siteInput),
             opts.site?.siteEnv ?? 'production',
           );
+          // A bilingual site gets Astro i18n routing from `site.locales`, unless the project wrote
+          // its own block, which is then only checked against it.
+          const derived =
+            config.i18n || opts.site?.i18n === false ? undefined : astroI18nFromSite(siteLocales);
+          if (derived) {
+            updateConfig({ i18n: derived });
+            logger.info(
+              `i18n: ${derived.locales.join(', ')} from site.locales (default ${derived.defaultLocale})`,
+            );
+          }
           for (const warning of localeConsistencyWarnings(siteLocales, config.i18n))
             logger.warn(warning);
+          // The default-text language for server-rendered components (`ui-strings.ts`): a page
+          // with no Astro i18n locale falls back to `site.defaultLocale`, not English.
+          if (siteLocales?.defaultLocale)
+            injectScript(
+              'page-ssr',
+              `globalThis[${JSON.stringify(DEFAULT_LOCALE_GLOBAL)}] = ${JSON.stringify(siteLocales.defaultLocale)};`,
+            );
         }
         // `site.seo` is the source; `vitops({ seo })` overrides it field by field (ADR-0002).
         const seoDefaults = mergeSeoDefaults(
@@ -1517,6 +1581,19 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
               `from \`@getvitops/astro/routes\` — otherwise submissions never reach the CRM.`,
           );
         }
+        // Same gap for email-list signups: `site.campaigns` subscribes nobody unless a route
+        // passes the `campaigns` option to `createConversionRoute()`.
+        if (
+          siteInput &&
+          siteCampaignsEnabled(resolve(root, siteInput), opts.site?.siteEnv ?? 'production') &&
+          !hasConversionRoute(root)
+        ) {
+          logger.warn(
+            `site.campaigns is configured, but no route answers ${TRACKING_ENDPOINT}. Add ` +
+              `\`src/pages/api/track.ts\` exporting \`createConversionRoute({ campaigns: {...}, ... })\` ` +
+              `from \`@getvitops/astro/routes\` — otherwise nobody is ever subscribed.`,
+          );
+        }
 
         // Resolved a second time, now against the categories the banner will
         // actually offer and this environment's switch, so its warnings are about
@@ -1567,6 +1644,9 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             await writeFaviconManifest(publicDir, {
               name: opts.favicon.name,
               themeColor: opts.favicon.themeColor,
+              installable:
+                opts.webmanifest?.installable ??
+                siteInstallable(root, siteInput, opts.site?.siteEnv),
               ...(opts.favicon.backgroundColor
                 ? { backgroundColor: opts.favicon.backgroundColor }
                 : {}),
@@ -2140,6 +2220,11 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
             opts.css.purge !== false &&
             process.env.VITOPS_PURGE_CSS !== '0' &&
             format !== 'bricks';
+          pageCss =
+            command === 'build' &&
+            opts.css.pageCss !== false &&
+            process.env.VITOPS_PAGE_CSS !== '0' &&
+            format === 'tailwind';
           if (opts.css.inject !== false) {
             const cssPath = resolve(root, out, cssFile);
             injectScript('page-ssr', `import ${JSON.stringify(cssPath)};`);
@@ -2156,10 +2241,18 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
           const n = preloadElementsInBuild(fileURLToPath(dir));
           if (n) logger.info(`modulepreload hints added to ${n} page(s)`);
         }
+        const kb = (n: number) => `${(n / 1024).toFixed(1)}KB`;
+        // Before the purge: it splits the original sheets, which on-demand routes keep linking.
+        if (pageCss) {
+          const { buildPageCss } = await import('@getvitops/utils/purge');
+          for (const r of buildPageCss({ clientDir: fileURLToPath(dir) }))
+            logger.info(
+              `page CSS for ${r.href}: core ${kb(r.coreBytes)} + per-page patterns from ${kb(r.patternBytes)} (full ${kb(r.full)})`,
+            );
+        }
         if (!purgeCss) return;
         const { purgeBuildOutput } = await import('@getvitops/utils/purge');
         const reports = await purgeBuildOutput({ clientDir: fileURLToPath(dir) });
-        const kb = (n: number) => `${(n / 1024).toFixed(1)}KB`;
         for (const r of reports) logger.info(`purged ${r.href}: ${kb(r.before)} -> ${kb(r.after)}`);
       },
     },

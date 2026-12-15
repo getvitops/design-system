@@ -39,3 +39,19 @@ describe('shipped source', () => {
     });
   }
 });
+
+/**
+ * The plugin runs in a Worker, and `@getvitops/generator`'s root entry carries lightningcss, whose
+ * native binary a Worker cannot load ("Calling `require` for ../lightningcss.linux-x64-gnu.node").
+ * `lintContent` once took `TIERS` from the root and broke every scaffolded site's first request.
+ * Runtime values come from the Worker-safe subpaths (`/config`, `/tokens`, `/legal`, `/tiers`);
+ * a type-only import is erased and is fine.
+ */
+describe('generator imports', () => {
+  it('take no runtime value from the generator root entry', () => {
+    const ROOT_VALUE =
+      /(?:^|\n)\s*(?:import|export)\s+(?!type\b)[^;]*?from\s+['"]@getvitops\/generator['"]/;
+    const bad = files(SRC).filter((f) => ROOT_VALUE.test(readFileSync(f, 'utf8')));
+    expect(bad.map((f) => f.slice(SRC.length + 1))).toEqual([]);
+  });
+});

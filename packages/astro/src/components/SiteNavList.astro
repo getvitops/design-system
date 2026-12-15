@@ -14,6 +14,7 @@
  * `[open]` PINS the dropdown visible, so an open-by-default branch would hang a menu
  * over the page on every load. The current item is marked with `aria-current` instead.
  */
+import { pageLocale, ui } from '../ui-strings.ts';
 import { isCurrent, itemDescription, linkRel, type NavItem } from './sitenav.ts';
 
 interface Props {
@@ -27,6 +28,7 @@ interface Props {
 }
 
 const { items, current, top = true, panel: Panel, owner } = Astro.props;
+const locale = pageLocale(Astro);
 ---
 
 <ul class={top ? 'sitenav__list' : 'sitenav__submenu'} role="list">
@@ -59,7 +61,7 @@ const { items, current, top = true, panel: Panel, owner } = Astro.props;
         <details class="sitenav__disclosure">
           <summary
             class="sitenav__subtoggle split-link__toggle"
-            aria-label={`Show ${item.label} submenu`}
+            aria-label={ui(locale, 'showSubmenu', { label: item.label })}
           >
             <span class="split-link__caret" aria-hidden="true">
               &#9662;

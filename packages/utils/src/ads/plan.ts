@@ -18,7 +18,7 @@
  * about a terminal. A blocked step is drift, never a skip — the first run of a
  * property whose token has not been fetched yet must not read as "already linked".
  */
-import { AD_PLATFORMS, tagId, txtRecord } from './providers.ts';
+import { AD_PLATFORMS, serverReportingSteps, tagId, txtRecord } from './providers.ts';
 import type { AdDomainState, AdPropertySetup, AdsConfig } from './types.ts';
 import { table } from '../plan-format.ts';
 
@@ -70,7 +70,11 @@ export interface AdsPlan {
  */
 export function planProperty(setup: AdPropertySetup, state: AdDomainState): AdPropertyPlan {
   const platform = AD_PLATFORMS[setup.provider];
-  const reminders = [...platform.manualSteps(setup)];
+  const reminders = [...platform.manualSteps(setup), ...serverReportingSteps(setup)];
+  if (setup.reporting === 'server' && !platform.server)
+    reminders.push(
+      `reporting is "server" but ${platform.name} has no server-side reporting in this toolchain; its conversions still fire from the browser tag`,
+    );
 
   let txt: StepPlan;
   let txtContent: string | undefined;

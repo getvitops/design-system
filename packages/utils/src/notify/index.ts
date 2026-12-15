@@ -89,6 +89,42 @@ export {
   resolveRecipient,
   resolveSender,
 } from './plan.ts';
+export {
+  buildLeadRecord,
+  DEFAULT_RETENTION_DAYS,
+  deliverToLeadStore,
+  describeLeadResult,
+  planPersist,
+} from './leads.ts';
+export type {
+  BuildLeadInput,
+  LeadDelivery,
+  LeadDeps,
+  LeadPersistConfig,
+  LeadPersistPlan,
+  LeadPersistResult,
+  LeadRecord,
+  LeadStore,
+} from './leads.ts';
+export {
+  buildMetaBody,
+  describeMetaResult,
+  fbcFromClickId,
+  metaEventName,
+  planMetaUpload,
+  sendMetaConversion,
+} from './meta-capi.ts';
+export type {
+  MetaCapiConfig,
+  MetaCapiCredentials,
+  MetaCapiResult,
+  MetaConversionInput,
+  MetaPlan,
+  MetaPlanInput,
+  MetaSkipKind,
+} from './meta-capi.ts';
+export { planAdUpload } from './ad-upload-plan.ts';
+export type { AdUploadPlan, AdUploadPlanInput, AdUploadSkipKind } from './ad-upload-plan.ts';
 export { describeEvent, renderEmail } from './render.ts';
 export { logEmail, sendEmail } from './email.ts';
 export {
@@ -97,6 +133,14 @@ export {
   toGoogleConversionDateTime,
   uploadClickConversion,
 } from './google-ads.ts';
+export {
+  buildIngestBody,
+  ingestGoogleConversion,
+  normaliseEmailForGoogle,
+  sha256Hex,
+  toE164,
+} from './google-data-manager.ts';
+export type { GoogleConversionInput, GoogleDataManagerCredentials } from './google-data-manager.ts';
 export type {
   GoogleAdsCredentials,
   GoogleAdsUploadInput,

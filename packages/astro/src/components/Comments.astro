@@ -1,0 +1,110 @@
+---
+/**
+ * `<Comments comments={items} />` — a thread on the framework's `.comment` pattern.
+ *
+ * Takes plain data, so it renders any source. With EmDash, map `getComments()`:
+ *
+ *   const { items } = await getComments({ collection: 'posts', contentId: post.data.id, threaded: true });
+ *   <Comments comments={items.map(toComment)} heading="Comments" />
+ *
+ * where `toComment` returns `{ author: c.authorName, date: c.createdAt, body: c.body, replies }`.
+ * The body is text: it is escaped and split into paragraphs, never rendered as HTML, because it
+ * was written by a visitor. Replies nest one level (EmDash threads that way too). No JS; pair it
+ * with EmDash's `CommentForm` for posting.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import { pageLocale } from '../ui-strings.ts';
+
+export interface CommentItem {
+  author: string;
+  date?: string | Date;
+  body: string;
+  replies?: CommentItem[];
+}
+
+export interface Props extends Omit<HTMLAttributes<'section'>, 'slot'> {
+  comments: CommentItem[];
+  /** A heading above the thread, at `level` (default 2). Omit for none. */
+  heading?: string;
+  level?: 2 | 3 | 4 | 5 | 6;
+  /** BCP 47 locale for dates. Defaults to the page locale. */
+  locale?: string;
+  class?: string;
+}
+
+const {
+  comments,
+  heading,
+  level = 2,
+  locale = pageLocale(Astro),
+  class: className,
+  ...rest
+} = Astro.props;
+const Heading = `h${level}` as 'h2';
+const fmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+
+function when(date: string | Date | undefined): { iso: string; text: string } | undefined {
+  if (!date) return undefined;
+  const d = date instanceof Date ? date : new Date(date);
+  return Number.isNaN(d.getTime()) ? undefined : { iso: d.toISOString(), text: fmt.format(d) };
+}
+
+const paragraphs = (body: string): string[] =>
+  body
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+const shown = comments.filter((c) => c.body?.trim());
+---
+
+{shown.length > 0 && (
+  <section {...rest} class:list={['comment-thread', 'rhythm', className]}>
+    {heading && <Heading>{heading}</Heading>}
+    {shown.map((c) => {
+      const d = when(c.date);
+      const replies = (c.replies ?? []).filter((r) => r.body?.trim());
+      return (
+        <article class="comment">
+          <header class="comment__header">
+            <span class="comment__author">{c.author}</span>
+            {d && (
+              <time class="comment__date" datetime={d.iso}>
+                {d.text}
+              </time>
+            )}
+          </header>
+          <div class="comment__body">
+            {paragraphs(c.body).map((p) => (
+              <p>{p}</p>
+            ))}
+          </div>
+          {replies.length > 0 && (
+            <div class="comment__replies">
+              {replies.map((r) => {
+                const rd = when(r.date);
+                return (
+                  <article class="comment">
+                    <header class="comment__header">
+                      <span class="comment__author">{r.author}</span>
+                      {rd && (
+                        <time class="comment__date" datetime={rd.iso}>
+                          {rd.text}
+                        </time>
+                      )}
+                    </header>
+                    <div class="comment__body">
+                      {paragraphs(r.body).map((p) => (
+                        <p>{p}</p>
+                      ))}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </article>
+      );
+    })}
+  </section>
+)}

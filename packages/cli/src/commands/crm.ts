@@ -29,7 +29,7 @@ import {
 import { createInterface } from 'node:readline/promises';
 import { patchCrm, listWorkerSecretNames } from '@getvitops/utils/hosting';
 import { BIGIN_DATA_CENTERS } from '@getvitops/generator';
-import { parse } from '../args.ts';
+import type { Args } from '../registry/flags.ts';
 import {
   describeOutcomes,
   oauthLoopback,
@@ -40,8 +40,7 @@ import {
   type OAuthTokens,
 } from '../auth/index.ts';
 import { loadHubSpotToken, loadZohoOAuth } from '../credentials.ts';
-import { CRM_HELP } from '../help.ts';
-import { fail, projectName, siteConfig, SITE_OPTS } from './shared.ts';
+import { fail, projectName, runSelf, siteArgv, siteConfig } from './shared.ts';
 
 /** Every CRM property name this site's config asserts exists, from both maps —
  * `fieldMap`/`trackingFields` values are property names, not the submitted
@@ -106,8 +105,7 @@ const CHECK_REJECTION: Record<CrmProvider, string> = {
  * Fetch the live field/property vocabulary and report every `fieldMap`/
  * `trackingFields` target that doesn't exist there.
  */
-async function cmdCrmCheck(argv: string[]) {
-  const a = parse(argv, SITE_OPTS);
+async function checkCrmFields(a: Args) {
   const cfg = await siteConfig(a);
   const crm = cfg.site.crm;
   if (!crm) {
@@ -137,14 +135,23 @@ async function cmdCrmCheck(argv: string[]) {
   let known: Set<string>;
   if (crm.provider === 'hubspot') {
     const token = loadHubSpotToken();
-    if (!token) fail('set VITOPS_HUBSPOT_ACCESS_TOKEN to check the live property list');
+    // A check that cannot run says so and passes, like `crm connect --check` without a
+    // Cloudflare credential: `vitops setup --check` must not fail on a laptop without the token.
+    if (!token) {
+      console.log(
+        '· fields not checked — set VITOPS_HUBSPOT_ACCESS_TOKEN to read the live property list',
+      );
+      return;
+    }
     known = await hubspotContactProperties(token);
   } else {
     const oauth = loadZohoOAuth();
-    if (!oauth)
-      fail(
-        'set VITOPS_ZOHO_CLIENT_ID / VITOPS_ZOHO_CLIENT_SECRET / VITOPS_ZOHO_REFRESH_TOKEN to check the live field list',
+    if (!oauth) {
+      console.log(
+        '· fields not checked — set VITOPS_ZOHO_CLIENT_ID / VITOPS_ZOHO_CLIENT_SECRET / VITOPS_ZOHO_REFRESH_TOKEN to read the live field list',
       );
+      return;
+    }
     known = await biginContactFields(oauth, crm.bigin!.dataCenter);
   }
 
@@ -167,8 +174,7 @@ async function cmdCrmCheck(argv: string[]) {
  * to `blocked`/a manual reminder, matching `ads setup`'s handling of a
  * platform with no verification API.
  */
-async function cmdCrmSetup(argv: string[]) {
-  const a = parse(argv, { ...SITE_OPTS, dry: { type: 'boolean', default: false } });
+async function provisionCrm(a: Args, soft: boolean) {
   const cfg = await siteConfig(a);
   const crm = cfg.site.crm;
   if (!crm) fail('no site.crm configured — nothing to set up');
@@ -198,7 +204,12 @@ async function cmdCrmSetup(argv: string[]) {
   }
 
   const token = loadHubSpotToken();
-  if (!token) fail('set VITOPS_HUBSPOT_ACCESS_TOKEN to create HubSpot properties');
+  if (!token) {
+    const why = 'set VITOPS_HUBSPOT_ACCESS_TOKEN to create HubSpot properties';
+    if (!soft) fail(why);
+    console.log(`· properties not created — ${why}, then rerun \`vitops crm setup\``);
+    return;
+  }
   const known = await hubspotContactProperties(token);
   const missing = wanted.filter((p) => !known.has(p));
 
@@ -236,6 +247,36 @@ async function cmdCrmSetup(argv: string[]) {
 }
 
 /**
+ * `vitops crm check`: the Worker holds the CRM's secrets (`crm connect --check`) and every mapped
+ * field exists in the live CRM. The secret check runs as a child so its exit code can be combined
+ * with the field check's; a part that has no credential to run with reports "not checked".
+ */
+export async function cmdCrmCheck(a: Args) {
+  const secrets = runSelf(['crm', 'connect', '--check', ...siteArgv(a)]);
+  await checkCrmFields(a);
+  if (secrets !== 0) process.exit(1);
+}
+
+/**
+ * `vitops crm setup`: connect the CRM if the Worker lacks its secrets, then create the mapped
+ * properties the CRM is missing. Idempotent: a connected, fully mapped CRM is all skips.
+ */
+export async function cmdCrmSetup(a: Args) {
+  const pass = [
+    ...siteArgv(a),
+    ...(a.opt('provider') ? ['--provider', a.opt('provider')!] : []),
+    ...(a.opt('data-center') ? ['--data-center', a.opt('data-center')!] : []),
+    ...(a.opt('port') ? ['--port', a.opt('port')!] : []),
+  ];
+  if (a.flag('dry')) runSelf(['crm', 'connect', '--dry', ...pass]);
+  else if (runSelf(['crm', 'connect', '--check', ...pass]) !== 0) {
+    const code = runSelf(['crm', 'connect', ...pass]);
+    if (code !== 0) process.exit(code);
+  }
+  await provisionCrm(a, true);
+}
+
+/**
  * What each provider's app must be allowed to do. Zoho's are requested at sign-in; Jobber's are
  * set on the app in its Developer Center, so none is sent; HubSpot's are ticked when the private
  * app is created. Verify against the provider's current docs when an app is (re)created.
@@ -255,7 +296,7 @@ export const CRM_SCOPES = {
 const JOBBER_AUTHORIZE = 'https://api.getjobber.com/api/oauth/authorize';
 const JOBBER_TOKEN = 'https://api.getjobber.com/api/oauth/token';
 
-function needEnv(...names: string[]): string[] {
+export function needEnv(...names: string[]): string[] {
   const missing = names.filter((n) => !process.env[n]);
   if (missing.length)
     fail(
@@ -265,7 +306,7 @@ function needEnv(...names: string[]): string[] {
   return names.map((n) => process.env[n]!);
 }
 
-async function promptSecret(question: string): Promise<string | undefined> {
+export async function promptSecret(question: string): Promise<string | undefined> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return undefined;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
@@ -283,15 +324,7 @@ async function promptSecret(question: string): Promise<string | undefined> {
  * secrets each worker already holds (names only, values are unreadable) and exits 1 if any is
  * missing.
  */
-async function cmdCrmConnect(argv: string[]) {
-  const a = parse(argv, {
-    ...SITE_OPTS,
-    provider: { type: 'string' },
-    'data-center': { type: 'string' },
-    port: { type: 'string' },
-    dry: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-  });
+export async function cmdCrmConnect(a: Args) {
   const input = a.path('input');
   let provider = a.opt('provider') as CrmProvider | undefined;
   let crm: CrmConfig | undefined;
@@ -448,33 +481,12 @@ async function cmdCrmConnect(argv: string[]) {
   if (failed) process.exit(1);
 }
 
-async function signIn(
+export async function signIn(
   req: Omit<OAuthRequest, 'port'> & { port?: string | undefined },
 ): Promise<OAuthTokens> {
   try {
     return await oauthLoopback({ ...req, port: req.port ? Number(req.port) : undefined });
   } catch (err) {
     fail(`sign-in failed: ${(err as Error).message}`);
-  }
-}
-
-export async function cmdCrm(argv: string[]) {
-  const [sub, ...rest] = argv;
-  switch (sub) {
-    case 'check':
-      return cmdCrmCheck(rest);
-    case 'setup':
-      return cmdCrmSetup(rest);
-    case 'connect':
-      return cmdCrmConnect(rest);
-    case undefined:
-    case '-h':
-    case '--help':
-      console.log(CRM_HELP);
-      return;
-    default:
-      fail(
-        `unknown "crm" subcommand "${sub}" (expected: connect | check | setup). Try: vitops --help`,
-      );
   }
 }

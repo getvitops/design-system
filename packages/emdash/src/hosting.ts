@@ -70,11 +70,18 @@ export interface VitopsHostingOptions {
  * Route rules for the public routes the scaffold ships. Pages pass their EmDash `cacheHint`
  * (`setPageCache`), which carries the purge tags, so the rules only set lifetimes. A publish
  * purges by tag, so the long `maxAge` bounds staleness only when a purge fails.
+ *
+ * Astro matches route rules by URL path, not by the route that renders it, so `/[...slug]` also
+ * covers EmDash's `/_emdash/...` admin and API. EmDash's sign-in redirect carries no
+ * `private, no-store`, so without the `/_emdash/[...path]` rule an anonymous visit to
+ * `/_emdash/admin/device` cached its 302 to the login page for a day and bounced every editor,
+ * signed in or not. The more specific pattern wins, and `maxAge: 0` keeps the admin uncached.
  */
 export const PUBLIC_ROUTE_RULES = {
   '/': { maxAge: 86_400, swr: 604_800 },
   '/[...slug]': { maxAge: 86_400, swr: 604_800 },
   '/landings/[slug]': { maxAge: 86_400, swr: 604_800 },
+  '/_emdash/[...path]': { maxAge: 0 },
 } as const;
 
 export interface VitopsHosting {

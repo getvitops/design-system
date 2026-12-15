@@ -4,6 +4,7 @@
  * is a carousel. The `<wc-gallery>` tag, the no-JS `:target` dialog and the image
  * pipeline all live there; this only maps the repeater rows onto `images`.
  */
+import { pageLocale, ui } from '@getvitops/astro/ui-strings';
 import Gallery from '@getvitops/astro/components/Gallery.astro';
 import { getImage } from 'astro:assets';
 import { parseRatio, resolveImageOrigin, transformBlockImage, warnImageFallback } from './image.ts';
@@ -19,6 +20,7 @@ interface Value {
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
+const locale = pageLocale(Astro);
 // Two blocks with the same label would derive the same id; `_key` is unique per block.
 const id = value._key ? `gallery-${value._key.replace(/[^a-z0-9_-]/gi, '')}` : undefined;
 const rawImages = rows<{ src?: unknown; alt?: unknown; caption?: unknown }>(value.images).flatMap(
@@ -66,7 +68,7 @@ const thumb = THUMB[text(value.thumbSize)];
 
 {images.length > 0 && (
   <Gallery
-    label={text(value.label) || 'Gallery'}
+    label={text(value.label) || ui(locale, 'gallery')}
     images={images}
     id={id}
     {...rootAttrs(value, [], thumb && `--gallery-thumb-size: ${thumb}`)}

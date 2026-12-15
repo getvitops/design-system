@@ -52,9 +52,9 @@ import {
   sitemapOrphans,
 } from '../prerender-check.ts';
 import { findFormBlocks, withTemplate } from '../form-template.ts';
-import { cmdEmdashDb, cmdEmdashSchema, cmdEmdashWrangler } from './emdash-env.ts';
+import { designVocabulary } from './build.ts';
 import { fail } from './shared.ts';
-import { EMDASH_HELP } from '../help.ts';
+import type { Args } from '../registry/flags.ts';
 
 /**
  * Import `@getvitops/emdash` as the project installed it. `require.resolve('@getvitops/emdash')`
@@ -114,6 +114,37 @@ async function until(
 }
 
 const log = (msg: string) => console.log(`prepare-db: ${msg}`);
+
+/**
+ * GET `url`, retrying a dropped connection or a 5xx for up to `ms`. The first run of a dev server
+ * re-optimises dependencies after the setup request has touched new modules, and Vite's program
+ * reload drops whatever request is in flight ("fetch failed"), so a single attempt reports a broken
+ * runtime that is merely restarting. A runtime that really is broken still answers 5xx at the
+ * deadline, and that last response is returned for the caller to report; a 4xx is returned at once.
+ */
+export async function fetchSettled(
+  url: string,
+  ms = 30_000,
+  deps: {
+    fetchImpl?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
+  } = {},
+): Promise<Response> {
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const sleep = deps.sleep ?? ((t: number) => new Promise<void>((r) => setTimeout(r, t)));
+  const now = deps.now ?? Date.now;
+  const deadline = now() + ms;
+  for (;;) {
+    try {
+      const res = await fetchImpl(url);
+      if (res.status < 500 || now() >= deadline) return res;
+    } catch (err) {
+      if (now() >= deadline) throw err;
+    }
+    await sleep(1000);
+  }
+}
 
 /**
  * `astro dev --background` detaches: the server outlives the command that started it, so
@@ -205,7 +236,7 @@ function checkSiteConfig(siteFile = 'vitops.json') {
  * administrator it creates lives in that copy and is never deployed. Content already there
  * (from `pull-content`) is kept: the seed applies with `onConflict: skip`.
  */
-async function cmdPrepareDb() {
+export async function cmdPrepareDb() {
   if (process.env.SKIP_PREPARE_LOCAL_DB) {
     log('SKIP_PREPARE_LOCAL_DB set — leaving the local database as it is.');
     return;
@@ -219,7 +250,9 @@ async function cmdPrepareDb() {
   log(`starting astro dev on ${base} ...`);
   const started = astro(astroDevArgs(port));
   if ((started.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT')
-    fail('`astro` is not on PATH. Run it through the package scripts (`vpr prepare-local-db`).');
+    fail(
+      '`astro` is not on PATH. Run it through the package scripts (`vp exec vitops emdash prepare-db`).',
+    );
   if (started.status !== 0)
     fail(
       `could not start astro dev (${started.signal ?? `exit ${started.status}`}). ` +
@@ -245,7 +278,7 @@ async function cmdPrepareDb() {
         `prepare-db: dev-bypass answered ${setup.status}; checking the home page anyway.`,
       );
 
-    const home = await fetch(`${base}/`);
+    const home = await fetchSettled(`${base}/`);
     const html = await home.text();
     if (!home.ok)
       throw new Error(`astro dev answered ${home.status} on / — the dev runtime is broken`);
@@ -277,9 +310,9 @@ function* filesWith(dir: string, ext: string): Generator<string> {
 const htmlFiles = (dir: string) => filesWith(dir, '.html');
 const cssFiles = (dir: string) => [...filesWith(dir, '.css')];
 
-function cmdCheckPrerender(argv: string[]) {
-  const root = argv.find((a) => !a.startsWith('-')) ?? 'dist/client';
-  const strict = argv.includes('--strict');
+export function cmdCheckPrerender(a: Args) {
+  const root = a.positionals[0] ?? 'dist/client';
+  const strict = a.flag('strict');
   if (!existsSync(root)) fail(`${root} does not exist (run \`astro build\` first).`);
   const bad: string[] = [];
   const unstyled: string[] = [];
@@ -320,7 +353,7 @@ function cmdCheckPrerender(argv: string[]) {
   if (bad.length)
     fail(
       `the build prerendered pages that are not real pages:\n${bad.join('\n')}\n\n` +
-        'The local database the build reads is probably unmigrated. Run `vpr prepare-local-db` ' +
+        'The local database the build reads is probably unmigrated. Run `vp exec vitops emdash prepare-db` ' +
         '(it migrates and seeds the local D1 through `astro dev`), then build again.',
     );
   if (unstyled.length) {
@@ -332,7 +365,7 @@ function cmdCheckPrerender(argv: string[]) {
     console.warn(`check-prerender: warning: ${note}`);
   }
   if (formPage) {
-    const siteFile = argv.find((a) => a.startsWith('--site='))?.slice(7) ?? 'vitops.json';
+    const siteFile = a.str('site');
     let siteConfig: unknown;
     try {
       if (existsSync(siteFile)) siteConfig = JSON.parse(readFileSync(siteFile, 'utf8'));
@@ -401,15 +434,11 @@ function cmdCheckPrerender(argv: string[]) {
  * field type the policy's schema does not have fails with only a path); this uses the renderer's
  * own resolver, so the names are the ones the form submits.
  */
-async function cmdFormTemplate(argv: string[]) {
-  const flag = (name: string) => {
-    const i = argv.indexOf(`--${name}`);
-    if (i >= 0) return argv[i + 1];
-    return argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-  };
+export async function cmdFormTemplate(a: Args) {
+  const flag = (name: string) => a.opt(name);
   const from = flag('from') ?? (existsSync('seed/seed.json') ? 'seed/seed.json' : undefined);
   const siteFile = flag('site') ?? 'vitops.json';
-  const dry = argv.includes('--dry');
+  const dry = a.flag('dry');
   if (!from) fail('give --from <seed.json or content export containing a vitops_form block>.');
   if (!existsSync(from!)) fail(`${from} does not exist.`);
   if (!existsSync(siteFile)) fail(`${siteFile} does not exist (use --site <path>).`);
@@ -451,7 +480,7 @@ async function cmdFormTemplate(argv: string[]) {
  * no component. That report is a build-log warning, not an exit code, so the build's output is
  * streamed through unchanged and scanned afterwards.
  */
-async function cmdBuild(argv: string[]) {
+export async function cmdBuild(a: Args) {
   const bin = existsSync('node_modules/.bin/astro') ? 'node_modules/.bin/astro' : 'astro';
   let log = '';
   const code = await new Promise<number>((resolve) => {
@@ -480,12 +509,12 @@ async function cmdBuild(argv: string[]) {
     );
   // A site that renders on demand writes no HTML at build time, so there is nothing to check.
   // The check stays for a site that still prerenders some route.
-  const root = argv.find((a) => !a.startsWith('-')) ?? 'dist/client';
+  const root = a.positionals[0] ?? 'dist/client';
   if (!hasPrerenderedPages(root)) {
     console.log('build: no prerendered pages (pages render on demand); skipping check-prerender.');
     return;
   }
-  cmdCheckPrerender(argv);
+  cmdCheckPrerender(a);
 }
 
 /** Whether the build wrote any site page, ignoring the toolkit's own `vitops/` assets. */
@@ -501,8 +530,8 @@ export function hasPrerenderedPages(root: string): boolean {
  * `vitops emdash check-seed [file]`: check the `vitops_*` blocks in a seed against the plugin's
  * definitions (EmDash's `validateSeed` does not know them). Exits 1 on any error.
  */
-async function cmdCheckSeed(args: string[]) {
-  const file = args.find((a) => !a.startsWith('-')) ?? 'seed/seed.json';
+export async function cmdCheckSeed(a: Args) {
+  const file = a.positionals[0] ?? 'seed/seed.json';
   if (!existsSync(file)) fail(`${file} does not exist (pass the seed path).`);
   const emdash = await importProjectEmdash<{
     checkSeedBlocks: (seed: unknown) => { level: string; path: string; message: string }[];
@@ -517,33 +546,63 @@ async function cmdCheckSeed(args: string[]) {
   if (errors > 0) process.exit(1);
 }
 
-export async function cmdEmdash(argv: string[]) {
-  const [sub, ...rest] = argv;
-  switch (sub) {
-    case 'prepare-db':
-      return cmdPrepareDb();
-    case 'check-prerender':
-      return cmdCheckPrerender(rest);
-    case 'build':
-      return cmdBuild(rest);
-    case 'form-template':
-      return cmdFormTemplate(rest);
-    case 'check-seed':
-      return cmdCheckSeed(rest);
-    case 'schema':
-      return cmdEmdashSchema(rest);
-    case 'db':
-      return cmdEmdashDb(rest);
-    case 'wrangler':
-      return cmdEmdashWrangler(rest);
-    case undefined:
-    case '-h':
-    case '--help':
-      console.log(EMDASH_HELP);
-      return;
-    default:
-      fail(
-        `unknown "emdash" subcommand "${sub}" (expected: prepare-db | check-prerender | build | form-template | check-seed | schema | db | wrangler). Try: vitops --help`,
-      );
+interface LintIssue {
+  code: string;
+  severity: string;
+  path: string;
+  block?: string;
+  message: string;
+  fix?: string;
+}
+
+/**
+ * `vitops emdash lint-content [--file <json> | --url <url>]`: check saved content against the
+ * two-rung rule (unknown classes and variables in the escape hatches, literal colours, HTML blocks
+ * that rebuild a pattern which has a block). Warn-only: it always exits 0, because content is the
+ * editor's and a report should inform a publish, never block it.
+ */
+export async function cmdLintContent(a: Args) {
+  const file = a.opt('file');
+  const url = a.opt('url');
+  if (!file && !url) fail('pass --file <content.json> or --url <entry JSON URL>.');
+  const emdash = await importProjectEmdash<{
+    lintContent: (
+      content: unknown,
+      vocab: { classes: string[]; variables: string[] },
+    ) => LintIssue[];
+  }>();
+  if (!emdash?.lintContent)
+    fail(
+      '@getvitops/emdash (with lintContent) is not installed in this project (run from the site root).',
+    );
+  let content: unknown;
+  if (file) {
+    if (!existsSync(file)) fail(`${file} does not exist.`);
+    content = JSON.parse(readFileSync(file, 'utf8'));
+  } else {
+    const res = await fetch(url!, { headers: { accept: 'application/json' } });
+    if (!res.ok) fail(`${url} answered ${res.status}: pass an exported entry with --file instead.`);
+    content = await res.json();
   }
+  const vocab = await designVocabulary(a);
+  const issues = emdash!.lintContent(content, vocab);
+  if (a.flag('json')) {
+    console.log(JSON.stringify({ ok: issues.length === 0, issues }, null, 2));
+    return;
+  }
+  for (const i of issues)
+    console.log(`${i.severity}: ${i.path}: ${i.message}${i.fix ? `\n  fix: ${i.fix}` : ''}`);
+  const counts = issues.reduce<Record<string, number>>(
+    (n, i) => ({ ...n, [i.code]: (n[i.code] ?? 0) + 1 }),
+    {},
+  );
+  console.log(
+    `lint-content: ${issues.length} issue${issues.length === 1 ? '' : 's'}${
+      issues.length
+        ? ` (${Object.entries(counts)
+            .map(([c, n]) => `${n} ${c}`)
+            .join(', ')})`
+        : ''
+    }.`,
+  );
 }

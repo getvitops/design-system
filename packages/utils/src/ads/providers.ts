@@ -96,6 +96,35 @@ export interface AdPlatform {
   tag: AdTagSpec;
   /** Follow-ups no API covers, given this entry. */
   manualSteps: (entry: AdPropertySetup) => string[];
+  /**
+   * Present only for a platform `createConversionRoute` can report to from the server
+   * (`reporting: "server"`). Names the Worker secrets the scaffolded `/api/track` route reads, so
+   * `vitops ads setup|lint` can say what to set; a test holds the template to these names.
+   */
+  server?: ServerReportingSpec;
+}
+
+export interface ServerReportingSpec {
+  /** Worker secrets the route needs. Missing any one skips the report (never fails a submission). */
+  secrets: string[];
+  /** Worker secrets the route reads when present. */
+  optionalSecrets: string[];
+  /** What to do on the platform side, said once by `setup` and `lint`. */
+  steps: string[];
+}
+
+/** The `setup`/`lint` lines for one property's server-side reporting, or none. */
+export function serverReportingSteps(entry: AdPropertySetup): string[] {
+  if (entry.reporting !== 'server') return [];
+  const spec = AD_PLATFORMS[entry.provider].server;
+  if (!spec) return [];
+  const optional = spec.optionalSecrets.length
+    ? ` (optional: ${spec.optionalSecrets.join(', ')})`
+    : '';
+  return [
+    `server-side reporting reads Worker secrets ${spec.secrets.join(', ')}${optional}; set each with \`wrangler secret put <NAME>\` (a missing one skips the report, it never fails a submission)`,
+    ...spec.steps,
+  ];
 }
 
 /**
@@ -214,6 +243,18 @@ export const AD_PLATFORMS: Record<AdProvider, AdPlatform> = {
           ]
         : []),
     ],
+    server: {
+      secrets: [
+        'VITOPS_GOOGLE_ADS_CLIENT_ID',
+        'VITOPS_GOOGLE_ADS_CLIENT_SECRET',
+        'VITOPS_GOOGLE_ADS_REFRESH_TOKEN',
+      ],
+      optionalSecrets: ['VITOPS_GOOGLE_ADS_LOGIN_CUSTOMER_ID'],
+      steps: [
+        'mint the refresh token with the https://www.googleapis.com/auth/datamanager scope, signed in as a person with access to the Google Ads account (there is no developer token: the upload uses the Data Manager API)',
+        'each conversionActionId must name a conversion action created for imported (offline) conversions, type UPLOAD_CLICKS; a website-tag action cannot receive uploads',
+      ],
+    },
   },
 
   meta: {
@@ -240,6 +281,13 @@ export const AD_PLATFORMS: Record<AdProvider, AdPlatform> = {
     manualSteps: () => [
       'click Verify on the domain in Business settings once the TXT record has propagated — the Business Management API needs a system-user token and is deliberately not called',
     ],
+    server: {
+      secrets: ['VITOPS_META_CAPI_TOKEN'],
+      optionalSecrets: ['VITOPS_META_TEST_EVENT_CODE'],
+      steps: [
+        'generate the access token in Events Manager → the pixel → Settings → Conversions API; set VITOPS_META_TEST_EVENT_CODE from Test events to check the first submission, then remove it',
+      ],
+    },
   },
 
   linkedin: {

@@ -110,3 +110,33 @@ test('the current step keeps a filled marker under forced-colors', async ({ page
   const other = await marker(nav.getByRole('link', { name: 'Identity' }));
   expect(current).not.toBe(other);
 });
+
+test('a keyboard-focused split-link caret keeps a real outline under forced-colors', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/patterns');
+  const caret = page.locator('#pt-split-link .split-link__toggle');
+  await caret.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(caret).toBeFocused();
+  const outline = await caret.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { style: s.outlineStyle, width: s.outlineWidth };
+  });
+  expect(outline.style).not.toBe('none');
+  expect(outline.width).not.toBe('0px');
+});
+
+test('the dialog close button keeps a visible focus ring under forced-colors', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/patterns');
+  // Opened from the keyboard, so the focus the modal moves to its close button is :focus-visible.
+  await page.getByRole('button', { name: 'Dialog component' }).focus();
+  await page.keyboard.press('Enter');
+  const close = page.locator('#pt-dialog-component .dialog__close');
+  await expect(close).toBeFocused();
+  const outline = await close.evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(outline).not.toBe('none');
+});

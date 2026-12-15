@@ -80,10 +80,17 @@ async function servePreview(cwd, port) {
   const bin = existsSync(join(cwd, 'node_modules/.bin/astro'))
     ? join(cwd, 'node_modules/.bin/astro')
     : 'astro';
-  const child = spawn(bin, ['preview', '--port', String(port), '--host', '127.0.0.1'], {
-    cwd,
-    stdio: ['ignore', 'inherit', 'inherit'],
-  });
+  // `--ignore-lock` keeps the server in the foreground. Under an AI agent (Claude Code and the
+  // like) Astro 7 otherwise detaches it and returns, so `child.kill()` stopped only the launcher
+  // and every run leaked a server still holding its port (withastro/astro#17903).
+  const child = spawn(
+    bin,
+    ['preview', '--ignore-lock', '--port', String(port), '--host', '127.0.0.1'],
+    {
+      cwd,
+      stdio: ['ignore', 'inherit', 'inherit'],
+    },
+  );
   const url = `http://127.0.0.1:${port}`;
   await until(
     async () => (await fetch(`${url}/`)).status === 200,

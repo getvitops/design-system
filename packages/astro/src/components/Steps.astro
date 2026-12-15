@@ -1,0 +1,94 @@
+---
+/**
+ * `<Steps steps={[{ title: 'Call us', text: 'We **listen** first.' }, …]} />`
+ *
+ * A numbered sequence on the framework's `.steps` pattern: an `<ol>`, so the order is semantic with
+ * no CSS, a CSS-counter marker and a connector line. Each title is a real heading at `level`
+ * (default 3), so the outline survives; `text` takes `[label](url)` links and `**bold**`
+ * (`<InlineText>`).
+ *
+ * - `layout`: `column` (default), `row` or `grid`. `cards` puts each step on a card, `compact`
+ *   tightens it, `animated` draws the connector as each step scrolls in (static where scroll-driven
+ *   animation is unsupported or motion is reduced).
+ * - `timeline`: a dot instead of the number, for a history or a schedule. A step's `date` typed as
+ *   ISO (`2019`, `2024-03`, `2024-03-15`) is a `<time datetime>`; anything else ("Spring 2024") is
+ *   shown as written.
+ * - A step's `style` carries per-step custom properties (a tone); `itemClass` is added to every step.
+ *
+ * Not `<Stepper>`, which is a form shown one step at a time. No JS.
+ */
+import type { HTMLAttributes } from 'astro/types';
+import InlineText from './InlineText.astro';
+
+export interface Step {
+  title?: string;
+  text?: string;
+  date?: string;
+  style?: string | undefined;
+}
+
+export interface Props extends Omit<HTMLAttributes<'ol'>, 'slot'> {
+  steps: Step[];
+  level?: 2 | 3 | 4 | 5 | 6;
+  layout?: 'column' | 'row' | 'grid';
+  cards?: boolean;
+  timeline?: boolean;
+  compact?: boolean;
+  animated?: boolean;
+  itemClass?: string | undefined;
+  class?: string;
+}
+
+const {
+  steps,
+  level = 3,
+  layout = 'column',
+  cards = false,
+  timeline = false,
+  compact = false,
+  animated = false,
+  itemClass,
+  class: className,
+  ...rest
+} = Astro.props;
+const shown = steps.filter((s) => s.title || s.text);
+const Heading = `h${level}` as const;
+const isoDate = (date: string) => (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(date) ? date : undefined);
+---
+
+{shown.length > 0 && (
+  <ol
+    {...rest}
+    class:list={[
+      'steps',
+      layout === 'row' && 'steps--row',
+      layout === 'grid' && 'steps--grid',
+      cards && 'steps--cards',
+      timeline && 'steps--timeline',
+      compact && 'steps--compact',
+      animated && 'steps--animated',
+      className,
+    ]}
+  >
+    {shown.map((step) => (
+      <li class:list={['steps__item', itemClass]} style={step.style}>
+        <div class="steps__body">
+          {step.date &&
+            (isoDate(step.date) ? (
+              <time class="steps__date" datetime={isoDate(step.date)}>
+                {step.date}
+              </time>
+            ) : (
+              <span class="steps__date">{step.date}</span>
+            ))}
+          {step.title && <Heading class="steps__title font-heading">{step.title}</Heading>}
+          {step.text && (
+            <p class="steps__text">
+              <InlineText text={step.text} />
+            </p>
+          )}
+        </div>
+      </li>
+    ))}
+  </ol>
+)}

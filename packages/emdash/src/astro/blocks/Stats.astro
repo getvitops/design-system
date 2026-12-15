@@ -10,6 +10,7 @@
  */
 import Counter from '@getvitops/astro/components/Counter.astro';
 import { reveal } from './reveal.ts';
+import { CARD_WIDTHS, SIZE_STEPS, sizeDecl } from './sizing.ts';
 import { resolveTone, joinStyle, rowTone } from './tone.ts';
 import { resolveBlockValue, rows, text } from './value.ts';
 
@@ -21,6 +22,8 @@ interface Value {
   tone?: string;
   color?: string;
   reveal?: string;
+  figureSize?: string;
+  cardWidth?: string;
 }
 
 const STATES = new Set(['up', 'down']);
@@ -49,7 +52,11 @@ import { rootAttrs } from './attrs.ts';
     {...rootAttrs(
       value,
       ['stats', tone.className, tiles && 'stats--tiles', inline && 'stats--inline', entrance.root],
-      joinStyle(tone.style),
+      joinStyle(
+        tone.style,
+        sizeDecl('--stats-figure-size', SIZE_STEPS, value.figureSize),
+        sizeDecl('--stats-max-inline-size', CARD_WIDTHS, value.cardWidth),
+      ),
     )}
     role="list"
   >
