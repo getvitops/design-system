@@ -24,10 +24,15 @@ import type { TierRow } from './tiers.ts';
 
 interface Props {
   rows: TierRow[];
-  /** Container width at which the table replaces the stacked pairs. */
+  /**
+   * Container width at which the table replaces the stacked pairs. Above the docs column's own
+   * ~50rem cap on purpose: these are 5–6 columns of code and prose that need ~70rem to read as a
+   * table. At 55rem a visitor with a smaller default font got a wide table squeezed into ~800px;
+   * projection (sticky titles + column nav) reads better at that width.
+   */
   breakpoint?: string;
 }
-const { rows, breakpoint = '55rem' } = Astro.props;
+const { rows, breakpoint = '70rem' } = Astro.props;
 ---
 
 <wc-entries projection breakpoint={breakpoint}>
