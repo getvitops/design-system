@@ -86,4 +86,33 @@ test.describe('<wc-entries>', () => {
     });
     expect(thLeft).toBeGreaterThanOrEqual(stickyRight - 1);
   });
+
+  // Inline <code> is `overflow-wrap: anywhere` (code.css), which zeroes its min-content. An
+  // auto-layout table sized from that collapsed the code-only row-title column to one character a
+  // line beside a wide prose column. Each row title must fit on one line, unbroken.
+  test('wide: code-only cells are not broken mid-token', async ({ page }) => {
+    // TierEntries' breakpoint is set above the docs column's width, so these tables only go wide
+    // for a visitor with a much smaller default font size. Lower the breakpoint in the served HTML
+    // to reach that state without depending on browser font prefs.
+    await page.route('**/components/css*', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.text()).replace(/breakpoint="[^"]*"/g, 'breakpoint="40rem"');
+      await route.fulfill({ response: res, body });
+    });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/components/css');
+    const el = page.locator('wc-entries').first();
+    await expect(el).toHaveClass(/entries--wide/);
+    const broken = await el.evaluate((host) =>
+      [...host.querySelectorAll<HTMLElement>('.entries__table tbody td:first-child code')]
+        .filter((code) => code.getClientRects().length > 1)
+        .map((code) => code.textContent),
+    );
+    expect(broken).toEqual([]);
+    // ...and no other column is squeezed below the floor that replaced the collapse.
+    const widths = await el.evaluate((h) =>
+      [...h.querySelectorAll<HTMLElement>('.entries__table thead th')].map((th) => th.offsetWidth),
+    );
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(80);
+  });
 });

@@ -60,6 +60,23 @@ wc-entries:defined > .entries__table {
   display: none;
 }
 
+/* code.css gives inline <code> `overflow-wrap: anywhere`, which shrinks its min-content to one
+   character. An auto-layout table sizes columns from min-content and hands the slack out in
+   proportion to max-content, so in wide mode a code-only column (the row titles, a partial path)
+   collapsed to one character a line while a prose column took all the room.
+
+   Row titles are short names, so they never wrap. Every other column gets a floor rather than
+   giving up `anywhere`: with `break-word` the longest tokens (paths, JSX snippets) summed to a
+   table nearly twice the container, so a long token may still break, just not one character a
+   line. Narrow projection is `max-content` and unaffected. */
+wc-entries .entries__table > tbody > tr > td:first-child {
+  white-space: nowrap;
+}
+
+wc-entries.entries--wide .entries__table > :is(thead, tbody) > tr > :not(:first-child) {
+  min-inline-size: var(--entries-column-min, 6em);
+}
+
 /* ── Column nav (JS-created, projection only) ── */
 
 .entries__nav {
@@ -176,9 +193,11 @@ wc-entries:defined.entries--wide > .entries__nav {
   display: none;
 }
 
-/* In wide projection mode, remove scroll constraints. */
+/* In wide projection mode the table normally fits, so there is nothing to scroll; `auto` (not
+   `visible`) is the safety net for when the row titles plus the column floors are wider than the
+   container, so the table scrolls inside the element instead of overflowing the page. */
 wc-entries:defined.entries--wide.entries--projection > .entries__scroll {
-  overflow-x: visible;
+  overflow-x: auto;
 }
 
 wc-entries:defined.entries--wide.entries--projection > .entries__scroll > .entries__table {
