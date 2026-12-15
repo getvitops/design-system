@@ -31,7 +31,8 @@ export interface RgbResult {
 export function oklchToSrgb(l: number, c: number, h: number): RgbResult {
   const col: PlainColorObject = { space: OKLCH_Space, coords: [l, c, h], alpha: 1 };
   const rgb = to(col, sRGB_Space);
-  const [r, g, b] = rgb.coords;
+  // colorjs.io types a missing (`none`) coordinate as null; a converted colour has none.
+  const [r = 0, g = 0, b = 0] = rgb.coords.map((v) => v ?? 0);
   const inGamut = r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1;
   const gamutDistance = inGamut ? 0 : Math.max(-r, r - 1, -g, g - 1, -b, b - 1, 0);
   return {
@@ -50,7 +51,8 @@ export function oklchToSrgb(l: number, c: number, h: number): RgbResult {
 export function oklchToP3(l: number, c: number, h: number): RgbResult {
   const col: PlainColorObject = { space: OKLCH_Space, coords: [l, c, h], alpha: 1 };
   const rgb = to(col, P3_Space);
-  const [r, g, b] = rgb.coords;
+  // colorjs.io types a missing (`none`) coordinate as null; a converted colour has none.
+  const [r = 0, g = 0, b = 0] = rgb.coords.map((v) => v ?? 0);
   const inGamut = r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1;
   const gamutDistance = inGamut ? 0 : Math.max(-r, r - 1, -g, g - 1, -b, b - 1, 0);
   return {
@@ -103,8 +105,8 @@ export function hexToOklch(hex: string): { l: number; c: number; h: number } {
   const color = new Color(hex);
   const oklch = color.to('oklch');
   return {
-    l: oklch.coords[0],
-    c: oklch.coords[1],
+    l: oklch.coords[0] ?? 0,
+    c: oklch.coords[1] ?? 0,
     h: oklch.coords[2] || 0,
   };
 }
@@ -379,11 +381,12 @@ export const LIGHTNESS_LADDER: Record<StepName, number> = {
  * target it made the endpoints these constants *unconditionally*: seeds at chroma
  * 0.001, 0.002, 0.05 and 0.2 all produced a byte-identical step 50. A brand
  * wanting plain white with grey panels had no seed that worked, and chroma 0 was
- * worst of all — colorjs returns NaN hue for a true achromatic colour, which
- * `hexToOklch` collapses to 0, so the "neutral" came out pink.
+ * worst of all — colorjs gives a true achromatic colour no hue (`null`, `NaN`
+ * before colorjs.io 0.6), which `hexToOklch` collapses to 0, so the "neutral"
+ * came out pink.
  *
  * As a ceiling, a low-chroma seed simply stays low and a chroma-0 seed stays 0 at
- * every unanchored step, which makes the NaN-hue collapse invisible rather than
+ * every unanchored step, which makes the missing-hue collapse invisible rather than
  * something `hexToOklch` has to solve (its `|| 0` is load-bearing for
  * `getColorName`).
  */

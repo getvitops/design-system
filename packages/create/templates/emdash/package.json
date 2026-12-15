@@ -20,15 +20,15 @@
     "prepare": "vp config && skills experimental_install -y -a claude-code --no-frozen-lockfile && skills experimental_sync -y -a claude-code --no-frozen-lockfile && playwright cli install --skills && vitops agents sync -i vitops.json"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.9",
-    "@astrojs/react": "^7.1.9",
+    "@astrojs/cloudflare": "^14.4.11",
+    "@astrojs/react": "^7.1.10",
     "@emdash-cms/cloudflare": "^1.7.1",
     "@getvitops/astro": "latest",
     "@getvitops/core": "latest",
     "@getvitops/emdash": "latest",
     "@getvitops/skills": "latest",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.4.13",
+    "astro": "^7.5.1",
     "emdash": "^1.7.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -37,20 +37,20 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/compiler-rs": "^0.5.3",
-    "@cloudflare/workers-types": "^5.20260722.1",
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@getvitops/cli": "latest",
     "@iconify-json/fa7-solid": "^1.2.5",
-    "playwright": "^1.65.1",
-    "skills": "^1.9.0",
+    "playwright": "^1.66.0",
+    "skills": "^1.10.1",
     "typescript": "^6.0.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@^8.3.8000",
-    "vite-plus": "^1.7.0",
-    "wrangler": "^4.166.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@^8.4.2000",
+    "vite-plus": "^1.10.0",
+    "wrangler": "^4.173.1"
   },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.16.1",
+      "version": "12.29.0",
       "onFail": "download"
     },
     "runtime": {
@@ -62,7 +62,7 @@
   "engines": {
     "node": "^26"
   },
-  "packageManager": "pnpm@12.16.1",
+  "packageManager": "pnpm@12.29.0",
   "emdash": {
     "seed": "seed/seed.json"
   }
