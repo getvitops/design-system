@@ -46,8 +46,11 @@ const BUDGETS: Record<string, number> = {
   // refresh of selects built from another map add ~600 B, so 5,500.
   'config-form.js': 5_500,
   // `<wc-stepper>`; Lit-free, outside `elements.js` because that bundle is at 99% of its budget.
-  // 2,008 B after the audit's focus and validity-timing fixes.
-  'stepper.js': 2_200,
+  // 2,008 B after the audit's focus and validity-timing fixes; 3,839 B once it spoke the page
+  // language, because `utils/i18n.ts` holds every element's English and French strings in one
+  // module and each bundle carries all of it. TODO(i18n): ship each element only its own strings
+  // (a per-element catalog, or a compiler such as paraglide-js) and take this back toward 2,200.
+  'stepper.js': 4_000,
   // The glue only: the picker (~40 KB gzipped) is a dynamic import, fetched when the picker is opened.
   'color-field.js': 1_500,
   // `<wc-config-preview>`: the glue only; the generator it renders with is injected by the host.
@@ -65,10 +68,12 @@ const BUDGETS: Record<string, number> = {
 /**
  * What one `elements/<tag>.js` may weigh with every chunk it statically imports (Lit, `BaseElement`
  * and the helpers it shares), gzipped. A page using one element pays this and nothing for the
- * rest, so the number that matters is how far it sits below `elements.js`: a ceiling here (the heaviest, `<wc-carousel>`, is 15.0 KB, of which ~10 KB is Lit) is what
+ * rest, so the number that matters is how far it sits below `elements.js`: a ceiling here (the heaviest, `<wc-carousel>`, is 16.9 KB, of which ~10 KB is Lit) is what
  * catches an element that quietly drags in something large (the colour library is 90 KB raw).
+ * 16,000 until the shared English and French catalog (`utils/i18n.ts`) landed in every element;
+ * see the TODO(i18n) on `stepper.js` above.
  */
-const ELEMENT_BUDGET = 16_000;
+const ELEMENT_BUDGET = 17_000;
 
 /**
  * Gzipped size of the chunks a file imports statically (`from"../chunks/BaseElement.js"`), which it
