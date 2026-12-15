@@ -24,6 +24,11 @@ These are load-bearing and easy to break:
   string means chromatic, so patching one over a surface role would demote it on the next build.
 - **Palette hexes are scheme-global.** The dark block re-points which step each token reads; it never
   redefines `--color-<hue>-<step>`. Hue edits therefore belong in `:root` only.
+- **Only colour is per-scheme.** Typography, spacing, layout, patterns and shadows have no
+  per-scheme value in the schema, so every generic control writes `:root` even while the page is
+  dark; the Light/Dark toggle exists to preview colour. Role remaps are the only writer of the dark
+  block. Earlier versions wrote the current scheme, which let a font differ between light and dark
+  and could never be saved; `hydrate()` drops any stored dark entry a role remap doesn't own.
 - **A step maps to `colors.palette.<hue>.anchors.<n>`, not `.seed`.** The seed regenerates the whole
   ramp, and mapping all 11 steps to one path silently loses every edit but the last.
 - **The patch is always design-system-relative; the file it lands in may not be.** The editor only

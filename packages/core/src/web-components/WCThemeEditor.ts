@@ -33,6 +33,11 @@
  *  • **Palette hexes are scheme-global.** The dark block never redefines
  *    `--color-<hue>-<step>`; it only re-points which step each functional token
  *    reads. So a hue edit belongs in `:root`, never in the dark block.
+ *  • **Only colour is per-scheme.** Typography, spacing, layout, patterns and
+ *    shadows are scheme-global: the schema has no per-scheme value for any of
+ *    them, so a dark-only font would be a state the design system can neither
+ *    express nor save. The Light/Dark toggle previews colour; every generic
+ *    control writes `:root`. The dark block holds role remaps and nothing else.
  *
  * Not a progressive-enhancement component (there is no meaningful no-JS fallback
  * for a live editor), which is why it ships in its own opt-in bundle
@@ -142,7 +147,8 @@ export class WCThemeEditor extends HTMLElement {
 
   // ── override store ────────────────────────────────────────────────────────
   // Two maps (one per scheme) → one <style> block. Light writes `:root`, dark the
-  // higher-specificity dark selector so it wins only in dark. `roles` is kept
+  // higher-specificity dark selector so it wins only in dark. Only a role remap
+  // writes the dark map — everything else is scheme-global. `roles` is kept
   // separately: a role remap writes ~28 vars, but exports as one `colors.roles`
   // entry, and reverse-parsing 28 var() values to recover that is guesswork.
   private store: Record<Scheme, Map<string, string>> = { light: new Map(), dark: new Map() };
@@ -249,6 +255,16 @@ export class WCThemeEditor extends HTMLElement {
       this.roles = new Map(data.roles ?? []);
       // Rebuild the var-ownership set from the (deterministic) role → hue map.
       for (const [role, hue] of this.roles) this.markRoleVars(role, hue);
+      // Earlier versions wrote every control to the current scheme, so a stored
+      // payload can hold dark-only typography, spacing, etc. Only colour is
+      // per-scheme now; anything in dark that a role remap doesn't own is stale.
+      let dropped = false;
+      for (const name of this.store.dark.keys())
+        if (!this.roleVars.has(name)) {
+          this.store.dark.delete(name);
+          dropped = true;
+        }
+      if (dropped) this.persist();
     } catch {
       /* corrupt payload — start clean */
     }
@@ -260,17 +276,6 @@ export class WCThemeEditor extends HTMLElement {
     else map.set(varName, value);
     this.render();
     this.persist();
-  }
-
-  /**
-   * Effective value of a var in a scheme: its own override, else (for dark) the
-   * light override, else the manifest default the control was seeded with.
-   */
-  private effective(varName: string, scheme: Scheme, fallback: string): string {
-    if (this.store[scheme].has(varName)) return this.store[scheme].get(varName) as string;
-    if (scheme === 'dark' && this.store.light.has(varName))
-      return this.store.light.get(varName) as string;
-    return fallback;
   }
 
   private reset(): void {
@@ -356,9 +361,9 @@ export class WCThemeEditor extends HTMLElement {
   /**
    * Map overrides back to `design-system.json` paths, producing a partial that
    * deep-merges into source. Role remaps collapse to one `colors.roles` entry;
-   * everything else goes through the manifest's reverseIndex. Dark-block edits are
-   * runtime-only (the schema has no per-scheme values — dark is derived), so they
-   * are reported as skipped rather than silently dropped.
+   * everything else goes through the manifest's reverseIndex. The dark block only
+   * ever holds role-owned vars, already covered by `colors.roles`; a light var with
+   * no source mapping is reported as skipped rather than silently dropped.
    */
   private buildPatch(m: Manifest): { patch: Record<string, unknown>; skipped: string[] } {
     const patch: Record<string, unknown> = {};
@@ -376,8 +381,6 @@ export class WCThemeEditor extends HTMLElement {
       if (path) this.deepSet(patch, path, value);
       else skipped.push(varName);
     }
-    for (const varName of this.store.dark.keys())
-      if (!this.roleVars.has(varName)) skipped.push(`${varName} (dark)`);
     return { patch, skipped };
   }
 
@@ -414,10 +417,10 @@ export class WCThemeEditor extends HTMLElement {
   private textInput(varName: string, fallback: string, placeholder = ''): HTMLElement {
     const input = this.el('input', { type: 'text', class: 'ed-input' });
     input.addEventListener('input', () =>
-      this.setOverride(varName, input.value.trim() || null, this.scheme),
+      this.setOverride(varName, input.value.trim() || null, 'light'),
     );
     return this.row(varName, input, () => {
-      input.value = this.store[this.scheme].get(varName) ?? '';
+      input.value = this.store.light.get(varName) ?? '';
       input.placeholder = placeholder || fallback;
     });
   }
@@ -448,10 +451,10 @@ export class WCThemeEditor extends HTMLElement {
     select.append(this.el('option', { value: '' }, ['— default —']));
     for (const o of options) select.append(this.el('option', { value: o.value }, [o.label]));
     select.addEventListener('change', () =>
-      this.setOverride(varName, select.value || null, this.scheme),
+      this.setOverride(varName, select.value || null, 'light'),
     );
     return this.row(varName, select, () => {
-      select.value = this.store[this.scheme].get(varName) ?? '';
+      select.value = this.store.light.get(varName) ?? '';
     });
   }
 
@@ -471,12 +474,13 @@ export class WCThemeEditor extends HTMLElement {
     const out = this.el('output', { class: 'ed-out' });
     range.addEventListener('input', () => {
       out.textContent = `${range.value}rem`;
-      this.setOverride(varName, `${range.value}rem`, this.scheme);
+      this.setOverride(varName, `${range.value}rem`, 'light');
     });
     const wrap = this.el('span', { class: 'ed-pair' }, [range, out]);
     return this.row(varName, wrap, () => {
-      range.value = String(parseFloat(this.effective(varName, this.scheme, maxRem)) || base);
-      out.textContent = this.store[this.scheme].get(varName) ?? 'auto';
+      const stored = this.store.light.get(varName);
+      range.value = String(parseFloat(stored ?? maxRem) || base);
+      out.textContent = stored ?? 'auto';
     });
   }
 
@@ -511,11 +515,11 @@ export class WCThemeEditor extends HTMLElement {
     range.addEventListener('input', () => {
       const val = toValue(parseFloat(range.value));
       out.textContent = val;
-      this.setOverride(varName, val, this.scheme);
+      this.setOverride(varName, val, 'light');
     });
     const wrap = this.el('span', { class: 'ed-pair' }, [range, out]);
     return this.row(varName, wrap, () => {
-      const stored = this.store[this.scheme].get(varName);
+      const stored = this.store.light.get(varName);
       range.value = String(stored != null ? fromValue(stored) : opts.def);
       out.textContent = stored ?? `${opts.def}${opts.unit ?? ''}`;
     });
