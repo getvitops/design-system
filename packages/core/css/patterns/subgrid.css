@@ -195,6 +195,11 @@
     font-weight: 700;
   }
 
+  /* An optional badge above the plan name ("Most popular"). */
+  .pricing-card__badge {
+    margin: 0 0 0.5rem;
+  }
+
   /* A note under the plan name, and a second price line (the yearly price) under the price. */
   .pricing-card__note {
     margin: 0.25rem 0 0;

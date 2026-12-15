@@ -1030,8 +1030,11 @@ export const TIERS: Record<string, TierEntry> = {
   media: {
     emdashExempt: EXEMPT.layout,
     html: '<div class="media"><div class="media__figure">…</div><div class="media__body">…</div></div>',
-    css: c(['media', 'media__figure', 'tile'], 'patterns/media.css'),
-    use: '`.media` for a figure/body pair; `.tile` for the stacked form.',
+    css: c(
+      ['media', 'media__figure', 'media--reverse', 'media--stack', 'tile'],
+      'patterns/media.css',
+    ),
+    use: '`.media` for a figure/body pair; `.tile` for the stacked form. `.media--reverse` puts the figure at the end (alternate it per row for a zig-zag list); `.media--stack` drops the body below the figure when both do not fit (no breakpoint: `--media-body-min`, default 20rem). With both, the figure still sits on top once stacked.',
   },
   overlay: {
     emdashExempt: EXEMPT.hook,

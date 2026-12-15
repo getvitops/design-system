@@ -26,6 +26,40 @@
   }
 }
 
+/*
+ * `.media--reverse`: the figure at the end (inline-end) instead of the start, e.g. alternating
+ * rows of a team list.
+ *
+ * `.media--stack`: the body drops below the figure when the two do not fit side by side, with no
+ * breakpoint: the body wraps once it would be narrower than `--media-body-min` (20rem). It follows
+ * the space the media object actually has, so it is right in a sidebar and in a full-width row.
+ *
+ * Together, the figure goes to the end while side by side and still sits on top once stacked.
+ * `row-reverse` cannot do that (a wrapped figure would hang at the far end), so the pair uses
+ * `wrap-reverse` with the figure ordered last: lines stack bottom-up, putting the figure's line
+ * above the body's. DOM order, and so reading order, stays figure then body throughout.
+ */
+.media--reverse {
+  flex-direction: row-reverse;
+}
+
+.media--stack {
+  flex-wrap: wrap;
+
+  > .media__body {
+    flex: 1 1 var(--media-body-min, 20rem);
+  }
+
+  &.media--reverse {
+    flex-direction: row;
+    flex-wrap: wrap-reverse;
+
+    > .media__figure {
+      order: 1;
+    }
+  }
+}
+
 .tile {
   --_tile-padding: var(--p-tile, var(--p-panel, var(--p-default)));
   --_tile-radius: var(--br-tile, var(--br-panel, var(--br-default)));

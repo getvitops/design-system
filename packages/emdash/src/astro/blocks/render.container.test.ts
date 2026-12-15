@@ -505,8 +505,26 @@ describe('vitops_pricing', () => {
     expect(html).toContain('class="pricing-grid"');
     expect(html).toContain('--pricing-columns: 2; --pricing-card-rows: 4');
     expect(html).toContain('pricing-card pricing-card--featured');
-    expect(html).toContain('<h3 class="font-title">Pro</h3>');
+    // Styling alone does not say which plan is recommended: the heading says it to a screen reader.
+    expect(html).toMatch(
+      /<h3 class="font-title">Pro<span class="sr-only"> \(recommended\)<\/span><\/h3>/,
+    );
+    expect(html).toContain('<h3 class="font-title">Basic</h3>');
+    expect(html).not.toContain('pricing-card__badge');
     expect(html).toContain('pricing-card__feature');
+  });
+
+  it('shows a badge only when one is given, and then needs no hidden text', async () => {
+    const html = await render(Pricing, {
+      plans: [
+        { name: 'Basic', price: '$9' },
+        { name: 'Pro', price: '$29', featured: true, badge: 'Most popular' },
+      ],
+    });
+    expect(html.match(/pricing-card__badge/g)).toHaveLength(1);
+    expect(html).toContain('<span class="badge">Most popular</span>');
+    expect(html).toContain('<h3 class="font-title">Pro</h3>');
+    expect(html).not.toContain('(recommended)');
   });
 
   it('carries a yearly line and a note per plan', async () => {

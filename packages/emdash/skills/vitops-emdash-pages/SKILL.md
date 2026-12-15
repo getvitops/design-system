@@ -46,6 +46,10 @@ pattern which has a block. `vp exec vitops lint` does the same for the site's ow
   accordion items, slides), so it can't. EmDash's built-in `columns` doesn't render `vitops_*`
   children. For layout, nest in a section, use a `blocks` field, or hand-write the template with
   `@getvitops/astro` components (`Subgrid`, `Cards`, `Carousel`, …).
+- **Images.** An image field holds a URL: the media library's, or a path under `public/`. Until
+  real imagery lands, use the wireframe placeholders at `/placeholder/wireframe-600x400.svg`
+  (also `400x400`, `400x600`, and `.png`). `src/assets/placeholder/` holds the same files for
+  templates to import, but content cannot name them: the bundler hashes their URLs.
 - **Page opener.** Use `vitops_section` at heading level 1 with its button fields (`cta_label`,
   `secondary_label`) and `stack: rhythm`; don't nest a `vitops_hero` or another section wrapper in a
   section body, which renders two layers of `section > .centered`. `vitops_hero` is for a hero

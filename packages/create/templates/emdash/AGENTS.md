@@ -31,7 +31,9 @@ cached at the edge, the Worker serving the admin and API) styled by the Vitops d
 - Prefer framework classes (utilities, patterns, type roles like `font-heading`) over bespoke CSS.
   `vpr lint:design` fails the pre-commit hook on unresolvable classes and layout primitives you
   hand-rolled (`centered`, `region`, `rhythm`, `subgrid`, `grid-auto`, `cluster` exist for those).
-- `src/assets/placeholder/` is wireframe stand-in imagery; delete it once real assets land.
+- `src/assets/placeholder/` (for templates to import) and `public/placeholder/` (for content: a
+  block image field or the seed names `/placeholder/wireframe-600x400.svg`) are the same wireframe
+  stand-in imagery; delete both once real assets land.
 - `/privacy`, `/terms`, `/cookies` and `/accessibility` are generated from `site.legal` in
   `vitops.json` (`[...slug].astro` → `<LegalPage>`); there is nothing to write or paste. Change the
   facts in the config, not the prose. They show a review notice until an admin marks them reviewed

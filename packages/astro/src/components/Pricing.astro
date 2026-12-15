@@ -8,10 +8,14 @@
  * here rather than leaving the pattern's `auto`, which is not a valid `span`.
  *
  * Each plan name is a heading at `level` (default 3). A `featured` plan gets the filled `.cta` and
- * `.pricing-card--featured`; the others a `.btn`. Each button's accessible name ends with the plan's
+ * `.pricing-card--featured`; the others a `.btn`. Styling alone does not say which plan is
+ * recommended, so a featured plan's heading also carries a screen-reader-only "(recommended)",
+ * unless the plan has a `badge`: optional visible text above the name ("Most popular") that says
+ * it for everyone. Each button's accessible name ends with the plan's
  * name, so five "Start" buttons are told apart. Up to four columns. No JS.
  */
 import type { HTMLAttributes } from 'astro/types';
+import { pageLocale, ui } from '../ui-strings.ts';
 
 export interface Plan {
   name?: string;
@@ -20,6 +24,8 @@ export interface Plan {
   /** A second price line (the yearly equivalent). */
   yearly?: string;
   note?: string;
+  /** Optional visible label above the plan name, e.g. "Most popular". */
+  badge?: string;
   features?: string[];
   cta?: { label: string; href: string } | undefined;
   featured?: boolean;
@@ -32,6 +38,7 @@ export interface Props extends Omit<HTMLAttributes<'ul'>, 'slot'> {
 }
 
 const { plans, level = 3, class: className, style, ...rest } = Astro.props;
+const locale = pageLocale(Astro);
 const shown = plans.filter((p) => p.name || p.price);
 const Heading = `h${level}` as const;
 const columns = Math.min(4, Math.max(1, shown.length));
@@ -45,7 +52,19 @@ const gridStyle = [`--pricing-columns: ${columns}; --pricing-card-rows: 4`, styl
     {shown.map((plan) => (
       <li class:list={['pricing-card', plan.featured && 'pricing-card--featured']}>
         <div class="pricing-card__header">
-          {plan.name && <Heading class="font-title">{plan.name}</Heading>}
+          {plan.badge && (
+            <p class="pricing-card__badge">
+              <span class="badge">{plan.badge}</span>
+            </p>
+          )}
+          {plan.name && (
+            <Heading class="font-title">
+              {plan.name}
+              {plan.featured && !plan.badge && (
+                <span class="sr-only"> ({ui(locale, 'recommended')})</span>
+              )}
+            </Heading>
+          )}
           {plan.note && <p class="pricing-card__note font-caption">{plan.note}</p>}
         </div>
         <p class="pricing-card__price">

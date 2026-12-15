@@ -1371,6 +1371,11 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
           },
           {
             type: 'text_input',
+            action_id: 'badge',
+            label: 'Badge above the plan name (optional, e.g. Most popular)',
+          },
+          {
+            type: 'text_input',
             action_id: 'features',
             label: 'Features (one per line)',
             multiline: true,

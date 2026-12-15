@@ -41,8 +41,12 @@ const templateNames = readdirSync(TEMPLATES, { withFileTypes: true })
  * project ships the wrong file.
  */
 const ASSETS_DIR = join(import.meta.dirname, 'assets');
-const MIRRORS = [
+const MIRRORS: { from: string; to: string; only?: string[] }[] = [
   { from: 'placeholder', to: join('src', 'assets', 'placeholder') },
+  // EmDash content (the seed, a block's image field) names an image by URL, and a file under
+  // src/assets/ has none until the bundler hashes it, so the EmDash template also serves the
+  // placeholders from public/.
+  { from: 'placeholder', to: join('public', 'placeholder'), only: ['emdash'] },
   { from: 'sop', to: '.' },
 ];
 const sourceFiles = (dir: string) =>
@@ -175,19 +179,22 @@ describe.each(templateNames)('template %s', (name) => {
     expect(result.ok, result.ok ? '' : JSON.stringify(result.errors, null, 2)).toBe(true);
   });
 
-  describe.each(MIRRORS)('mirrors assets/$from byte-for-byte into $to', ({ from, to }) => {
-    it('matches', () => {
-      const sourceFileMap = sourceFiles(join(ASSETS_DIR, from));
-      const destDir = join(TEMPLATES, name, to);
-      for (const [filename, expected] of sourceFileMap) {
-        const actual = readFileSync(join(destDir, filename));
-        expect(
-          actual.equals(expected),
-          `${to}/${filename} drifted from assets/${from}/${filename}`,
-        ).toBe(true);
-      }
-    });
-  });
+  describe.each(MIRRORS.filter((m) => !m.only || m.only.includes(name)))(
+    'mirrors assets/$from byte-for-byte into $to',
+    ({ from, to }) => {
+      it('matches', () => {
+        const sourceFileMap = sourceFiles(join(ASSETS_DIR, from));
+        const destDir = join(TEMPLATES, name, to);
+        for (const [filename, expected] of sourceFileMap) {
+          const actual = readFileSync(join(destDir, filename));
+          expect(
+            actual.equals(expected),
+            `${to}/${filename} drifted from assets/${from}/${filename}`,
+          ).toBe(true);
+        }
+      });
+    },
+  );
 });
 
 /**

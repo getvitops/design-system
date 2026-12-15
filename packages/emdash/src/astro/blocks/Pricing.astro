@@ -22,6 +22,7 @@ const plans = rows<Record<string, unknown>>(value.plans).map((row) => {
     period: text(row.period),
     yearly: text(row.yearly),
     note: text(row.note),
+    badge: text(row.badge),
     features: lines(row.features),
     cta: label && href ? { label, href } : undefined,
     featured: row.featured === true,

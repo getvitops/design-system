@@ -18,8 +18,10 @@ Scaffolded from `vp create @getvitops:emdash --directory <client-slug>` (pass a 
   `vp exec vitops docs blocks` lists every block and field
 
 `src/assets/placeholder/` ships neutral wireframe images for layout work
-before real imagery exists — delete once real assets land (separate from
-`src/assets/logo.svg`, the brand asset).
+before real imagery exists, and `public/placeholder/` the same files for
+content (a block image field takes `/placeholder/wireframe-600x400.svg`) —
+delete both once real assets land (separate from `src/assets/logo.svg`, the
+brand asset).
 
 ## Local development
 

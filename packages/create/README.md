@@ -77,8 +77,9 @@ Template dependencies must use concrete npm ranges (no `workspace:*` /
 placeholder imagery shared across templates — `vp create` copies only the
 one directory a template names, so there's no step that could copy a
 sibling `assets/` for you. Mirror any new file into each template's
-`src/assets/placeholder/` by hand; `templates.test.ts` asserts every mirror
-stays byte-identical to the source.
+`src/assets/placeholder/`, and into the emdash template's `public/placeholder/`
+(content names images by URL), by hand; `templates.test.ts` asserts every
+mirror stays byte-identical to the source.
 
 ## Changelog
 
