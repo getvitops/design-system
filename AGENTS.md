@@ -226,17 +226,27 @@ the _installed_ core's bundles into the consumer's `public/`. A consumer's page 
 from generator@X and its web components from core@Y; `fixed` is what guarantees X == Y. Don't split
 the group without solving that skew.
 
+**Branch model.** `main` is the integration branch and is protected: every change, a release
+included, arrives as a pull request whose CI checks pass. Branch from `main`; there is no `dev`.
+(A `dev` branch that CI never ran on is how a bundle-size regression went unseen until its
+batch PR.)
+
 **Release runbook:**
 
-1. `npx changeset` — describe the change in consumer-facing terms (this text becomes the published
-   changelog; name breaking changes and their migration explicitly).
-2. `vp run release:version` — `changeset version`: bumps every package and writes the
-   per-package `CHANGELOG.md` files.
+1. `npx changeset` in each feature PR — describe the change in consumer-facing terms (this text
+   becomes the published changelog; name breaking changes and their migration explicitly).
+2. To release, branch `release/<version>` from an up-to-date `main` and run `vp run release:version`
+   — `changeset version`: bumps every package and writes the per-package `CHANGELOG.md` files.
 3. **Write the matching entry in the root `CHANGELOG.md`** — the curated, toolchain-level notes
    (Breaking / Added / Fixed + migrations). Summarise what step 2 generated; don't transcribe
    dependency bumps. Every package ships its own `CHANGELOG.md` in its tarball via `files`, so both
    layers reach consumers.
-4. `vp run release` — `build:packages && changeset publish`.
+4. Open the PR, and merge it once CI passes. Merging deploys docs.vitops.ca (`deploy-prod.yml`
+   runs on the commit that touches the packages' `CHANGELOG.md`).
+5. On the updated `main`: `vp run release` (tests, `build:packages`, `changeset publish`), then
+   push the tags it created: `git push origin $(git tag --points-at HEAD | sed 's#^#refs/tags/#')`.
+6. npm may hold the upload as staged versions: approve them on npmjs.com, then confirm with
+   `npm view @getvitops/cli dist-tags` (run outside the repo).
 
 **Two rules for what those entries must say**, both from downstream reports of time lost
 reading changelogs that were accurate and still unanswerable:

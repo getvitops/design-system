@@ -1,9 +1,17 @@
 # Deploys `site/` (this repo's own docs site) to production (docs.vitops.ca)
-# on push to `main`. The docs site is prod-only for now: there is no dev worker
-# and no promote step. `main` is branch-protected (changes arrive by pull
-# request, gated by the required `ci` check), and the `production` GitHub
-# Environment below may still carry required reviewers, which pauses this job
-# for approval; that is a repository setting, not something this file decides.
+# when a release lands on `main`, not on every merge: the docs describe what a
+# reader can install, and a feature merged but not yet released is not on npm.
+# The release commit is the only one that touches the packages' CHANGELOG.md
+# files (`vp run release:version` writes them), so that is the trigger. Run it by
+# hand (workflow_dispatch) to redeploy between releases, e.g. for a docs-only fix.
+#
+# Not triggered by the release's git tags: `changeset publish` pushes ten at once,
+# and GitHub creates no push event when more than three tags are pushed together.
+#
+# The docs site is prod-only: there is no dev worker and no promote step. `main`
+# is branch-protected (changes arrive by pull request, gated by the CI checks),
+# and the `production` GitHub Environment below may carry required reviewers,
+# which pauses this job for approval; that is a repository setting.
 #
 # NOT a caller of the reusable site-deploy-static.yml: that workflow assumes a
 # standalone site repo where `pnpm run build` alone is enough. `site/`'s build
@@ -18,14 +26,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'site/**'
-      - 'src/design-system.json'
-      - 'packages/core/**'
-      - 'packages/generator/**'
-      - 'packages/astro/**'
-      - 'packages/utils/**'
-      - 'packages/vite/**'
-      - '.github/workflows/deploy-prod.yml'
+      - 'packages/*/CHANGELOG.md'
+  workflow_dispatch:
 
 permissions:
   contents: read

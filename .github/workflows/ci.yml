@@ -9,9 +9,9 @@
 # required a service account. Nothing failed, because nothing was checking.
 name: CI
 
-# Only `main`: a push to `dev` is covered by the open dev → main pull request, so running on both
-# started two identical runs per push. With no PR open, a `dev` push runs nothing here; use
-# workflow_dispatch to run it by hand.
+# `main` is the integration branch: every change arrives as a pull request into it, and these
+# jobs are its required checks, so nothing lands unchecked. (There used to be a `dev` branch
+# that CI never ran on; a bundle-size regression sat there unseen until the dev → main PR.)
 on:
   push:
     branches: [main]

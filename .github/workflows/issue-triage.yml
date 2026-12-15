@@ -57,10 +57,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # `dev` is where fixes land, so "already fixed?" is answered against it, not `main`.
+      # `main` is where fixes land, so "already fixed?" is answered against it.
       - uses: actions/checkout@v7
         with:
-          ref: dev
+          ref: main
           fetch-depth: 200
           persist-credentials: false
 

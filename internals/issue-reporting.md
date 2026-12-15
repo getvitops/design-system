@@ -16,8 +16,8 @@ taught by the `vitops-report-issue` skill. Four rules carry the design:
   the same `### <label>` headings whether an issue came from the web form or the CLI.
 - **The bot triages and nothing else.** `.github/workflows/issue-triage.yml` runs
   `claude-code-action` (pinned to a commit: it holds `CLAUDE_CODE_OAUTH_TOKEN`) with read-only repo
-  access and an allowlisted tool set, against `dev`, where fixes land. Its instructions live in
-  `.github/triage/prompt.md`: classify, label from a fixed list, find duplicates, check whether `dev`
+  access and an allowlisted tool set, against `main`, where fixes land. Its instructions live in
+  `.github/triage/prompt.md`: classify, label from a fixed list, find duplicates, check whether `main`
   already fixed it, locate code, ask for what is missing, one comment. It never closes, assigns or
   edits, and the prompt treats the issue text as data. The tool allowlist can restrict `gh issue edit`
   to the command but not to particular labels, so the label allowlist is the prompt's, not the
