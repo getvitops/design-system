@@ -1,5 +1,12 @@
 # @getvitops/emdash
 
+## 2.0.0-alpha.22
+
+### Patch Changes
+
+- @getvitops/generator@9.0.0-alpha.20
+- @getvitops/utils@9.0.0-alpha.20
+
 ## 2.0.0-alpha.21
 
 ### Minor Changes

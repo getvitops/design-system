@@ -11,6 +11,14 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## 9.0.0-alpha.20 (+ `@getvitops/emdash` 2.0.0-alpha.22) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. One CSS fix in `@getvitops/core`, which `@getvitops/generator` ships in its CSS snapshot. **No consumer-facing change in `@getvitops/astro`, `cli`, `config`, `utils`, `vite` or `@getvitops/emdash`** beyond the version bump (`fixed` group, or a dependency on it for emdash). `@getvitops/create` and `@getvitops/skills` are not released. Generated tokens are unchanged, and no code edits are needed.
+
+**Fixed**
+
+- **`<wc-entries>`'s wide table no longer collapses code-only columns to one character** (`@getvitops/core`, **all formats**). Inline `<code>` uses `overflow-wrap: anywhere`, which lets it shrink to a single character, and the generated `.entries__table` sizes its columns from that minimum. A column holding only code, such as the row titles or file paths, was squeezed to one character a line while a prose column took the room. In wide mode the row titles no longer wrap and every other column has a minimum width (`--entries-column-min`, default `6em`). If those don't fit, the wide projection table scrolls inside the element instead of overflowing the page.
+
 ## 9.0.0-alpha.19 (+ `@getvitops/emdash` 2.0.0-alpha.21, `@getvitops/create` 0.9.0-alpha.16, `@getvitops/skills` 0.1.0-alpha.10) — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. **No consumer-facing change in `@getvitops/vite`** beyond the `fixed` version bump, and none in `@getvitops/config` beyond one corrected field description. The themes: a noun-first CLI declared in one registry, agent guidance that matches the site's stack, lint for what agents and editors write, wrappers for the patterns that only had CSS, and a dependency refresh. Pattern CSS changes reach **all formats** (listed under Added); the generated tokens are unchanged.

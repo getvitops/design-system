@@ -1,5 +1,16 @@
 # @getvitops/astro
 
+## 9.0.0-alpha.20
+
+### Patch Changes
+
+- Updated dependencies [5a1892d]
+  - @getvitops/core@9.0.0-alpha.20
+  - @getvitops/generator@9.0.0-alpha.20
+  - @getvitops/config@9.0.0-alpha.20
+  - @getvitops/utils@9.0.0-alpha.20
+  - @getvitops/vite@9.0.0-alpha.20
+
 ## 9.0.0-alpha.19
 
 ### Minor Changes

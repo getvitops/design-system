@@ -1,5 +1,11 @@
 # @getvitops/utils
 
+## 9.0.0-alpha.20
+
+### Patch Changes
+
+- @getvitops/config@9.0.0-alpha.20
+
 ## 9.0.0-alpha.19
 
 ### Patch Changes
