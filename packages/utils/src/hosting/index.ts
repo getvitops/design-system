@@ -122,3 +122,35 @@ export {
   setDefaultBranch,
   setSecret,
 } from './github.ts';
+export {
+  CANONICAL_RULE_DESCRIPTION,
+  CANONICAL_RULE_REF,
+  canonicalHosts,
+  canonicalRedirectRule,
+  currentCanonical,
+  formatCanonical,
+  isHostname,
+  planCanonical,
+  rankingWarning,
+  ruleTargetHost,
+} from './canonical.ts';
+export type {
+  CanonicalFacts,
+  CanonicalHosts,
+  CanonicalPlan,
+  HostProbe,
+  LiveRule,
+  RedirectRule,
+  RuleOp,
+} from './canonical.ts';
+export {
+  addRedirectRule,
+  createPlaceholderRecord,
+  createRedirectRuleset,
+  findZoneForHost,
+  getRedirectRuleset,
+  listRecords,
+  probeHosts,
+  updateRedirectRule,
+} from './redirect-rules.ts';
+export type { ZoneFacts } from './redirect-rules.ts';

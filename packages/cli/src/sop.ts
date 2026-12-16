@@ -67,6 +67,7 @@ export const SOP: readonly SopStage[] = [
       { id: 'domain.cutover.plan', commands: ['domain setup'], orchestrated: 'domain' },
       { id: 'domain.cutover.uncomment' },
       { id: 'domain.cutover.config' },
+      { id: 'domain.cutover.redirects', commands: ['domain setup'] },
       { id: 'domain.cutover.notify', commands: ['robots', 'search notify'] },
     ],
   },

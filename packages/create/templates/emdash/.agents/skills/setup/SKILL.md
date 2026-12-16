@@ -47,7 +47,10 @@ gates, and where to stop. It does not restate the steps; read `SETUP.html`
   Uncommenting the custom-domain route and deploying overwrites the zone's DNS
   record at that instant — it takes an existing live site down. `domain setup`
   only ever plans and checks this; it never applies it, and neither should
-  you. Report the plan and hand the actual cutover to the user.
+  you. Report the plan and hand the actual cutover to the user. Once the site
+  is live on its domain, `domain setup` does add the canonical-host redirect
+  (www/apex and HTTP to `site.domains.canonical`); if it warns that the
+  canonical host changes, stop and ask the user before running it.
 - **Google's approval for the Business Profile API** (only for a site that shows
   Google reviews). Nothing can request it for you or grant it: it is a one-time
   form submitted to Google, per Google Cloud project, that takes days to weeks.

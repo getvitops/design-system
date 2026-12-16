@@ -43,6 +43,11 @@ const SESSION: Requirement[] = [
   { names: ['DNS Write'], scope: 'zone' },
   { names: ['Workers Routes Write'], scope: 'zone' },
   { names: ['Email Sending Write'], scope: 'zone' },
+  // The canonical-host Redirect Rule (`vitops domain setup`). Cloudflare's docs name it both ways.
+  {
+    names: ['Single Redirect Write', 'Single Redirect Edit', 'Dynamic URL Redirects Write'],
+    scope: 'zone',
+  },
 ];
 
 const CI: Requirement[] = [

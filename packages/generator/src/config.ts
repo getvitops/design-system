@@ -857,7 +857,10 @@ const SiteSectionSchema = z.strictObject({
   domains: desc(
     z.optional(
       z.strictObject({
-        canonical: desc(z.url(), 'The canonical origin used for absolute URLs and SEO.'),
+        canonical: desc(
+          z.url(),
+          'The canonical origin used for absolute URLs, `<link rel="canonical">` and SEO, and the primary hostname: `https://example.com` (the apex, the default) or `https://www.example.com`. Once the site is live on it, `vitops domain setup` adds a Cloudflare Redirect Rule so the other one and plain HTTP answer 301 to it. Changing it on a live site can dip search rankings while Google moves its signals; the command warns when it does.',
+        ),
         aliases: desc(
           z.optional(z.array(DomainAliasSchema)),
           'Alias domains and how they redirect to the canonical one.',
@@ -1501,6 +1504,24 @@ export function validateConfig(input: unknown): ConfigValidationResult {
           `environment "${v.environment}" is not in site.environments`,
         ),
       );
+  const canonical = site.domains?.canonical;
+  if (canonical) {
+    const u = URL.canParse(canonical) ? new URL(canonical) : undefined;
+    if (u && u.protocol !== 'https:')
+      errors.push(
+        issue(
+          ['site', 'domains', 'canonical'],
+          `must use https: — the canonical redirect sends plain HTTP to it, so an http: canonical would point at an address that redirects`,
+        ),
+      );
+    else if (u && (u.pathname !== '/' || u.search || u.hash || u.port))
+      errors.push(
+        issue(
+          ['site', 'domains', 'canonical'],
+          `must be a bare origin such as https://example.com, with no path, query or port`,
+        ),
+      );
+  }
   for (const [i, a] of (site.domains?.aliases ?? []).entries())
     if (a.environment != null && !has(site.environments, a.environment))
       errors.push(

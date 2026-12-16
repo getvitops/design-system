@@ -42,6 +42,19 @@ import {
   patchStageEnvironment,
   plan as planHosting,
   planDomainConsistency,
+  planCanonical,
+  canonicalHosts,
+  findZoneForHost,
+  getRedirectRuleset,
+  listRecords,
+  probeHosts,
+  createRedirectRuleset,
+  addRedirectRule,
+  updateRedirectRule,
+  createPlaceholderRecord,
+  formatCanonical,
+  type CanonicalFacts,
+  type CanonicalHosts,
   planStage,
   protectMain,
   pushBranches,
@@ -650,6 +663,98 @@ async function reportHostRecords(host: string | undefined): Promise<void> {
   console.log(formatHostConflicts(planHostConflicts(host, listed.records)));
 }
 
+/**
+ * The canonical host's Redirect Rule: the www/apex counterpart and plain HTTP answer with a 301 to
+ * `site.domains.canonical`. Applied only once the site is live on that host (before cutover the
+ * old site still answers there, and its own redirects could loop with these). Adds or patches the
+ * one rule it owns and creates a proxied placeholder for a counterpart with no records; never
+ * replaces the ruleset, never deletes, never edits an existing DNS record. Returns whether the
+ * state has drifted (for `--check`).
+ */
+async function applyCanonical(
+  canonical: string,
+  live: boolean,
+  opts: { dry: boolean; check: boolean },
+): Promise<boolean> {
+  const host = (() => {
+    try {
+      return new URL(canonical).hostname.toLowerCase();
+    } catch {
+      return undefined;
+    }
+  })();
+  if (!host) {
+    console.log(`! canonical  site.domains.canonical is not a URL: ${canonical}`);
+    return true;
+  }
+  const token = loadCloudflareToken();
+  const zone = token ? await findZoneForHost(token, host) : undefined;
+  const zoneName = zone?.result?.name ?? (host.startsWith('www.') ? host.slice(4) : host);
+  const hosts = canonicalHosts(canonical, zoneName);
+  if (typeof hosts === 'string') {
+    console.log(`! canonical  ${hosts}`);
+    return true;
+  }
+  const facts: CanonicalFacts = {
+    live,
+    probes: await probeHosts([hosts.canonical, ...(hosts.counterpart ? [hosts.counterpart] : [])]),
+  };
+  const z = zone?.result;
+  if (z) {
+    facts.zoneStatus = z.status;
+    if (z.name_servers) facts.nameServers = z.name_servers;
+    const rs = await getRedirectRuleset(token!, z.id);
+    facts.ruleset = rs.ok ? (rs.result ?? null) : 'unreadable';
+    if (hosts.counterpart) {
+      const recs = await listRecords(token!, z.id, hosts.counterpart);
+      if (recs.ok) facts.counterpartRecords = recs.result ?? [];
+    }
+  }
+  const plan = planCanonical(hosts, facts);
+  console.log(formatCanonical(plan));
+  if (!z && token)
+    console.log(`  (zone ${zoneName} is not in this Cloudflare account yet: rerun once it is)`);
+  if (!token) console.log(`  (not checked against Cloudflare: ${CLOUDFLARE_TOKEN_HINT})`);
+  for (const s of [plan.rule, plan.dns])
+    if (s.action === 'deferred')
+      recordDeferred({ step: 'domain', detail: `canonical redirect: ${s.detail}` });
+  const pending = [plan.rule, plan.dns].some((s) => s.action !== 'skip' && s.action !== 'deferred');
+  if (opts.dry || opts.check || !z || !pending) return pending;
+
+  await writeCanonical(token!, z.id, hosts, plan);
+  return false;
+}
+
+async function writeCanonical(
+  token: string,
+  zoneId: string,
+  hosts: CanonicalHosts,
+  plan: ReturnType<typeof planCanonical>,
+): Promise<void> {
+  if (plan.dns.create) {
+    const r = await createPlaceholderRecord(token, zoneId, plan.dns.create);
+    console.log(
+      r.ok
+        ? `  created proxied AAAA ${plan.dns.create.content} at ${plan.dns.create.name}`
+        : `  ✖ could not create the ${plan.dns.create.name} placeholder: ${r.message}`,
+    );
+  }
+  const op = plan.rule.op;
+  if (!op) return;
+  const r =
+    op.kind === 'create-ruleset'
+      ? await createRedirectRuleset(token, zoneId, op.rule)
+      : op.kind === 'add'
+        ? await addRedirectRule(token, zoneId, op.rulesetId, op.rule)
+        : await updateRedirectRule(token, zoneId, op.rulesetId, op.ruleId, op.rule);
+  console.log(
+    r.ok
+      ? `  ${op.kind === 'update' ? 'updated' : 'created'} the redirect rule: every other address now answers 301 to https://${hosts.canonical}`
+      : `  ✖ could not write the redirect rule: ${r.message}`,
+  );
+  if (!r.ok) process.exitCode = 1;
+}
+
 export async function cmdSetupDomain(a: Args) {
   const wranglerPath = resolve('wrangler.jsonc');
   if (!existsSync(wranglerPath)) fail('wrangler.jsonc not found — run this from the project root');
@@ -691,13 +796,22 @@ export async function cmdSetupDomain(a: Args) {
   }
   if (a.flag('check') || a.opt('domain'))
     await reportHostRecords(a.opt('domain') ?? (env?.url ? new URL(env.url).hostname : undefined));
+  let canonicalDrift = false;
+  if (cfg.site.domains?.canonical && !a.opt('domain'))
+    canonicalDrift = await applyCanonical(
+      cfg.site.domains.canonical,
+      Boolean(customDomain) &&
+        `https://${customDomain}` === cfg.site.domains.canonical.replace(/\/$/, '') &&
+        !isOnDefaultHost(env),
+      { dry: a.flag('dry'), check: a.flag('check') },
+    );
   if (a.opt('domain'))
     console.log(
       `\nCutover is never applied by this command — see SETUP.html stage 4b. To cut over: uncomment ` +
         `routes in wrangler.jsonc with "pattern": "${a.opt('domain')}", deploy, then update ` +
         `site.domains.canonical and site.environments.${a.str('site-env')}.url to match.`,
     );
-  if (a.flag('check') && step.action !== 'skip') process.exit(1);
+  if (a.flag('check') && (step.action !== 'skip' || canonicalDrift)) process.exit(1);
 }
 
 /**
