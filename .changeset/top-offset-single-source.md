@@ -1,9 +1,10 @@
 ---
 '@getvitops/core': minor
+'@getvitops/generator': patch
 '@getvitops/emdash': patch
 ---
 
-**`--top-offset` is now the one variable for "how much of the viewport's top is covered".** A sticky or fixed `.masthead` sets it to its height plus inset, and everything that has to clear the bar reads it: the page's `scroll-padding` (anchor jumps, focused elements), the navshell's sticky asides, `.toc-sidebar`, `.sticky-sidebar`, `.sticky-nav` and the scrollspy. All formats (css, bricks and tailwind inline the same partials).
+**`--top-offset` is now the one variable for "how much of the viewport's top is covered".** A sticky or fixed `.masthead` sets it to its height plus inset, and everything that has to clear the bar reads it: the page's `scroll-padding` (anchor jumps, focused elements), the navshell's sticky asides, `.toc-sidebar`, `.sticky-sidebar`, `.sticky-nav` and the scrollspy. All formats: css, bricks and tailwind inline the same partials, and the tailwind output now carries the `scroll-padding` rule too (see Fixed).
 
 **Breaking**
 
@@ -11,6 +12,7 @@
 
 **Fixed**
 
+- **Tailwind only: anchors and focused elements clear a pinned masthead.** The tailwind output never carried `global.css`'s `html { scroll-padding-block-start: var(--top-offset) }`, so on a Tailwind site (the EmDash template's default) only an EmDash block anchor cleared the bar, through `.block-anchor`'s fallback margin. The rule is now emitted in Tailwind's `@layer base`, so every anchor jump and keyboard-focused element lands below the masthead.
 - **An EmDash block anchor no longer lands twice the masthead's height down the page.** `.block-anchor` added `--header-offset` (default `5rem`) as `scroll-margin` on top of the `scroll-padding` that already cleared the bar. It now adds only `--block-anchor-offset` (default `0px`), a hook for extra room.
 - **`.sticky-sidebar` and `.sticky-nav` stick below a pinned masthead instead of under it.** Their defaults now start from `--top-offset`; an explicit `--sticky-sidebar-offset` / `--sticky-nav-offset` still wins.
 

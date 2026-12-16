@@ -314,20 +314,29 @@ function emitTailwind(ctx: TwCtx): string {
   // unstyled element must outrank nothing, not even beat a pattern on
   // specificity, since layers decide before specificity ever gets asked.
   // Emitted unlayered, an `h1` rule here would beat every Tailwind utility.
+  //
+  // The same block carries the one `global.css` rule this format re-emits: the scroll padding that
+  // lands an anchor jump or a keyboard-focused element below a sticky or fixed `.masthead`, which
+  // publishes its height as `--top-offset` (WCAG 2.4.11). `global.css` is in `TAILWIND_SKIP`, so
+  // without this a Tailwind site had no masthead clearance for any anchor.
   {
     const roles = (typography?.roles ?? {}) as Record<string, TypographyRole>;
     const bindings = Object.entries(typography?.headings ?? {}).filter(([, r]) => roles[r]);
+    const base = [
+      `  /* Anchors and focused elements clear a pinned masthead (mirrors global.css) */\n` +
+        `  html {\n    scroll-padding-block-start: var(--top-offset, 0px);\n  }`,
+    ];
     if (bindings.length)
-      parts.push(
-        `/* Bare-element type roles (typography.headings) */\n@layer base {\n` +
+      base.push(
+        `  /* Bare-element type roles (typography.headings) */\n` +
           bindings
             .map(
               ([tag, role]) =>
                 `  ${tag} {\n${decls(roleDecls(role, roles[role] as TypographyRole), '    ')}\n  }`,
             )
-            .join('\n') +
-          `\n}\n`,
+            .join('\n'),
       );
+    parts.push(`@layer base {\n${base.join('\n')}\n}\n`);
   }
 
   const util: string[] = [];
@@ -778,6 +787,14 @@ body {
  *
  * The implication is one-way: `layout.css` is skipped while sitting in
  * `vitops.components`, because its structure is re-emitted by hand.
+ *
+ * `global.css` is NOT only a reset that preflight replaces. Of its rules, this format
+ * re-emits just the `html` scroll padding (see the `@layer base` block above). Still
+ * missing from a Tailwind build: the forced-colors focus ring and floating-surface
+ * outline, the `prefers-contrast` / `.contrast-toggle` layer, `html`'s background,
+ * `scrollbar-gutter` and smooth scrolling, `[hidden]`, and `:root`'s font-size.
+ * TODO(tailwind-global): bring those across in `@layer base`, checked against
+ * preflight, which lives in the same layer.
  */
 /**
  * Framework COMPONENTS whose class name collides with a Tailwind utility, and

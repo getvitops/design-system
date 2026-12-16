@@ -180,7 +180,7 @@ test.describe('configured size', () => {
     expect(row).toBeLessThan(5 * px + 8);
   });
 
-  test('--header-offset counts height and inset, so an anchor clears a floating bar', async ({
+  test('--top-offset counts height and inset, so an anchor clears a floating bar', async ({
     page,
   }) => {
     await page.goto(url('floating'));
@@ -223,10 +223,10 @@ test.describe('configured size', () => {
 });
 
 test.describe('anchors clear a pinned masthead', () => {
-  test('--header-offset is set, and a jump lands below the bar', async ({ page }) => {
+  test('--top-offset is set, and a jump lands below the bar', async ({ page }) => {
     await page.goto(url('sticky-glass'));
     const offset = await page.evaluate(() =>
-      getComputedStyle(document.documentElement).getPropertyValue('--header-offset').trim(),
+      getComputedStyle(document.documentElement).getPropertyValue('--top-offset').trim(),
     );
     expect(offset).not.toBe('');
     await page.evaluate(() => location.assign('#anchor-target'));
