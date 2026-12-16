@@ -208,6 +208,33 @@ From the 2026-11 architecture audit; each is a known gap, not a regression.
   elements without a spec. (Tabs, combobox, range, format and breadcrumbs have one, plus a JS-on spec in
   `enhanced-components.e2e.ts`.)
 
+### Flaky: tabs text-fragment e2e under full-suite load
+
+`site/e2e/a11y-tabs.e2e.ts:26` ("a text-fragment find reveals a hidden panel and selects its tab") failed once in a
+full `vp run docs:e2e` run (2026-12-15): `aria-selected` was still `false` on the Pricing tab when the 5 s
+`toHaveAttribute` timeout ran out. It passed in the run before, and 5 of 5 times alone (`--repeat-each=5`, ~0.3 to
+0.9 s each), so it looks like the `beforematch` → select path racing page load under parallel workers, not a
+regression. If it recurs in CI, wait for `<wc-tabs>` to upgrade before navigating to the fragment, or give that one
+assertion a longer timeout, rather than retrying the whole suite.
+
+### Tailwind output is missing most of `global.css` — todo
+
+`TODO(tailwind-global)` in `packages/generator/src/generate.ts`. The tailwind format skips `global.css`
+(`TAILWIND_SKIP`) on the assumption that Tailwind's preflight replaces it, but that file also carries accessibility
+rules. Only the `html` scroll padding (masthead clearance, `--top-offset`) is re-emitted now, in Tailwind's
+`@layer base` (#41). Still missing from every Tailwind build, which includes the EmDash template's default:
+
+- the forced-colors `:focus-visible` outline (without it, a keyboard user in forced-colors mode sees no focus ring,
+  because the pattern rings are box-shadows) and the floating-surface outline;
+- the `prefers-contrast: more` / `.contrast-toggle` rules (heavier focus outline, no glass blur);
+- `html`'s `background-color: var(--color-bg-neutral, Canvas)`, `scrollbar-gutter: stable` and smooth scrolling;
+- `[hidden]`, `:root`'s `font-size: 100% !important` and the media defaults.
+
+Bring them into the same `@layer base` block, each checked against preflight (also in `base`, so source order
+decides), with a parity test per rule like the scroll-padding one in `format-parity.test.ts`. The forced-colors
+e2e suite runs only against `site/` (css format), so it never saw this. Add a tailwind-format page or fixture if
+these rules are to be proved in a real browser.
+
 ### Translation (i18n): French legal documents and runtime strings — plan, not started
 
 The privacy policy, terms, cookie notice and accessibility statement (both `ca` and `qc`) are English

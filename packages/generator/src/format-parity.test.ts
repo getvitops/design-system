@@ -390,6 +390,24 @@ describe('layer contract — tailwind output', () => {
     }
   });
 
+  it('keeps global.css’s masthead scroll padding, which TAILWIND_SKIP would otherwise drop', () => {
+    // `global.css` is skipped wholesale in this format, so the `html` scroll padding that keeps an
+    // anchor jump below a sticky `.masthead` never reached a Tailwind site. That went unnoticed
+    // while `.block-anchor` carried its own fallback margin; once `--top-offset` became the single
+    // offset, the scroll padding was the only clearance there was. Asserted against core's own
+    // source, so a change to either copy fails here.
+    const decl = 'scroll-padding-block-start: var(--top-offset, 0px);';
+    const globalCss = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../../core/css/global.css'),
+      'utf8',
+    );
+    expect(globalCss, 'global.css declares it').toContain(decl);
+    const layerBlock = /@layer base\s*\{[\s\S]*?\n\}\n/.exec(tw())?.[0] ?? '';
+    expect(layerBlock, 'tailwind declares it on html in @layer base').toMatch(
+      /\bhtml \{\s*scroll-padding-block-start: var\(--top-offset, 0px\);/,
+    );
+  });
+
   it('puts a typography.headings bare-element binding in @layer base, unlayered nowhere', () => {
     // The tailwind path already got this right (see the comment at its emitter
     // in generate.ts) — this pins it as a contract so it can't regress quietly

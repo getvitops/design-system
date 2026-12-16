@@ -8,6 +8,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { putWorkerSecret, workerNames } from '@getvitops/utils/hosting';
 import { detectIndent } from '../prompt.ts';
 
@@ -17,18 +18,44 @@ export interface SecretOutcome {
   message?: string | undefined;
 }
 
-/** The workers this site has: production always, stage when `site.environments.stage` exists. */
-export function siteWorkers(projectName: string, vitopsJson = 'vitops.json'): string[] {
-  let stage = false;
+/** The static template, and EmDash sites scaffolded before prod-first, still deploy a `dev` branch. */
+export function detectFlow(): 'prod-first' | 'dev-main' {
+  return existsSync(resolve('.github', 'workflows', 'deploy-dev.yml')) ? 'dev-main' : 'prod-first';
+}
+
+/**
+ * The workers this site has: production always, stage when the config declares
+ * `site.environments.stage`, and the `-dev` worker on a `dev-main` site, whose fail-closed
+ * conversion route refuses every form without the secrets production gets.
+ *
+ * Takes the environments of the config the command was pointed at (its `--input`), never a default
+ * file: reading `vitops.json` here sent an alternate config's stage nothing, and a stage declared
+ * only in `vitops.json` secrets meant for another config.
+ */
+export function siteWorkers(
+  projectName: string,
+  environments: Record<string, unknown> | undefined,
+  flow: 'prod-first' | 'dev-main' = detectFlow(),
+): string[] {
+  return workerNames(projectName, {
+    stage: Boolean(environments?.['stage']),
+    dev: flow === 'dev-main',
+  });
+}
+
+/**
+ * `site.environments` from a JSON config file, read raw, for a command that runs while the config
+ * may not validate yet (a campaigns list still waiting for its id). `undefined` when unreadable.
+ */
+export function rawEnvironments(path: string): Record<string, unknown> | undefined {
   try {
-    const raw = JSON.parse(readFileSync(vitopsJson, 'utf8')) as {
+    const raw = JSON.parse(readFileSync(path, 'utf8')) as {
       site?: { environments?: Record<string, unknown> };
     };
-    stage = Boolean(raw.site?.environments?.['stage']);
+    return raw.site?.environments;
   } catch {
-    // no readable config: production only
+    return undefined;
   }
-  return workerNames(projectName, { stage });
 }
 
 /** Wrangler's own write, for a worker the REST API says does not exist yet. */

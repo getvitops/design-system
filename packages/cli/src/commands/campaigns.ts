@@ -36,6 +36,7 @@ import type { Args } from '../registry/flags.ts';
 import {
   describeOutcomes,
   patchJsonConfig,
+  rawEnvironments,
   siteWorkers,
   writeWorkerSecret,
 } from '../auth/index.ts';
@@ -205,13 +206,40 @@ async function checkCampaignLists(a: Args) {
 }
 
 /**
+ * The lists still waiting for a group or folder id, for the two providers whose lists `setup`
+ * creates. Checks the id itself, not the slot: `googleContacts: {}` or `microsoft365: { folderId:
+ * '' }` is a list still waiting for its id, and validation rejects it just the same.
+ */
+export function listsAwaitingIds(campaigns: Record<string, any>): [string, Record<string, any>][] {
+  const provider = campaigns['provider'] as CampaignProvider | undefined;
+  if (provider !== 'google-contacts' && provider !== 'microsoft-365') return [];
+  const idOf = (l: Record<string, any>): unknown =>
+    provider === 'google-contacts' ? l['googleContacts']?.group : l['microsoft365']?.folderId;
+  const lists = (campaigns['lists'] ?? {}) as Record<string, Record<string, any>>;
+  return Object.entries(lists).filter(([, l]) => !idOf(l));
+}
+
+/** The Google Contacts credential a sign-in in this process just produced, if there was one. */
+function googleOAuthFrom(values: Record<string, string> | undefined) {
+  const clientId = values?.['VITOPS_GOOGLE_CONTACTS_CLIENT_ID'];
+  const clientSecret = values?.['VITOPS_GOOGLE_CONTACTS_CLIENT_SECRET'];
+  const refreshToken = values?.['VITOPS_GOOGLE_CONTACTS_REFRESH_TOKEN'];
+  return clientId && clientSecret && refreshToken
+    ? { clientId, clientSecret, refreshToken }
+    : undefined;
+}
+
+/**
  * Create the group or folder behind every list that has no id yet, and record the id.
  *
  * Reads the config file's raw JSON (see `rawCampaigns`): a list awaiting its id is exactly what
  * validation rejects. A list that already has an id is left alone — `check` reports one that no
  * longer exists, and recreating it here would silently orphan whatever the id pointed at.
+ *
+ * `signedIn` is the credential a sign-in earlier in this run produced. A refresh token goes to the
+ * Worker secrets, whose values cannot be read back, so this is the only moment the CLI holds one.
  */
-async function provisionCampaignLists(a: Args, soft: boolean) {
+async function provisionCampaignLists(a: Args, soft: boolean, signedIn?: Record<string, string>) {
   const input = a.path('input');
   const campaigns = rawCampaigns(input);
   if (!campaigns) {
@@ -227,9 +255,7 @@ async function provisionCampaignLists(a: Args, soft: boolean) {
     );
     return;
   }
-  const slot = provider === 'google-contacts' ? 'googleContacts' : 'microsoft365';
-  const lists = (campaigns['lists'] ?? {}) as Record<string, Record<string, any>>;
-  const todo = Object.entries(lists).filter(([, l]) => l[slot] == null);
+  const todo = listsAwaitingIds(campaigns);
   if (todo.length === 0) {
     console.log(
       '✓ every list already has an id — run `vitops campaigns check` to confirm they exist',
@@ -247,7 +273,7 @@ async function provisionCampaignLists(a: Args, soft: boolean) {
   let failed = false;
   try {
     if (provider === 'google-contacts') {
-      const oauth = loadGoogleContactsOAuth();
+      const oauth = googleOAuthFrom(signedIn) ?? loadGoogleContactsOAuth();
       if (!oauth) {
         const why = 'export the VITOPS_GOOGLE_CONTACTS_* secrets to create the contact groups';
         if (!soft) fail(`run \`vitops campaigns connect\` first, then ${why}`);
@@ -323,12 +349,28 @@ export async function cmdCampaignsSetup(a: Args) {
     ...(a.opt('provider') ? ['--provider', a.opt('provider')!] : []),
     ...(a.opt('port') ? ['--port', a.opt('port')!] : []),
   ];
-  if (a.flag('dry')) runSelf(['campaigns', 'connect', '--dry', ...pass]);
-  else if (runSelf(['campaigns', 'connect', '--check', ...pass]) !== 0) {
-    const code = runSelf(['campaigns', 'connect', ...pass]);
-    if (code !== 0) process.exit(code);
+  if (a.flag('dry')) {
+    runSelf(['campaigns', 'connect', '--dry', ...pass]);
+    await provisionCampaignLists(a, true);
+    return;
   }
-  await provisionCampaignLists(a, true);
+  // Sign in here, in this process, rather than in a child: the refresh token a sign-in returns is
+  // written to the Worker, which never gives it back, so the lists below can only be created with
+  // it while this process still holds it. Google lists that still need ids are a reason to sign in
+  // even when the Worker already has its secrets, since no local copy of the token exists.
+  const lacksSecrets = runSelf(['campaigns', 'connect', '--check', ...pass]) !== 0;
+  const campaigns = rawCampaigns(a.path('input'));
+  const needsGoogleToken =
+    campaigns?.['provider'] === 'google-contacts' &&
+    listsAwaitingIds(campaigns).length > 0 &&
+    !process.env['VITOPS_GOOGLE_CONTACTS_REFRESH_TOKEN'];
+  let signedIn: Record<string, string> | undefined;
+  if (lacksSecrets || needsGoogleToken) {
+    const connected = await signInAndStore(a, connectContext(a));
+    if (connected.failed) process.exit(1);
+    signedIn = connected.values;
+  }
+  await provisionCampaignLists(a, true, signedIn);
 }
 
 /**
@@ -338,20 +380,8 @@ export async function cmdCampaignsSetup(a: Args) {
  * worker already holds (names only; values are unreadable) and exits 1 if any is missing.
  */
 export async function cmdCampaignsConnect(a: Args) {
-  const input = a.path('input');
-  const existing = rawCampaigns(input);
-  const provider = (a.opt('provider') ?? existing?.['provider']) as CampaignProvider | undefined;
-  if (!provider || !(provider in CAMPAIGN_SECRETS))
-    fail(
-      `no provider chosen — pass --provider ${Object.keys(CAMPAIGN_SECRETS).join('|')}, or set site.campaigns.provider`,
-    );
-
-  const secrets = CAMPAIGN_SECRETS[provider];
-  const workers = siteWorkers(projectName());
-  const ctx = {
-    token: process.env['CLOUDFLARE_API_TOKEN'],
-    accountId: process.env['CLOUDFLARE_ACCOUNT_ID'],
-  };
+  const c = connectContext(a);
+  const { input, existing, provider, secrets, workers, ctx } = c;
 
   if (a.flag('check')) {
     if (!ctx.token || !ctx.accountId) {
@@ -393,6 +423,67 @@ export async function cmdCampaignsConnect(a: Args) {
     return;
   }
 
+  const { failed } = await signInAndStore(a, c);
+  console.log(
+    provider === 'google-contacts' || provider === 'microsoft-365'
+      ? 'Next: add site.campaigns.lists, then `vitops campaigns setup` to create the groups and `vitops campaigns check`. '
+      : 'Next: add site.campaigns.lists, then `vitops campaigns check`. ',
+    'The secrets only reach a worker that exists — if one was not deployed yet, rerun after the first deploy.',
+  );
+  if (failed) process.exit(1);
+}
+
+interface ConnectContext {
+  input: string;
+  existing: Record<string, any> | undefined;
+  provider: CampaignProvider;
+  secrets: string[];
+  workers: string[];
+  ctx: { token: string | undefined; accountId: string | undefined };
+}
+
+/**
+ * Which provider to connect and where its secrets go. A `--provider` that differs from the one the
+ * config already names is refused here, before any sign-in or secret write: connecting it would put
+ * one provider's secrets on the Worker while the config, which only a missing block is written for,
+ * kept sending signups to the other.
+ */
+function connectContext(a: Args): ConnectContext {
+  const input = a.path('input');
+  const existing = rawCampaigns(input);
+  const asked = a.opt('provider') as CampaignProvider | undefined;
+  const configured = existing?.['provider'] as CampaignProvider | undefined;
+  if (asked && configured && asked !== configured)
+    fail(
+      `--provider ${asked} conflicts with site.campaigns.provider "${configured}" in ${input} — change the config's provider first (its lists need that provider's ids), or drop --provider`,
+    );
+  const provider = asked ?? configured;
+  if (!provider || !(provider in CAMPAIGN_SECRETS))
+    fail(
+      `no provider chosen — pass --provider ${Object.keys(CAMPAIGN_SECRETS).join('|')}, or set site.campaigns.provider`,
+    );
+  return {
+    input,
+    existing,
+    provider,
+    secrets: CAMPAIGN_SECRETS[provider],
+    workers: siteWorkers(projectName(), rawEnvironments(input)),
+    ctx: {
+      token: process.env['CLOUDFLARE_API_TOKEN'],
+      accountId: process.env['CLOUDFLARE_ACCOUNT_ID'],
+    },
+  };
+}
+
+/**
+ * Sign the account in, put its credentials on every worker, and write `site.campaigns.provider`
+ * when the config has no block yet. Returns the credentials so a caller in this process can use
+ * them: once on the Worker, a secret's value cannot be read back.
+ */
+async function signInAndStore(
+  a: Args,
+  { input, existing, provider, workers, ctx }: ConnectContext,
+): Promise<{ values: Record<string, string>; failed: boolean }> {
   let values: Record<string, string>;
   switch (provider) {
     case 'zoho-campaigns': {
@@ -555,11 +646,5 @@ export async function cmdCampaignsConnect(a: Args) {
         : `! add site.campaigns = ${JSON.stringify(patch)} to ${input} yourself (${w.reason})`,
     );
   }
-  console.log(
-    provider === 'google-contacts' || provider === 'microsoft-365'
-      ? 'Next: add site.campaigns.lists, then `vitops campaigns setup` to create the groups and `vitops campaigns check`. '
-      : 'Next: add site.campaigns.lists, then `vitops campaigns check`. ',
-    'The secrets only reach a worker that exists — if one was not deployed yet, rerun after the first deploy.',
-  );
-  if (failed) process.exit(1);
+  return { values, failed };
 }

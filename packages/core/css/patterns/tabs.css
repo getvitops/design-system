@@ -5,8 +5,14 @@
  * applies: every panel is readable in order. The tab list, tab buttons and `[hidden]` panels exist
  * only once the element has enhanced it, and `tabs--enhanced` is what says so.
  *
+ * Two looks. The default is underlined tabs on a rule. `tabs--segmented` (`<Tabs variant="segmented">`)
+ * is a joined button bar: `<wc-tabs>` puts `.group-inline` (or `.group-block` when vertical) on the
+ * list and `.bordered` on each tab, so the joined corners and shared borders come from
+ * `grouped.css` rather than a second copy here. Its radius is `--br-grouped`.
+ *
  * Consumes the `panel` group's tokens through the pattern's own cascade (`--p-tabs-group`, …), and
- * the hooks `--tabs-indicator-color`, `--tabs-gap`, `--tabs-tab-padding`.
+ * the hooks `--tabs-indicator-color`, `--tabs-rule-color`, `--tabs-gap`, `--tabs-tab-padding` and,
+ * for the segmented look, `--tabs-selected-bg`.
  */
 :where(wc-tabs) {
   display: block;
@@ -14,7 +20,6 @@
 
 .tabs {
   --_p: var(--p-tabs, var(--p-tabs-group, var(--p-panel, var(--p-default))));
-  --_br: var(--br-tabs, var(--br-tabs-group, var(--br-panel, var(--br-default))));
   --_rule: var(--tabs-rule-color, var(--color-border-surface-muted));
   --_indicator: var(--tabs-indicator-color, var(--color-bg-brand-primary-solid));
 
@@ -25,26 +30,31 @@
     align-items: start;
   }
 
+  /* The rule under the tabs is an inset shadow rather than a border, so a tab's indicator (its own
+     bottom border) can sit on it without a negative margin. That margin used to overflow the list by
+     2px, and `overflow-x: auto` turns `overflow-y` into `auto` too, so the list grew a vertical
+     scrollbar. Tabs paint over their parent's shadow. */
   .tabs__list {
     display: flex;
     gap: var(--tabs-gap, 0.25rem);
     overflow-x: auto;
-    border-block-end: 2px solid var(--_rule);
+    overflow-y: hidden;
+    box-shadow: inset 0 -2px 0 var(--_rule);
   }
 
   &.tabs--vertical .tabs__list {
     flex-direction: column;
-    overflow-x: visible;
-    border-block-end: 0;
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  &.tabs--vertical:not(.tabs--segmented) .tabs__list {
     border-inline-end: 2px solid var(--_rule);
   }
 
   .tabs__tab {
     flex: none;
     padding: var(--tabs-tab-padding, 0.6em 1em);
-    border: 0;
-    border-block-end: 2px solid transparent;
-    margin-block-end: -2px;
     background: none;
     color: var(--color-text-surface-muted);
     font: inherit;
@@ -52,6 +62,7 @@
     cursor: pointer;
     transition:
       color 0.15s ease,
+      background-color 0.15s ease,
       border-color 0.15s ease;
 
     &:hover {
@@ -60,25 +71,73 @@
 
     &[aria-selected='true'] {
       color: var(--color-text-surface);
-      border-block-end-color: var(--_indicator);
     }
 
+    /* Inset, so the list's `overflow` can't clip it. An outline follows `border-radius`, so it also
+       fits a segmented tab's joined corners. */
     &:focus-visible {
       outline: 2px solid var(--color-border-focus);
       outline-offset: -2px;
-      border-radius: calc(var(--_br) / 2);
     }
   }
 
+  /* Down the side, labels start-align. `justify-content` too: a bare `<button>` may be a centred
+     flex box (the framework's own button base is), where `text-align` alone does nothing. */
   &.tabs--vertical .tabs__tab {
-    margin-block-end: 0;
+    text-align: start;
+    justify-content: start;
+  }
+
+  /* ── Underlined (default) ───────────────────────────────────────────────── */
+
+  &:not(.tabs--segmented) .tabs__tab {
+    border: 0;
+    border-block-end: 2px solid transparent;
+    border-radius: 0;
+
+    &[aria-selected='true'] {
+      border-block-end-color: var(--_indicator);
+    }
+  }
+
+  &.tabs--vertical:not(.tabs--segmented) .tabs__tab {
     margin-inline-end: -2px;
     border-block-end: 0;
     border-inline-end: 2px solid transparent;
-    text-align: start;
 
     &[aria-selected='true'] {
       border-inline-end-color: var(--_indicator);
+    }
+  }
+
+  /* ── Segmented ─────────────────────────────────────────────────────────────
+     Borders and corners belong to `.bordered` and `.group-inline` / `.group-block`, which the element
+     adds; this only removes the underline look's rule and gap, and marks the selected tab. The
+     selected tab gets a fill AND the indicator bar, so the state isn't carried by a fill alone. */
+
+  &.tabs--segmented .tabs__list {
+    gap: 0;
+    box-shadow: none;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+  }
+
+  &.tabs--segmented .tabs__tab {
+    --bc: var(--tabs-rule-color, var(--color-border-surface));
+
+    &[aria-selected='true'] {
+      background-color: var(--tabs-selected-bg, var(--color-bg-brand-primary-muted));
+      box-shadow: inset 0 -2px 0 var(--_indicator);
+    }
+  }
+
+  &.tabs--segmented.tabs--vertical .tabs__tab {
+    &[aria-selected='true'] {
+      box-shadow: inset 2px 0 0 var(--_indicator);
+
+      &:dir(rtl) {
+        box-shadow: inset -2px 0 0 var(--_indicator);
+      }
     }
   }
 
@@ -92,10 +151,23 @@
     > * + * {
       margin-block-start: calc(var(--rhythm-base) * var(--rhythm-p-p));
     }
+
+    /* Once upgraded the heading is hidden (the tab names the panel) but still the first child, so
+       the first visible block would otherwise take a rhythm gap after nothing. */
+    > [hidden]:first-child + * {
+      margin-block-start: 0;
+    }
   }
 
   .tabs__panel {
     padding-block: var(--_p);
+
+    /* `hidden="until-found"` hides with `content-visibility`, not `display: none` (global.css
+       exempts it so find-in-page reaches inactive panels), so the box stays in the flow. Its padding
+       would still stack up above the selected panel. */
+    &[hidden] {
+      padding-block: 0;
+    }
 
     &:focus-visible {
       outline: 2px solid var(--color-border-focus);
@@ -111,14 +183,34 @@
 /* Forced colors replaces author colours, so the selected tab's indicator would vanish. A system
    colour keyword is honoured, and the selected tab is also underlined, so it isn't colour alone. */
 @media (forced-colors: active) {
+  /* Forced colours drops every `box-shadow`, and the horizontal rule is one. */
+  .tabs:not(.tabs--vertical, .tabs--segmented) .tabs__list {
+    border-block-end: 1px solid CanvasText;
+  }
+
   .tabs .tabs__tab[aria-selected='true'] {
-    border-block-end-color: Highlight;
     text-decoration: underline;
     text-underline-offset: 0.3em;
   }
 
-  .tabs.tabs--vertical .tabs__tab[aria-selected='true'] {
+  /* The same selector as the underlined look's own indicator rule above, so this wins on source
+     order. A plainer `.tabs .tabs__tab[…]` lost to it on specificity, the indicator stayed
+     `var(--_indicator)`, and forced colours flattened that to `CanvasText` like every other tab's
+     border. Each override below likewise repeats its base rule's selector. */
+  .tabs:not(.tabs--segmented) .tabs__tab[aria-selected='true'] {
+    border-block-end-color: Highlight;
+  }
+
+  .tabs.tabs--vertical:not(.tabs--segmented) .tabs__tab[aria-selected='true'] {
     border-block-end-color: transparent;
     border-inline-end-color: Highlight;
+  }
+
+  /* The fill and the indicator bar are both dropped; a system selection colour pair survives. */
+  .tabs.tabs--segmented .tabs__tab[aria-selected='true'] {
+    border-color: Highlight;
+    background-color: SelectedItem;
+    color: SelectedItemText;
+    forced-color-adjust: none;
   }
 }

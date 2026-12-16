@@ -189,6 +189,24 @@ describe('<wc-tabs> keyboard', () => {
     expect(document.activeElement).toBe(tabs(el)[1]);
   });
 
+  it('builds the segmented look from .group and .bordered, on the axis orientation names', async () => {
+    const plain = await mount();
+    expect(plain.querySelector('[role="tablist"]')!.classList.contains('group-inline')).toBe(false);
+    expect(tabs(plain).some((t) => t.classList.contains('bordered'))).toBe(false);
+
+    document.body.innerHTML = `<wc-tabs class="tabs tabs--segmented">${SECTIONS}</wc-tabs>`;
+    const host = document.querySelector('wc-tabs') as WCTabs;
+    await host.updateComplete;
+    const segList = host.querySelector('[role="tablist"]')!;
+    expect(segList.classList.contains('group-inline')).toBe(true);
+    expect(tabs(host).every((t) => t.classList.contains('bordered'))).toBe(true);
+
+    host.orientation = 'vertical';
+    await host.updateComplete;
+    expect(segList.classList.contains('group-inline')).toBe(false);
+    expect(segList.classList.contains('group-block')).toBe(true);
+  });
+
   it('answers to the axis it is oriented on', async () => {
     const el = await mount('orientation="vertical"');
     expect(el.querySelector('[role="tablist"]')!.getAttribute('aria-orientation')).toBe('vertical');

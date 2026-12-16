@@ -35,6 +35,10 @@ describe('ignoredFile', () => {
     expect(ignoredFile('src/pages/a.astro', ['src/vendor/**'])).toBe(false);
     expect(ignoredFile('src/a.astro', undefined)).toBe(false);
   });
+  it('matches the absolute paths the default --src scan produces', () => {
+    expect(ignoredFile('/site/src/vendor/a.html', ['src/vendor/**'], '/site')).toBe(true);
+    expect(ignoredFile('/site/src/pages/a.astro', ['src/vendor/**'], '/site')).toBe(false);
+  });
 });
 
 describe('applyExemptions', () => {

@@ -118,9 +118,14 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
       Skip to content
     </a>
 
-    <header class="sticky-header docs-header bg-surface-x-muted">
-      <div class="centered">
-        <div class="spotlight cluster-between" style="align-items: center; gap: 1rem">
+    <!-- A sticky `.masthead`, not a hand-rolled sticky bar: its height is
+         `--masthead-height` and it publishes that as `--top-offset`, which the
+         scroll padding and both navshells' sticky asides read. A guessed
+         `--top-offset` here drifted from the real header height and tucked the
+         asides almost against it. -->
+    <header class="masthead masthead--sticky docs-header bg-surface-x-muted">
+      <div class="masthead__row centered">
+        <div class="navbar spotlight" style="justify-content: space-between; gap: 1rem">
           <!-- The site nav's toggle, hoisted out of the shell into the header.
              Two nested shells each rendering their own sticky bar put both at
              the same offset, overlapping; the header is already sticky, so this
@@ -262,14 +267,7 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
       /* Everything below is what the framework does NOT yet cover. Keep it short:
          a rule that belongs to a reusable pattern should move into
          @getvitops/core rather than live here. */
-      /* global.css already reads --top-offset for scroll-padding-block-start, and
-         the navshell's sticky offsets read it too — but nothing defined it, so
-         every in-page anchor landed underneath the sticky header. */
-      :root {
-        --top-offset: 3.5rem;
-      }
       .docs-header {
-        padding-block: 0.75rem;
         border-block-end: var(--b-default);
       }
       .docs-brand {

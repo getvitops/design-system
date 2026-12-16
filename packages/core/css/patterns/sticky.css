@@ -54,8 +54,12 @@
 }
 
 .sticky-sidebar {
-  --_sticky-offset: var(--sticky-sidebar-offset, 1rem);
-  --_sticky-max-height: var(--sticky-sidebar-max-height, calc(100dvh - 2rem));
+  /* Clear of a pinned masthead (`--top-offset`) by default, not tucked under it. */
+  --_sticky-offset: var(--sticky-sidebar-offset, calc(var(--top-offset, 0px) + 1rem));
+  --_sticky-max-height: var(
+    --sticky-sidebar-max-height,
+    calc(100dvh - var(--top-offset, 0px) - 2rem)
+  );
 
   position: sticky;
   inset-block-start: var(--_sticky-offset);
@@ -100,7 +104,7 @@ table.sticky-table {
 
 .sticky-nav {
   position: sticky;
-  inset-block-start: var(--sticky-nav-offset, 0);
+  inset-block-start: var(--sticky-nav-offset, var(--top-offset, 0px));
   z-index: var(--z-tier-sticky);
 
   .sticky-nav__item {

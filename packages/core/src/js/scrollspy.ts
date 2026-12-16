@@ -12,7 +12,8 @@ import { currentIndex } from '../web-components/utils/scrollspy.ts';
 const SELECTOR = '.scroll-target-group, .toc-sidebar';
 
 function headerOffset(): number {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue('--header-offset');
+  // What a pinned masthead covers; see `--top-offset` in patterns/masthead.css.
+  const raw = getComputedStyle(document.documentElement).getPropertyValue('--top-offset');
   const probe = document.createElement('div');
   probe.style.cssText = `position:absolute;visibility:hidden;block-size:${raw.trim() || '0px'}`;
   document.body.append(probe);

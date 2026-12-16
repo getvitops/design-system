@@ -272,6 +272,31 @@ describe('subscribeToMicrosoft365', () => {
     expect(out).toEqual([{ key: 'news', ok: true }]);
   });
 
+  it('creates anyway when the dedupe lookup itself throws (network failure, timeout)', async () => {
+    const r = route([
+      ['login.microsoftonline.com', () => json({ access_token: 'tok' })],
+      [
+        '$filter',
+        () => {
+          throw new TypeError('fetch failed');
+        },
+      ],
+      ['/contacts', () => json({}, 201)],
+    ]);
+    const out = await subscribeToMicrosoft365(
+      subscriber,
+      ['AAMk='],
+      ['news'],
+      m365Config,
+      m365,
+      r.fetch,
+    );
+    expect(out).toEqual([{ key: 'news', ok: true }]);
+    expect(r.calls.some((c) => c.init?.method === 'POST' && c.url.includes('/contacts'))).toBe(
+      true,
+    );
+  });
+
   it('escapes a quote in the address inside the filter', async () => {
     const r = route([
       ['login.microsoftonline.com', () => json({ access_token: 'tok' })],

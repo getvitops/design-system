@@ -93,12 +93,14 @@ async function alreadyInFolder(
 ): Promise<boolean> {
   const filter = `emailAddresses/any(a:a/address eq '${email.replace(/'/g, "''")}')`;
   // OData system options are written with a literal `$`; only the filter value is encoded.
+  // Best effort, like the Google and Zoho lookups: a network failure or timeout here must not
+  // drop the signup, so it reads as "not found" and the contact is created.
   const res = await fetchImpl(
     `${base}/contactFolders/${folderId}/contacts?$filter=${encodeURIComponent(filter)}&$select=id&$top=1`,
     { headers, signal: AbortSignal.timeout(timeoutMs) },
-  );
+  ).catch(() => undefined);
   // A rejected filter is "unknown", not "absent" — fall through to create.
-  if (!res.ok) return false;
+  if (!res?.ok) return false;
   const json = (await res.json().catch(() => ({}))) as { value?: unknown[] };
   return (json.value?.length ?? 0) > 0;
 }

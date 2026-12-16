@@ -621,6 +621,16 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         ],
       },
       {
+        type: 'select',
+        action_id: 'variant',
+        label: 'Tab style',
+        initial_value: 'underline',
+        options: [
+          { label: 'Underlined', value: 'underline' },
+          { label: 'Joined buttons', value: 'segmented' },
+        ],
+      },
+      {
         type: 'toggle',
         action_id: 'hash',
         label: 'Put the selected tab in the page address (so it can be linked to)',

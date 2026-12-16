@@ -55,9 +55,19 @@ export async function putWorkerSecret(
   }
 }
 
-/** The worker names a site can have: production, and stage when it exists. */
-export function workerNames(projectName: string, opts: { stage?: boolean } = {}): string[] {
-  return opts.stage ? [projectName, `${projectName}-stage`] : [projectName];
+/**
+ * The worker names a site can have: production always, stage when it exists, and the `-dev`
+ * worker of a `dev-main` site (the static template, and EmDash sites from before prod-first).
+ */
+export function workerNames(
+  projectName: string,
+  opts: { stage?: boolean | undefined; dev?: boolean | undefined } = {},
+): string[] {
+  return [
+    projectName,
+    ...(opts.stage ? [`${projectName}-stage`] : []),
+    ...(opts.dev ? [`${projectName}-dev`] : []),
+  ];
 }
 
 /** Put one secret on each worker. A worker that is not deployed yet is reported, not failed. */

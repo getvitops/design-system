@@ -33,6 +33,10 @@ import { initFromLightDom } from './utils/upgrade.js';
  * Which tab starts selected: a URL fragment pointing at a panel (or anything inside one), then the
  * `selected` index, then the first. Add `hash` to write the fragment as tabs change.
  *
+ * Add `tabs--segmented` to the host for a joined button bar instead of underlined tabs: the list
+ * then gets `.group-inline` (`.group-block` when vertical) and each tab `.bordered`. Read at setup
+ * and whenever `orientation` changes.
+ *
  * Light DOM, because `.tabs`' CSS has to style both the fallback and the built list.
  *
  * @fires tabs-change `{ index, id }`, bubbles and composed, when the selection changes.
@@ -201,6 +205,13 @@ export class WCTabs extends BaseElement {
     const orientation = orientationOf(this.orientation);
     this.#list?.setAttribute('aria-orientation', orientation);
     this.classList.toggle('tabs--vertical', orientation === 'vertical');
+    // The segmented look is `.group` + `.bordered` (grouped.css) on the parts this element builds,
+    // so it is applied here. The axis follows `orientation`, never `.group`'s own style-query
+    // guess from the layout: the arrow keys follow `orientation`, and the two must agree.
+    const segmented = this.classList.contains('tabs--segmented');
+    this.#list?.classList.toggle('group-inline', segmented && orientation === 'horizontal');
+    this.#list?.classList.toggle('group-block', segmented && orientation === 'vertical');
+    for (const tab of this.#tabs) tab.classList.toggle('bordered', segmented);
   }
 
   /** The panel the URL fragment points at, or into. */

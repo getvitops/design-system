@@ -40,6 +40,11 @@ export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
   /** Write the selected panel's id into the URL as tabs change. */
   hash?: boolean;
   /**
+   * `underline` (default): tabs on a rule. `segmented`: a joined button bar, built from `.group`
+   * and `.bordered`, with its corners from `--br-grouped`.
+   */
+  variant?: 'underline' | 'segmented';
+  /**
    * The tablist's accessible name ("Company information"). A tablist with no name is announced as
    * just "tab list", so say what the tabs are. `<wc-tabs>` moves it onto the tablist it builds.
    */
@@ -52,6 +57,7 @@ const {
   selected,
   orientation,
   hash,
+  variant,
   label,
   class: className,
   ...rest
@@ -60,7 +66,7 @@ const Heading = `h${level}` as 'h3';
 ---
 
 <wc-tabs
-  class:list={['tabs', className]}
+  class:list={['tabs', variant === 'segmented' && 'tabs--segmented', className]}
   selected={selected}
   orientation={orientation}
   hash={hash}

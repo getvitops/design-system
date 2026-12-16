@@ -86,7 +86,7 @@ const _statesMatch: [StateKey] extends [ScrollState]
     ? true
     : never
   : never = true;
-void _statesMatch;
+_statesMatch;
 
 export const MastheadSchema = z.strictObject({
   position: desc(
@@ -116,11 +116,11 @@ export const MastheadSchema = z.strictObject({
   ),
   height: desc(
     z.optional(z.string()),
-    'CSS length for the masthead row (default `4rem`). `calc()`, `clamp()`, `min()` and `max()` are accepted, so it can be fluid: `clamp(3.5rem, 8cqi, 4.5rem)`. `cqi` resolves against the nearest size container (`body`, the same one the nav breakpoints use), `vw` against the viewport. Becomes `--masthead-height` and, when the masthead is sticky or fixed, `--header-offset` so in-page anchors land below it.',
+    'CSS length for the masthead row (default `4rem`). `calc()`, `clamp()`, `min()` and `max()` are accepted, so it can be fluid: `clamp(3.5rem, 8cqi, 4.5rem)`. `cqi` resolves against the nearest size container (`body`, the same one the nav breakpoints use), `vw` against the viewport. Becomes `--masthead-height` and, when the masthead is sticky or fixed, `--top-offset`, which in-page anchors and sticky asides offset by.',
   ),
   inset: desc(
     z.optional(z.string()),
-    'Gap between a `layout: inset` or `floating` masthead and the viewport edge (default `0.75rem`). Same length grammar as `height`, e.g. `clamp(0.5rem, 2cqi, 1.5rem)`. Ignored when `layout` is `full`. Becomes `--masthead-inset` and is counted in `--header-offset`.',
+    'Gap between a `layout: inset` or `floating` masthead and the viewport edge (default `0.75rem`). Same length grammar as `height`, e.g. `clamp(0.5rem, 2cqi, 1.5rem)`. Ignored when `layout` is `full`. Becomes `--masthead-inset` and is counted in `--top-offset`.',
   ),
 });
 

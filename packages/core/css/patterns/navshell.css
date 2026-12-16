@@ -339,15 +339,17 @@
        width the toggle is gone, so nothing can ever re-hide the panel. */
     display: block !important;
 
+    /* Pinned below whatever covers the top of the viewport (`--top-offset`, which a sticky or
+       fixed `.masthead` sets for you), plus `--navshell-sticky-gap` of breathing room, and kept
+       the same gap clear of the viewport's bottom edge. */
+    --_navshell-gap: var(--navshell-sticky-gap, 1rem);
     position: sticky;
-    inset-block-start: var(--_navshell-stick, calc(var(--top-offset, 0px) + 1rem));
+    inset-block-start: calc(var(--top-offset, 0px) + var(--_navshell-gap));
     inset-inline: auto;
     inline-size: auto;
     max-inline-size: none;
     block-size: auto;
-    max-block-size: calc(
-      100dvb - var(--_navshell-stick, calc(var(--top-offset, 0px) + 1rem)) - 1rem
-    );
+    max-block-size: calc(100dvb - var(--top-offset, 0px) - 2 * var(--_navshell-gap));
     padding: 0;
     overscroll-behavior: auto;
 

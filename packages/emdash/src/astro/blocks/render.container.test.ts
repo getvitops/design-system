@@ -414,6 +414,14 @@ describe('vitops_tabs', () => {
     expect(html).toMatch(/<wc-tabs[^>]*\shash/);
   });
 
+  it('renders the segmented style as a class, and underlined for anything else', async () => {
+    expect(await render(Tabs, { tabs, variant: 'segmented' })).toMatch(
+      /<wc-tabs[^>]*class="[^"]*\btabs--segmented\b/,
+    );
+    expect(await render(Tabs, { tabs, variant: 'bogus' })).not.toContain('tabs--segmented');
+    expect(await render(Tabs, { tabs })).not.toContain('tabs--segmented');
+  });
+
   it('drops a tab with no label, and renders nothing when none is left', async () => {
     const html = await render(Tabs, { tabs: [{ label: '', body: 'x' }] });
     expect(html).not.toContain('wc-tabs');

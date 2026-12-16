@@ -368,15 +368,15 @@ export function mastheadStateDecls(m: ResolvedMasthead): string[] {
 }
 
 /**
- * Page-level rule for a custom height and inset — `--header-offset` reads both from `:root`, and
+ * Page-level rule for a custom height and inset — `--top-offset` reads both from `:root`, and
  * the vars inherit down to the masthead. The inset is written only for a layout that has one (a
  * full-width bar sits flush) and then always, defaulted to the same `0.75rem` the element falls
- * back to, since `--header-offset` adds `--masthead-inset` unconditionally.
+ * back to, since `--top-offset` adds `--masthead-inset` unconditionally.
  */
 export function mastheadRootCss(m: ResolvedMasthead): string | undefined {
   const decls = [
     m.height ? `--masthead-height:${m.height}` : '',
-    // Always written for an inset layout, defaulted, so `--header-offset` and the element agree.
+    // Always written for an inset layout, defaulted, so `--top-offset` and the element agree.
     m.layout !== 'full' ? `--masthead-inset:${m.inset ?? '0.75rem'}` : '',
   ].filter(Boolean);
   return decls.length ? `:root{${decls.join(';')}}` : undefined;

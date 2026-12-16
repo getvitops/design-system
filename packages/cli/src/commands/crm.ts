@@ -34,6 +34,7 @@ import {
   describeOutcomes,
   oauthLoopback,
   patchJsonConfig,
+  rawEnvironments,
   siteWorkers,
   writeWorkerSecret,
   type OAuthRequest,
@@ -328,10 +329,16 @@ export async function cmdCrmConnect(a: Args) {
   const input = a.path('input');
   let provider = a.opt('provider') as CrmProvider | undefined;
   let crm: CrmConfig | undefined;
+  let environments: Record<string, unknown> | undefined;
   try {
-    crm = (await siteConfig(a)).site.crm;
+    const site = (await siteConfig(a)).site;
+    crm = site.crm;
+    environments = site.environments;
   } catch {
+    // A config that does not validate yet (no `site.crm` written): its raw environments still say
+    // which workers exist.
     crm = undefined;
+    environments = rawEnvironments(input);
   }
   provider ??= crm?.provider;
   if (!provider || !['hubspot', 'bigin', 'jobber'].includes(provider))
@@ -350,7 +357,7 @@ export async function cmdCrmConnect(a: Args) {
     ],
     hubspot: ['VITOPS_HUBSPOT_ACCESS_TOKEN'],
   };
-  const workers = siteWorkers(projectName());
+  const workers = siteWorkers(projectName(), environments);
   const ctx = {
     token: process.env['CLOUDFLARE_API_TOKEN'],
     accountId: process.env['CLOUDFLARE_ACCOUNT_ID'],

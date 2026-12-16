@@ -98,6 +98,7 @@ import type { Args } from '../registry/flags.ts';
 import {
   bootstrapToken,
   DEFERRED_EXIT,
+  detectFlow,
   exitDeferred,
   mintCiToken,
   readDeferred,
@@ -136,11 +137,6 @@ function readProductionDefaultUrl(): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-/** The static template, and emdash sites scaffolded before prod-first, still deploy a `dev` branch. */
-function detectFlow(): 'prod-first' | 'dev-main' {
-  return existsSync(resolve('.github', 'workflows', 'deploy-dev.yml')) ? 'dev-main' : 'prod-first';
 }
 
 async function gatherHostingState(
@@ -892,7 +888,7 @@ export async function cmdSetupTurnstile(a: Args) {
     // Every worker the site has, so stage verifies tokens as well as production.
     const outcomes = await writeWorkerSecret(
       { token, accountId },
-      siteWorkers(projectName()),
+      siteWorkers(projectName(), cfg.site.environments),
       'VITOPS_TURNSTILE_SECRET',
       secret,
     );
