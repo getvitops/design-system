@@ -143,11 +143,13 @@
 }
 
 /*
- * A block given an anchor id (`@getvitops/emdash`'s `anchor` field). The offset keeps the target
- * clear of a sticky header; set `--header-offset` to the header's height. All formats.
+ * A block given an anchor id (`@getvitops/emdash`'s `anchor` field). Clearing a pinned masthead is
+ * already done for every anchor by `html { scroll-padding-block-start: var(--top-offset) }`, which
+ * a sticky or fixed `.masthead` sets; this adds only optional extra room on top of that. Adding the
+ * bar's height here too would land the target twice that far down the page. All formats.
  */
 .block-anchor {
-  scroll-margin-top: var(--header-offset, 5rem);
+  scroll-margin-block-start: var(--block-anchor-offset, 0px);
 }
 
 /* Head and body of a plain (stack) section sit a gap apart; split already has a grid gap and a

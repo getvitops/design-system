@@ -128,11 +128,12 @@
   margin: 0;
 }
 
-/* Anchors and `scroll-padding` land below a pinned masthead. Sticky keeps its space in
-   flow, fixed does not, but both cover the top of the viewport. */
+/* A pinned masthead publishes how much of the viewport's top it covers as `--top-offset`, the one
+   variable everything else offsets by: `scroll-padding` (anchor jumps, focused elements), sticky
+   asides (`.navshell`, `.toc-sidebar`, `.sticky-sidebar`, `.sticky-nav`) and the scrollspy. Sticky
+   keeps its space in flow, fixed does not, but both cover the top of the viewport. */
 :root:has(.masthead--sticky, .masthead--fixed) {
-  --header-offset: calc(var(--masthead-height, 4rem) + var(--masthead-inset, 0px));
-  --top-offset: var(--header-offset);
+  --top-offset: calc(var(--masthead-height, 4rem) + var(--masthead-inset, 0px));
 }
 
 /* ── Surface ───────────────────────────────────────────────────────────────── */

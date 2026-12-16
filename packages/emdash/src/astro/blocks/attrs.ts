@@ -88,7 +88,8 @@ type ClassPart = string | false | null | undefined;
  * it to the pattern component that renders it — there is never an extra wrapper node, so a block's
  * DOM shape does not depend on which fields an editor filled in.
  *
- * An anchored element also gets `.block-anchor`, which offsets `scroll-margin-top` for a sticky header.
+ * An anchored element also gets `.block-anchor` (`--block-anchor-offset` adds room above it; a pinned
+ * masthead is cleared for every anchor by `--top-offset`).
  */
 export function rootAttrs(
   value: object | undefined,

@@ -163,7 +163,7 @@ hide-on-scroll is `states.scrollingToEnd.hidden`; a bar hidden until first scrol
 `states.atStart.hidden`. A state that hides at the start, or changes size or layout, makes the bar
 `fixed`; `site.chrome.nav` sets `compact` (`drawer|dropdown`), `drawerSide`,
 breakpoints and depths. A `<Masthead>` prop overrides one field for a layout (a landing page can be
-`position="fixed" states={{ atStart: { surface: 'transparent' } }}`). A sticky masthead sets `--header-offset`
+`position="fixed" states={{ atStart: { surface: 'transparent' } }}`). A sticky masthead sets `--top-offset`
 itself, so anchors clear it. Nav tiers are menus: `primary`, optional `primary-mobile` and
 `primary-mega`. For the mega panel's featured column, create a widget area named
 `mega-<item url slug>` (e.g. `mega-services`), or put `mega-area:<name>` in the menu item's CSS

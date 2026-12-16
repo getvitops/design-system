@@ -47,7 +47,7 @@ menus and widget areas, the design owns how they present.
   numbers-with-units, `calc|clamp|min|max`, balanced parentheses — never `var()`, `url()`, `;` or
   braces. `cqi` resolves against `body` (the container the nav breakpoints use), `vw` against the
   viewport. `--masthead-inset` is written only for a non-`full` layout and always then (defaulted to
-  `0.75rem`), because `--header-offset` adds it unconditionally and must agree with the element.
+  `0.75rem`), because `--top-offset` adds it unconditionally and must agree with the element.
 - **Config is read loosely, checked at runtime.** A plain `import site from './vitops.json'` types every
   enum as `string`, which a strict `Config` rejects (the `resolveOrganizationName` trap), so
   `ChromeSource` is structural and `resolveMasthead` validates each value against the schema's
