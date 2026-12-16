@@ -1,5 +1,17 @@
 # @getvitops/vite
 
+## 9.0.0-alpha.21
+
+### Patch Changes
+
+- Updated dependencies [dbcd381]
+- Updated dependencies [053dad7]
+- Updated dependencies [d2fd5ce]
+- Updated dependencies [d2fd5ce]
+- Updated dependencies [8f95e50]
+  - @getvitops/utils@9.0.0-alpha.21
+  - @getvitops/generator@9.0.0-alpha.21
+
 ## 9.0.0-alpha.20
 
 ### Patch Changes

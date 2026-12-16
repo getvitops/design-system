@@ -11,6 +11,38 @@ bundles into your `public/` — mixing versions can leave the CSS and the compon
 Per-package detail — including every release before 0.7.0 — ships with each package:
 `node_modules/@getvitops/<pkg>/CHANGELOG.md`.
 
+## 9.0.0-alpha.21 (+ `@getvitops/emdash` 2.0.0-alpha.23, `@getvitops/create` 0.9.0-alpha.17) — alpha channel
+
+Prerelease on the `alpha` dist-tag; not on `latest`. The themes: segmented tabs and a round of tab layout fixes, one masthead offset variable (`--top-offset`) instead of two, a canonical-host redirect in `vitops domain setup`, and onboarding fixes from review of the campaigns and hosting commands. **No consumer-facing change in `@getvitops/vite`** beyond the `fixed` version bump, and none in `@getvitops/config` beyond two corrected field descriptions (`site.chrome.masthead.height` / `inset` now name `--top-offset`). `@getvitops/skills` is not released. Generated tokens are unchanged.
+
+**Breaking / behaviour changes**
+
+- **`--header-offset` is gone** (`@getvitops/core`, **all formats**). It was a second name for `--top-offset`, which a sticky or fixed `.masthead` sets. **Migration:** a page that set `--header-offset` by hand for a header that is not a `.masthead` sets `--top-offset` instead; a page with a pinned `.masthead` needs nothing. Not reachable by `vitops lint --fix`, which rewrites `var(--…)` references, and the usual use here is a declaration.
+- **`site.domains.canonical` must be `https:` with no path, query or port** (`@getvitops/generator`'s `validateConfig`). It is now also the site's primary hostname (see Added). **Migration:** change an `http://` canonical to `https://`, and drop any path (`https://example.com/en` becomes `https://example.com`).
+- **`HostingSetup.devResources` is now `resources`, and required** (`@getvitops/utils/hosting` API only; no CLI or config change). **Migration:** a caller of `plan()` passes `resources: true`. In JavaScript the old key is silently ignored and D1 and R2 are skipped, so search for it. It shipped in 9.0.0-alpha.17 without a note. Not a `vitops lint --fix` case: it is TypeScript, not a class or token.
+- **`@getvitops/emdash` peers on `@getvitops/astro` and `@getvitops/core` `>=9.0.0-alpha.21`**, the release that adds `<Tabs variant>`. Update the toolchain packages together.
+
+**Added**
+
+- **Segmented tabs** (`@getvitops/core` **all formats**, `@getvitops/astro`, `@getvitops/emdash`). `<Tabs variant="segmented">`, or `tabs--segmented` on a hand-written `<wc-tabs class="tabs">`, draws the tab list as one joined button bar built from `.group-inline` / `.group-block` and `.bordered`. EmDash's Tabs block gains a "Tab style" setting; existing blocks stay underlined.
+- **`vitops domain setup` redirects the www/apex twin and plain HTTP to the canonical host** (`@getvitops/cli`, `utils`) with one Cloudflare Redirect Rule (`ref: vitops_canonical_host`), once the site is live on its domain. It patches only its own rule, gives a twin host with no records a proxied `AAAA 100::` placeholder, warns when the canonical host changes, and `domain check` exits 1 when the rule is missing. The bootstrap session token now includes Zone > Single Redirect > Edit; a hand-made `CLOUDFLARE_API_TOKEN` needs it too. `@getvitops/create`'s `SETUP.html` and setup skill gain the step.
+- **`--navshell-sticky-gap`** (`@getvitops/core`, **all formats**, default `1rem`): the space between `--top-offset` and the navshell's pinned aside.
+
+**Fixed**
+
+- **Tailwind only: anchors and focused elements clear a pinned masthead** (`@getvitops/generator`). The Tailwind output never carried `global.css`'s `html { scroll-padding-block-start: var(--top-offset) }`; it is now emitted in Tailwind's `@layer base`. Other `global.css` rules, including the forced-colors focus ring, are still missing from Tailwind builds and are tracked for a later release.
+- **An EmDash block anchor no longer lands twice the masthead's height down the page** (`@getvitops/core`, **all formats**). `.block-anchor` now adds only `--block-anchor-offset` (default `0px`) on top of the scroll padding.
+- **`.sticky-sidebar` and `.sticky-nav` stick below a pinned masthead** (`@getvitops/core`, **all formats**): their defaults start from `--top-offset`.
+- **Tabs** (`@getvitops/core`, **all formats**): inactive panels no longer push the selected one down, the list no longer shows a vertical scrollbar, the focus ring is square, a panel's first block takes no gap after the hidden heading, vertical labels start-align, and the selected tab keeps its `Highlight` indicator in forced-colors mode. No markup or API change.
+- **The theme editor applies non-colour edits to every scheme** (`@getvitops/core`, editor bundle only): only colour is per-scheme, as in the saved design system. Dark-only overrides stored by an earlier version are discarded on load.
+- **Onboarding commands** (`@getvitops/cli`, `utils`):
+  - **Worker secrets:** they reach every worker of the `--input` config, including a `dev-main` site's `-dev` worker, which since prod-first had the Turnstile site key but no secret.
+  - **`campaigns setup`:** it creates Google contact groups straight after a first sign-in, and creates a list whose id slot is present but empty.
+  - **`campaigns connect`:** it refuses a `--provider` that contradicts `site.campaigns.provider`.
+  - **Microsoft 365 signups:** a failed duplicate lookup no longer drops the signup.
+  - **`setup hosting`:** it no longer writes an environment without `url`, or a `wrangler.jsonc` comma inside a trailing comment.
+  - **`lint.ignore`:** its globs now match in a normal `vitops lint` run.
+
 ## 9.0.0-alpha.20 (+ `@getvitops/emdash` 2.0.0-alpha.22) — alpha channel
 
 Prerelease on the `alpha` dist-tag; not on `latest`. One CSS fix in `@getvitops/core`, which `@getvitops/generator` ships in its CSS snapshot. **No consumer-facing change in `@getvitops/astro`, `cli`, `config`, `utils`, `vite` or `@getvitops/emdash`** beyond the version bump (`fixed` group, or a dependency on it for emdash). `@getvitops/create` and `@getvitops/skills` are not released. Generated tokens are unchanged, and no code edits are needed.
