@@ -189,9 +189,16 @@
   }
 
   .tabs .tabs__tab[aria-selected='true'] {
-    border-block-end-color: Highlight;
     text-decoration: underline;
     text-underline-offset: 0.3em;
+  }
+
+  /* The same selector as the underlined look's own indicator rule above, so this wins on source
+     order. A plainer `.tabs .tabs__tab[…]` lost to it on specificity, the indicator stayed
+     `var(--_indicator)`, and forced colours flattened that to `CanvasText` like every other tab's
+     border. Each override below likewise repeats its base rule's selector. */
+  .tabs:not(.tabs--segmented) .tabs__tab[aria-selected='true'] {
+    border-block-end-color: Highlight;
   }
 
   .tabs.tabs--vertical:not(.tabs--segmented) .tabs__tab[aria-selected='true'] {
