@@ -9,7 +9,7 @@
  * server needs no other change), and fall back to the historical
  * `/__vitops/design-system` when it's absent.
  */
-import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 /** Every field `boot()`/`build()` touches, all empty — enough to complete
  * without needing to assert on rendered content. */
@@ -61,5 +61,95 @@ describe('<wc-theme-editor> save-endpoint', () => {
 
     expect(urls).toContain('/__vitops/design-system');
     vi.unstubAllGlobals();
+  });
+});
+
+/**
+ * Only colour is per-scheme. Every generic control writes `:root`, even while
+ * the page is dark; only a role remap writes the dark block.
+ */
+describe('<wc-theme-editor> scheme scope', () => {
+  const DARK = ':root[data-brx-theme="dark"], :root[data-theme="dark"]';
+  const SCOPED = {
+    ...MANIFEST,
+    colors: {
+      ramps: ['blue', 'red'],
+      steps: [],
+      palette: {},
+      roles: [{ name: 'info', ramp: 'blue', kind: 'chromatic' }],
+      roleTokens: {
+        red: {
+          chromatic: {
+            light: { bg: 'var(--color-red-100)' },
+            dark: { bg: 'var(--color-red-900)' },
+          },
+        },
+      },
+    },
+    typography: {
+      roles: ['display'],
+      hooks: { ff: { prop: 'font-family', key: 'fontFamily' } },
+      families: {},
+      specs: {},
+    },
+    fonts: { sans: 'system-ui', mono: 'ui-monospace' },
+  };
+
+  async function mount(): Promise<void> {
+    vi.stubGlobal('fetch', (async (url: string) =>
+      url.endsWith('.json')
+        ? ({ ok: true, json: async () => SCOPED } as Response)
+        : ({ ok: false } as Response)) as unknown as typeof fetch);
+    document.body.innerHTML = '<wc-theme-editor></wc-theme-editor>';
+    for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0));
+  }
+
+  const css = (): string => document.getElementById('ds-overrides')?.textContent ?? '';
+  const select = (label: string): HTMLSelectElement => {
+    const row = [...document.querySelectorAll('.ed-row')].find(
+      (r) => r.querySelector('.ed-label')?.getAttribute('title') === label,
+    );
+    return row?.querySelector('select') as HTMLSelectElement;
+  };
+
+  beforeEach(() => {
+    document.head.innerHTML = '';
+    localStorage.clear();
+    document.documentElement.dataset.theme = 'dark';
+  });
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+    vi.unstubAllGlobals();
+  });
+
+  it('writes a typography edit made in dark mode to :root, not the dark block', async () => {
+    await mount();
+    const ff = select('--display-ff');
+    ff.value = 'var(--font-mono)';
+    ff.dispatchEvent(new Event('change'));
+
+    expect(css()).toContain(':root {\n  --display-ff: var(--font-mono);');
+    expect(css()).not.toContain(DARK);
+  });
+
+  it('still writes a role remap to both blocks', async () => {
+    await mount();
+    const role = select('--info');
+    role.value = 'red';
+    role.dispatchEvent(new Event('change'));
+
+    expect(css()).toContain('--color-bg-info: var(--color-red-100);');
+    expect(css()).toContain(`${DARK} {\n  --color-bg-info: var(--color-red-900);`);
+  });
+
+  it('drops stale dark-only overrides left by earlier versions', async () => {
+    localStorage.setItem(
+      'vitops:ds-overrides',
+      JSON.stringify({ light: [], dark: [['--display-ff', 'var(--font-mono)']], roles: [] }),
+    );
+    await mount();
+
+    expect(css()).not.toContain('--display-ff');
+    expect(JSON.parse(localStorage.getItem('vitops:ds-overrides') as string).dark).toEqual([]);
   });
 });
