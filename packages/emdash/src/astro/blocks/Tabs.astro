@@ -13,6 +13,7 @@ interface Value {
   tabs?: unknown;
   level?: string | number;
   orientation?: string;
+  variant?: string;
   hash?: boolean;
 }
 
@@ -30,11 +31,18 @@ const items = rows<Record<string, unknown>>(value.tabs)
 const level = Number(headingTag(value.level, 3).slice(1)) as 2 | 3 | 4 | 5 | 6;
 const Heading = headingTag(value.level, 3);
 const orientation = value.orientation === 'vertical' ? 'vertical' : 'horizontal';
+const variant = value.variant === 'segmented' ? 'segmented' : 'underline';
 import { rootAttrs } from './attrs.ts';
 ---
 
 {items.length > 0 && (
-  <Tabs level={level} orientation={orientation} hash={Boolean(value.hash)} {...rootAttrs(value)}>
+  <Tabs
+    level={level}
+    orientation={orientation}
+    variant={variant}
+    hash={Boolean(value.hash)}
+    {...rootAttrs(value)}
+  >
     {items.map((item, i) => (
       <section id={item.id || `tab-${i + 1}`}>
         <Heading>{item.label}</Heading>

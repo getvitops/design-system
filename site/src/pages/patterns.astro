@@ -1360,6 +1360,31 @@ const headings = SECTIONS.map(([slug, text]) => ({ depth: 2, slug, text }));
       { label: 'Support', id: 'pt-tab-support', body: ['Docs, the CLI and the changelog.'] },
     ]}
   />
+  <p>
+    <code>variant="segmented"</code> joins the tabs into one button bar, built from
+    <code>.group</code> and <code>.bordered</code>; its corners come from <code>--br-grouped</code>.
+  </p>
+  <Tabs
+    id="pt-tabs-seg"
+    label="Plans"
+    variant="segmented"
+    items={[
+      { label: 'Monthly', id: 'pt-seg-monthly', body: ['Billed every month; cancel any time.'] },
+      { label: 'Yearly', id: 'pt-seg-yearly', body: ['Two months free, billed once a year.'] },
+      { label: 'Lifetime', id: 'pt-seg-lifetime', body: ['Pay once, keep every update.'] },
+    ]}
+  />
+  <Tabs
+    id="pt-tabs-seg-v"
+    label="Plans, vertical"
+    variant="segmented"
+    orientation="vertical"
+    items={[
+      { label: 'Monthly', id: 'pt-segv-monthly', body: ['Billed every month; cancel any time.'] },
+      { label: 'Yearly', id: 'pt-segv-yearly', body: ['Two months free, billed once a year.'] },
+      { label: 'Lifetime', id: 'pt-segv-lifetime', body: ['Pay once, keep every update.'] },
+    ]}
+  />
 
   <h3>Combobox</h3>
   <p>

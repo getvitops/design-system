@@ -772,7 +772,7 @@ export const TIERS: Record<string, TierEntry> = {
   },
   tabs: {
     css: c(
-      ['tabs', 'tabs__list', 'tabs__tab', 'tabs__panel', 'tabs--vertical'],
+      ['tabs', 'tabs__list', 'tabs__tab', 'tabs__panel', 'tabs--vertical', 'tabs--segmented'],
       'patterns/tabs.css',
       true,
     ),
@@ -784,7 +784,7 @@ export const TIERS: Record<string, TierEntry> = {
     },
     astro: a('Tabs', 'wc'),
     emdash: ['vitops_tabs'],
-    use: '`<Tabs items={[{ label, body }]} />`, or `<Tabs>` around your own `<section><h3>…</h3>…</section>` panels. With no JS every panel is readable under its heading. `orientation="vertical"` runs the list down the side; `hash` writes the selected panel into the URL; `selected` sets the first tab. Do NOT wrap it in `<wc-tabs>`: it emits its own. By hand: `<wc-tabs class="tabs">` around `<section>`s that each open with a heading.',
+    use: '`<Tabs items={[{ label, body }]} />`, or `<Tabs>` around your own `<section><h3>…</h3>…</section>` panels. With no JS every panel is readable under its heading. `orientation="vertical"` runs the list down the side; `variant="segmented"` makes it a joined button bar (`.tabs--segmented`, built on `.group` and `.bordered`); `hash` writes the selected panel into the URL; `selected` sets the first tab. Do NOT wrap it in `<wc-tabs>`: it emits its own. By hand: `<wc-tabs class="tabs">` around `<section>`s that each open with a heading.',
   },
   nav: {
     emdashExempt: `${EXEMPT.part}: the \`vitops_nav\` block`,
