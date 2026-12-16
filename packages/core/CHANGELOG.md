@@ -1,5 +1,49 @@
 # @getvitops/core
 
+## 9.0.0-alpha.21
+
+### Minor Changes
+
+- 8d5c6d9: **Segmented tabs.** `<Tabs variant="segmented">` (or `tabs--segmented` on a hand-written `<wc-tabs class="tabs">`) draws the tab list as one joined button bar instead of underlined tabs. `<wc-tabs>` builds it from the existing grouping utilities: the list gets `.group-inline` (`.group-block` when `orientation="vertical"`) and each tab `.bordered`, so corners come from `--br-grouped` and shared borders collapse the same way as any other `.group`. The selected tab is filled (`--tabs-selected-bg`, default `--color-bg-brand-primary-muted`) and keeps the indicator bar; under forced colours it uses `SelectedItem` / `SelectedItemText`. New CSS in all formats (css, bricks, tailwind).
+
+  Also fixed, all formats: vertical tab labels now start-align when the tab button is a centred flex box (the framework's bare-button base is one); `text-align` alone left them centred.
+
+  EmDash's Tabs block gets a matching "Tab style" setting in `@getvitops/emdash`.
+
+- 8f95e50: **`--top-offset` is now the one variable for "how much of the viewport's top is covered".** A sticky or fixed `.masthead` sets it to its height plus inset, and everything that has to clear the bar reads it: the page's `scroll-padding` (anchor jumps, focused elements), the navshell's sticky asides, `.toc-sidebar`, `.sticky-sidebar`, `.sticky-nav` and the scrollspy. All formats: css, bricks and tailwind inline the same partials, and the tailwind output now carries the `scroll-padding` rule too (see Fixed).
+
+  **Breaking**
+
+  - **`--header-offset` is gone.** It was a second name for the same value, and only `.block-anchor` and the scrollspy read it. **Migration:** a page that set `--header-offset` by hand for a non-masthead header sets `--top-offset` instead; a page with a sticky or fixed `.masthead` needs nothing, since the masthead sets `--top-offset` itself. `vitops lint --fix` does not rewrite this: it detects `var(--…)` references, and the usual use here is a declaration.
+
+  **Fixed**
+
+  - **Tailwind only: anchors and focused elements clear a pinned masthead.** The tailwind output never carried `global.css`'s `html { scroll-padding-block-start: var(--top-offset) }`, so on a Tailwind site (the EmDash template's default) only an EmDash block anchor cleared the bar, through `.block-anchor`'s fallback margin. The rule is now emitted in Tailwind's `@layer base`, so every anchor jump and keyboard-focused element lands below the masthead.
+  - **An EmDash block anchor no longer lands twice the masthead's height down the page.** `.block-anchor` added `--header-offset` (default `5rem`) as `scroll-margin` on top of the `scroll-padding` that already cleared the bar. It now adds only `--block-anchor-offset` (default `0px`), a hook for extra room.
+  - **`.sticky-sidebar` and `.sticky-nav` stick below a pinned masthead instead of under it.** Their defaults now start from `--top-offset`; an explicit `--sticky-sidebar-offset` / `--sticky-nav-offset` still wins.
+
+  **Added**
+
+  - **`--navshell-sticky-gap`** (default `1rem`): the space between `--top-offset` and the navshell's pinned aside at width, kept clear of the viewport's bottom edge as well. It replaces the internal `--_navshell-stick`.
+
+  `@getvitops/emdash`: docs-only (the `.block-anchor` comment and the pages skill now name `--top-offset`). No consumer-facing change in this package.
+
+### Patch Changes
+
+- a2f1077: The theme editor (`<wc-theme-editor>`) no longer lets typography, spacing, layout, pattern or shadow edits differ between light and dark: only colour is per-scheme. An edit made while previewing dark mode now applies to every scheme, as it would after saving to source. Overrides an earlier version stored in the browser for dark mode only are discarded on load. Editor bundle only; no generated CSS changes in any format.
+- 8544f64: **Fixed (all formats)**
+
+  - **The selected tab's indicator shows again in forced-colors mode.** With the segmented-tabs change, the underlined look's selected-tab rule outranked the forced-colors override, so in Windows High Contrast the selected tab's bottom border flattened to `CanvasText` like every other tab's. The selected tab was still underlined, but its `Highlight` border was gone. The override now uses the same selector and wins.
+
+- 8d5c6d9: **`<wc-tabs>` layout fixes** (all formats: css, bricks and tailwind).
+
+  - Inactive panels no longer push the selected one down. They are `hidden="until-found"`, which keeps the box in the flow, so each one's block padding stacked above the active panel; a hidden panel now has no padding.
+  - The tab list no longer shows a vertical scrollbar. The rule under the tabs is now an inset `box-shadow` rather than a border the tabs overlapped with a negative margin; forced-colors mode gets a `CanvasText` border instead.
+  - The keyboard focus ring on a tab is square, matching the indicator under it, instead of a rounded box on a straight bar.
+  - A panel's first visible block no longer takes a rhythm gap after the heading that the upgrade hides.
+
+  No markup or API change.
+
 ## 9.0.0-alpha.20
 
 ### Patch Changes

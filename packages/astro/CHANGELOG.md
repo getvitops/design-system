@@ -1,5 +1,32 @@
 # @getvitops/astro
 
+## 9.0.0-alpha.21
+
+### Minor Changes
+
+- 8d5c6d9: **Segmented tabs.** `<Tabs variant="segmented">` (or `tabs--segmented` on a hand-written `<wc-tabs class="tabs">`) draws the tab list as one joined button bar instead of underlined tabs. `<wc-tabs>` builds it from the existing grouping utilities: the list gets `.group-inline` (`.group-block` when `orientation="vertical"`) and each tab `.bordered`, so corners come from `--br-grouped` and shared borders collapse the same way as any other `.group`. The selected tab is filled (`--tabs-selected-bg`, default `--color-bg-brand-primary-muted`) and keeps the indicator bar; under forced colours it uses `SelectedItem` / `SelectedItemText`. New CSS in all formats (css, bricks, tailwind).
+
+  Also fixed, all formats: vertical tab labels now start-align when the tab button is a centred flex box (the framework's bare-button base is one); `text-align` alone left them centred.
+
+  EmDash's Tabs block gets a matching "Tab style" setting in `@getvitops/emdash`.
+
+### Patch Changes
+
+- Updated dependencies [dbcd381]
+- Updated dependencies [053dad7]
+- Updated dependencies [a2f1077]
+- Updated dependencies [d2fd5ce]
+- Updated dependencies [d2fd5ce]
+- Updated dependencies [8544f64]
+- Updated dependencies [8d5c6d9]
+- Updated dependencies [8d5c6d9]
+- Updated dependencies [8f95e50]
+  - @getvitops/utils@9.0.0-alpha.21
+  - @getvitops/generator@9.0.0-alpha.21
+  - @getvitops/core@9.0.0-alpha.21
+  - @getvitops/vite@9.0.0-alpha.21
+  - @getvitops/config@9.0.0-alpha.21
+
 ## 9.0.0-alpha.20
 
 ### Patch Changes

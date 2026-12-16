@@ -1,5 +1,49 @@
 # @getvitops/cli
 
+## 9.0.0-alpha.21
+
+### Minor Changes
+
+- 053dad7: **`vitops domain setup` redirects the www/apex twin and plain HTTP to the canonical host** with a Cloudflare Redirect Rule. No CSS change; all formats unaffected.
+
+  `site.domains.canonical` is now also the site's primary hostname: write `https://example.com` (the apex, the default the templates use) or `https://www.example.com`. Once the site is live on it (the custom-domain route deployed and `site.environments.production.onDomain` true), `domain setup` adds one Redirect Rule so `http(s)://www.example.com` and `http://example.com` answer 301 to `https://example.com`, path and query kept, matching the `<link rel="canonical">` the site already prints. Choosing `www` reverses it. A canonical on any other subdomain gets only the HTTP-to-HTTPS redirect.
+
+  - **It only adds or patches its own rule** (`ref: vitops_canonical_host`) and never replaces the zone's redirect ruleset, so redirects made in the Cloudflare dashboard are kept. It warns when another rule names the same hosts.
+  - **The twin host needs proxied traffic.** With no address records it gets a proxied `AAAA 100::` placeholder; with DNS-only records the step is blocked and the records are left alone.
+  - **Changing the canonical host warns.** When the previous canonical (from the existing rule, or from probing the live hosts) is the other one, it says rankings can dip while Google moves its signals and how to keep the old one.
+  - **`domain check` exits 1** when the rule or the placeholder is missing on a live site.
+  - **Token:** the session token minted from `VITOPS_CF_BOOTSTRAP_TOKEN` now includes Zone > Single Redirect > Edit. A `CLOUDFLARE_API_TOKEN` used instead needs it too, or the step reports blocked.
+
+  `@getvitops/generator`: `validateConfig` now rejects a `site.domains.canonical` that is not `https:` or has a path, query or port. **Migration:** change an `http://` canonical to `https://`, and remove any path (`https://example.com/en` becomes `https://example.com`).
+
+  `@getvitops/create`: `SETUP.html` and the setup skill gain the redirect step after cutover.
+
+### Patch Changes
+
+- dbcd381: **Fixed**
+
+  - **`vitops campaigns setup` creates Google contact groups straight after a first sign-in.** The refresh token a sign-in returns goes to the Worker secrets, which cannot be read back, and setup ran the sign-in in a child process. With only the client id and secret exported, list creation then stopped on "incomplete Google Contacts OAuth credential". Setup now signs in in its own process and creates the groups with the credential it just received, and it signs in again when Google lists still need ids and no refresh token is exported locally. Nothing is written to disk.
+  - **`campaigns setup` creates a list whose id slot is present but empty.** A list written as `googleContacts: {}` or `microsoft365: { folderId: "" }` was treated as already having an id, so setup reported "every list already has an id" while validation kept rejecting the config.
+  - **`campaigns connect --provider` no longer contradicts the config.** Passing a provider other than the one `site.campaigns.provider` names used to sign that provider in and write its secrets while signups kept going to the configured one. It now stops before any sign-in and asks you to change the config's provider first.
+  - **Microsoft 365: a failed duplicate check no longer drops the signup.** A network error or timeout on the "already in this folder?" lookup skipped creating the contact. Like the Google and Zoho lookups, it is now best effort, and the contact is created.
+
+- d2fd5ce: **Fixed**
+
+  - **Worker secrets reach every worker of the config you pointed the command at.** `vitops crm connect`, `vitops campaigns connect` and `vitops setup turnstile` chose their workers from `vitops.json` whatever `--input` said, so an alternate config's stage worker got no secrets, and a stage declared only in `vitops.json` got secrets meant for another config. They now read the selected config.
+  - **A `dev-main` site's `-dev` worker gets its secrets again.** Since prod-first, secrets went to production and stage only, so on a site still deploying a `dev` branch (the static template, older EmDash sites) the `-dev` worker had the Turnstile site key but no secret, and its conversion route refused every form. The `-dev` worker is included whenever `.github/workflows/deploy-dev.yml` exists.
+  - **`vitops setup hosting` no longer writes an invalid environment.** Recording the workers.dev hostname in a config with no `site.environments.production` created `{ defaultUrl }` alone, which fails validation because `url` is required. The environment now gets `url` too, set to the same hostname until the domain is cut over.
+  - **`setup hosting` keeps `wrangler.jsonc` parseable when the D1 entry ends in a comment.** With `"database_name": "acme" // production`, the comma before the new `database_id` landed inside the comment. It now goes after the value, and a `//` inside a string is not taken for a comment.
+  - **`lint.ignore` globs match in a normal `vitops lint` run.** The default scan produced absolute paths, so a documented `src/vendor/**` matched only the relative paths a pre-commit hook passes. Paths are now made relative to the working directory before matching.
+
+- Updated dependencies [dbcd381]
+- Updated dependencies [053dad7]
+- Updated dependencies [d2fd5ce]
+- Updated dependencies [d2fd5ce]
+- Updated dependencies [8f95e50]
+  - @getvitops/utils@9.0.0-alpha.21
+  - @getvitops/generator@9.0.0-alpha.21
+  - @getvitops/config@9.0.0-alpha.21
+
 ## 9.0.0-alpha.20
 
 ### Patch Changes
