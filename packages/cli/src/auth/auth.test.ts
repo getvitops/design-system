@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildAuthorizeUrl, exchangeCode, parseCallback, pkcePair, redirectUri } from './oauth.ts';
+import { siteWorkers } from './secrets.ts';
 import {
   mintCiToken,
   openCloudflareSession,
@@ -256,5 +257,19 @@ describe('mintCiToken', () => {
     const r = await p;
     expect(r.ok).toBe(true);
     expect(r.plan?.deferredScopes).toContain('Zone Read');
+  });
+});
+
+describe('siteWorkers', () => {
+  it('reads stage from the environments it is given, not from a default file', () => {
+    expect(siteWorkers('acme', { production: {}, stage: {} }, 'prod-first')).toEqual([
+      'acme',
+      'acme-stage',
+    ]);
+    expect(siteWorkers('acme', { production: {} }, 'prod-first')).toEqual(['acme']);
+    expect(siteWorkers('acme', undefined, 'prod-first')).toEqual(['acme']);
+  });
+  it("includes a dev-main site's -dev worker", () => {
+    expect(siteWorkers('acme', { production: {} }, 'dev-main')).toEqual(['acme', 'acme-dev']);
   });
 });

@@ -14,7 +14,7 @@
  * is on the line. A `--strict` CI run honours these too; strictness is a choice about what
  * counts as a failure, not a reason to remove an exception someone wrote down.
  */
-import { matchesGlob } from 'node:path';
+import { isAbsolute, matchesGlob, relative } from 'node:path';
 import type { LintFinding } from './lint.ts';
 
 const LINE_MARKER = /vitops-lint-ignore(?!-file)/;
@@ -27,10 +27,20 @@ export interface LintExemptions {
   allowClasses?: readonly string[];
 }
 
-/** The file paths a glob list exempts. Normalises `./` and Windows separators first. */
-export function ignoredFile(path: string, globs: readonly string[] | undefined): boolean {
+/**
+ * The file paths a glob list exempts. Normalises `./` and Windows separators first, and makes an
+ * absolute path relative to `cwd`: the default scan resolves `--src`, so every path it finds is
+ * absolute, and a documented glob like `src/vendor/**` matched only the relative paths a
+ * pre-commit hook passes.
+ */
+export function ignoredFile(
+  path: string,
+  globs: readonly string[] | undefined,
+  cwd: string = process.cwd(),
+): boolean {
   if (!globs?.length) return false;
-  const p = path.replace(/\\/g, '/').replace(/^\.\//, '');
+  const rel = isAbsolute(path) ? relative(cwd, path) : path;
+  const p = rel.replace(/\\/g, '/').replace(/^\.\//, '');
   return globs.some((g) => matchesGlob(p, g.replace(/^\.\//, '')));
 }
 

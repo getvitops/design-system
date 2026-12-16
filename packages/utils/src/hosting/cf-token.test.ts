@@ -206,4 +206,14 @@ describe('worker secrets', () => {
     expect(rs.map((r) => r.worker)).toEqual(['site', 'site-stage']);
     expect(urls[1]).toContain('/scripts/site-stage/');
   });
+
+  it("names a dev-main site's -dev worker alongside production", () => {
+    expect(workerNames('site', { dev: true })).toEqual(['site', 'site-dev']);
+    expect(workerNames('site', { stage: true, dev: true })).toEqual([
+      'site',
+      'site-stage',
+      'site-dev',
+    ]);
+    expect(workerNames('site')).toEqual(['site']);
+  });
 });

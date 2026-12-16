@@ -22,9 +22,32 @@ describe('patchDefaultUrl', () => {
       },
     });
   });
-  test('creates the environment when absent', () => {
+  // `EnvironmentSchema` requires `url`, so an environment this creates must carry one or the
+  // config stops validating after `setup hosting`.
+  test('creates the environment when absent, with url so it still validates', () => {
     expect(patchDefaultUrl({}, 'https://a.t.workers.dev')).toEqual({
-      site: { environments: { production: { defaultUrl: 'https://a.t.workers.dev' } } },
+      site: {
+        environments: {
+          production: { url: 'https://a.t.workers.dev', defaultUrl: 'https://a.t.workers.dev' },
+        },
+      },
+    });
+  });
+  test('fills a missing or empty url and keeps the other keys', () => {
+    const out = patchDefaultUrl(
+      { site: { environments: { production: { url: '', robots: 'noindex' } } } },
+      'https://a.t.workers.dev',
+    );
+    expect(out).toEqual({
+      site: {
+        environments: {
+          production: {
+            url: 'https://a.t.workers.dev',
+            robots: 'noindex',
+            defaultUrl: 'https://a.t.workers.dev',
+          },
+        },
+      },
     });
   });
 });
@@ -61,6 +84,52 @@ describe('setDatabaseId', () => {
   });
   test('reports a missing binding instead of guessing', () => {
     expect(setDatabaseId(src, id, 'NOPE').changed).toBe(false);
+  });
+
+  /** The D1 entry of a `wrangler.jsonc`, its last member line given. */
+  const withLast = (last: string) => `{
+  "d1_databases": [
+    {
+      "binding": "DB",
+${last}
+    },
+  ],
+}`;
+  /** Strip comments (outside strings) and trailing commas: what a JSONC parser accepts. */
+  const parseJsonc = (text: string): unknown =>
+    JSON.parse(
+      text
+        .replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str ?? '')
+        .replace(/,(\s*[}\]])/g, '$1'),
+    );
+  const d1 = (text: string) =>
+    (parseJsonc(text) as { d1_databases: Record<string, string>[] }).d1_databases[0];
+
+  test('puts the separator before a trailing line comment, not inside it', () => {
+    const r = setDatabaseId(withLast('      "database_name": "acme" // production database'), id);
+    expect(r.source).toContain('"database_name": "acme", // production database\n');
+    expect(d1(r.source)).toEqual({ binding: 'DB', database_name: 'acme', database_id: id });
+  });
+  test('keeps an existing comma before a trailing comment', () => {
+    const r = setDatabaseId(withLast('      "database_name": "acme", // production'), id);
+    expect(r.source).toContain('"database_name": "acme", // production\n');
+    expect(d1(r.source)).toEqual({ binding: 'DB', database_name: 'acme', database_id: id });
+  });
+  test('looks past a comment on its own line after the last member', () => {
+    const r = setDatabaseId(
+      withLast('      "database_name": "acme"\n      // the shared database'),
+      id,
+    );
+    expect(r.source).toContain('"database_name": "acme",\n      // the shared database');
+    expect(d1(r.source)).toEqual({ binding: 'DB', database_name: 'acme', database_id: id });
+  });
+  test('does not mistake a // inside a string for a comment', () => {
+    const r = setDatabaseId(withLast('      "migrations_dir": "https://x.example/m"'), id);
+    expect(d1(r.source)).toEqual({
+      binding: 'DB',
+      migrations_dir: 'https://x.example/m',
+      database_id: id,
+    });
   });
 });
 

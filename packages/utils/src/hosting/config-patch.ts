@@ -7,7 +7,14 @@
  * a JSON round-trip would delete.
  */
 
-/** Set `site.environments[env].defaultUrl`, leaving everything else exactly as it was. */
+/**
+ * Set `site.environments[env].defaultUrl`, leaving everything else exactly as it was.
+ *
+ * An environment with no `url` yet gets `defaultUrl` as its `url` too, because the schema requires
+ * one: without it a config with `environments: {}` came out of `setup hosting` invalid. `url` is
+ * the target domain, and until there is one the site is served where it already is (the same
+ * fallback `patchStageEnvironment` uses).
+ */
 export function patchDefaultUrl(
   raw: Record<string, unknown>,
   defaultUrl: string,
@@ -15,11 +22,12 @@ export function patchDefaultUrl(
 ): Record<string, unknown> {
   const site = (raw['site'] ?? {}) as Record<string, unknown>;
   const environments = (site['environments'] ?? {}) as Record<string, Record<string, unknown>>;
+  const { url, ...rest } = environments[env] ?? {};
   return {
     ...raw,
     site: {
       ...site,
-      environments: { ...environments, [env]: { ...environments[env], defaultUrl } },
+      environments: { ...environments, [env]: { url: url || defaultUrl, ...rest, defaultUrl } },
     },
   };
 }
@@ -42,12 +50,48 @@ export function setDatabaseId(
   if (new RegExp(`"database_id"\\s*:\\s*"${id}"`).test(body)) return { source, changed: false };
   const withoutOld = body.replace(/\s*"database_id"\s*:\s*"[^"]*",?/, '');
   const indent = /\n([ \t]+)"binding"/.exec(withoutOld)?.[1] ?? '    ';
-  const trimmed = withoutOld.replace(/,?\s*$/, '');
-  const next = `${trimmed},\n${indent}"database_id": "${id}",${block[2]}`;
+  const next = `${withSeparator(withoutOld)}\n${indent}"database_id": "${id}",${block[2]}`;
   return {
     source: source.slice(0, block.index) + next + source.slice(block.index + block[0].length),
     changed: true,
   };
+}
+
+/**
+ * Split one JSONC line into its code and a trailing line or block comment. Walks the line so a
+ * `//` inside a string (a URL) is not taken for a comment.
+ */
+function splitComment(line: string): [code: string, comment: string] {
+  let inString = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === '/' && (line[i + 1] === '/' || line[i + 1] === '*'))
+      return [line.slice(0, i), line.slice(i)];
+  }
+  return [line, ''];
+}
+
+/**
+ * The members of a JSONC object body with a comma after the last one, ready for one more member.
+ * The comma goes after the last VALUE, before any comment on its line: appended to the end, it
+ * would land inside `"database_name": "acme" // production` and the next member would follow with
+ * no separator, which no JSONC parser accepts. Comment-only lines after the last member stay put.
+ */
+function withSeparator(body: string): string {
+  const lines = body.replace(/\s+$/, '').split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const [code, comment] = splitComment(lines[i]!);
+    const value = code.replace(/\s+$/, '');
+    if (!value || /^\s*\*/.test(value)) continue; // blank, or inside a block comment
+    const gap = code.slice(value.length);
+    lines[i] = `${value.endsWith(',') ? value : `${value},`}${gap}${comment}`;
+    return lines.join('\n');
+  }
+  return lines.join('\n');
 }
 
 /** Set `site.notifications.email.from`, upgrading the bare-address shorthand to an object. */

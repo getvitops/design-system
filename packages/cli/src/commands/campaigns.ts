@@ -36,6 +36,7 @@ import type { Args } from '../registry/flags.ts';
 import {
   describeOutcomes,
   patchJsonConfig,
+  rawEnvironments,
   siteWorkers,
   writeWorkerSecret,
 } from '../auth/index.ts';
@@ -466,7 +467,7 @@ function connectContext(a: Args): ConnectContext {
     existing,
     provider,
     secrets: CAMPAIGN_SECRETS[provider],
-    workers: siteWorkers(projectName()),
+    workers: siteWorkers(projectName(), rawEnvironments(input)),
     ctx: {
       token: process.env['CLOUDFLARE_API_TOKEN'],
       accountId: process.env['CLOUDFLARE_ACCOUNT_ID'],
