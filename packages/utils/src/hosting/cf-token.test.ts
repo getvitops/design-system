@@ -13,12 +13,19 @@ const groups = [
   'Workers Routes Write',
   'Email Sending Write',
   'Email Sending Read',
+  // Older accounts list the redirect-rules permission under its previous name.
+  'Dynamic URL Redirects Write',
 ].map((name, i) => ({ id: `g${i}`, name }));
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 describe('planToken', () => {
+  it('grants the redirect-rules permission under whichever name the account lists', () => {
+    const p = planToken('session', { accountId: 'acc', zoneIds: 'all', groups });
+    expect(p.granted).toContain('Dynamic URL Redirects Write');
+  });
+
   it('session token: account policy plus an all-zones policy', () => {
     const p = planToken('session', { accountId: 'acc', zoneIds: 'all', groups });
     expect(p.missing).toEqual([]);

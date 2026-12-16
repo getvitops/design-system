@@ -246,7 +246,7 @@ Locales the site is published in, keyed by BCP 47 tag (e.g. "en", "fr").
 
 Canonical domain + redirecting aliases.
 
-- `canonical` (string, required) — The canonical origin used for absolute URLs and SEO.
+- `canonical` (string, required) — The canonical origin used for absolute URLs, `<link rel="canonical">` and SEO, and the primary hostname: `https://example.com` (the apex, the default) or `https://www.example.com`. Once the site is live on it, `vitops domain setup` adds a Cloudflare Redirect Rule so the other one and plain HTTP answer 301 to it. Changing it on a live site can dip search rankings while Google moves its signals; the command warns when it does.
 - `aliases` (array) — Alias domains and how they redirect to the canonical one.
   - `[items]` (object)
     - `domain` (string, required)

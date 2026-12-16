@@ -402,6 +402,20 @@
               </span>
             </label>
             <label class="custom-check">
+              <input type="checkbox" data-sop="domain.cutover.redirects" />
+              <span class="custom-check__box"
+                ><span class="custom-check__indicator custom-check__indicator--check"></span
+              ></span>
+              <span>
+                Run <code>vp exec vitops domain setup</code> to add the canonical redirect: the
+                <code>www</code> or apex twin and plain HTTP answer 301 to
+                <code>site.domains.canonical</code> (<code>https://example.com</code> by default;
+                write <code>https://www.example.com</code> to make <code>www</code> primary). If it
+                warns that the canonical host changes, the old site used the other one: keep it
+                unless the client accepts a temporary dip in search rankings.
+              </span>
+            </label>
+            <label class="custom-check">
               <input type="checkbox" data-sop="domain.cutover.notify" />
               <span class="custom-check__box"
                 ><span class="custom-check__indicator custom-check__indicator--check"></span

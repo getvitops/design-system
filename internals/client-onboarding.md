@@ -88,6 +88,31 @@ reviewed, and lists the zone's `A`/`AAAA`/`CNAME` records at the target hostname
 so the person doing the cutover knows which to delete and which (`MX`, `TXT`) to leave. That is
 read-only, and a zone that is not in the account yet is `deferred`, not an error.
 
+**After cutover, `vitops domain setup` owns one Cloudflare Redirect Rule: the canonical host.**
+`site.domains.canonical` is the primary hostname: `https://example.com` (apex, the default) or
+`https://www.example.com`. The rule (`ref: vitops_canonical_host`, phase
+`http_request_dynamic_redirect`) sends the `www`/apex twin on either scheme, and the canonical host
+over plain HTTP, to `https://<canonical>` with a 301, keeping path and query, so the redirects and
+`<link rel=canonical>` name the same origin. Decisions, all in `hosting/canonical.ts` (pure) and
+`hosting/redirect-rules.ts` (the calls):
+
+- **A Redirect Rule, never a Page Rule** (deprecated by Cloudflare). The phase's rules share one
+  ruleset and a `PUT` replaces all of them, deleting redirects a person made in the dashboard, so
+  the executor only creates the ruleset when the zone has none, adds its rule, or patches it by id.
+  It never deletes, and it warns when another rule names the same hosts.
+- **Applied only once the site is live there** (`routes` names the canonical host and
+  `onDomain` is true). Before that the old site answers at the apex, and an old apex→www redirect
+  plus our www→apex would loop.
+- **A redirect needs proxied traffic.** A twin with no address records gets a proxied
+  `AAAA 100::` placeholder; one with DNS-only records is `blocked` and never edited.
+- **Changing the canonical host warns, it does not refuse.** The previous host is read from our own
+  rule's target, or, before the first run, from probing both hosts (which one redirects to the
+  other, or what the home page's `<link rel=canonical>` names). A change is legitimate (a rebrand),
+  but rankings can dip for weeks while Google moves its signals, so the person sees it first.
+- **Plain HTTP is handled by the same rule**, not the zone's Always Use HTTPS setting, so the whole
+  policy lives in one place a person can read in the dashboard. HSTS is already sent by the
+  templates' `public/_headers`.
+
 **`vitops domain setup` never performs the cutover itself** — it only plans and checks. Setting
 `routes[].custom_domain: true` in `wrangler.jsonc` makes Cloudflare create/overwrite the zone's DNS
 record on the next deploy, which is the instant an existing live site at that domain goes dark.

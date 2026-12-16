@@ -222,7 +222,14 @@ also mints the CI token and stores it as CLOUDFLARE_API_TOKEN. A dev-main projec
 database gets a copy of production; an existing one is never overwritten here.`,
   domain: `Plans and checks the consistency between wrangler.jsonc's workers.dev/custom-domain state and
 vitops.json's environments/domains/robots. It NEVER edits wrangler.jsonc or deploys: cutover
-overwrites the zone's DNS record and can take a live site down, so that step is manual, on purpose.`,
+overwrites the zone's DNS record and can take a live site down, so that step is manual, on purpose.
+Once the site is live on site.domains.canonical, it adds one Cloudflare Redirect Rule: the www/apex
+counterpart (either scheme) and plain HTTP answer 301 to https://<canonical host>, path and query
+kept. Write https://example.com (apex, the default) or https://www.example.com to choose. It warns
+when that changes the host search engines know as canonical, since rankings can dip while Google
+moves its signals. It only adds or patches its own rule (ref vitops_canonical_host), never replaces
+the ruleset, and only creates a proxied AAAA 100:: placeholder for a counterpart with no records.
+Needs Zone > Single Redirect > Edit and DNS Write.`,
   turnstile: `Creates a managed Turnstile widget for every hostname the site will use (the production domain,
 stage.<domain>, both workers.dev hostnames) unless one covers them, and writes the PUBLIC site key to
 site.security.turnstile.siteKey. Hostnames are only ever added. The SECRET is written as the
@@ -916,7 +923,8 @@ const commands: Command[] = [
   },
   {
     path: ['domain', 'setup'],
-    summary: 'Plan the workers.dev-to-custom-domain cutover (never performs it)',
+    summary:
+      'Plan the custom-domain cutover (never performs it); redirect www/apex and HTTP to the canonical host',
     area: 'onboarding',
     audience: 'human',
     flags: {
@@ -927,11 +935,11 @@ const commands: Command[] = [
     notes: NOTES.domain,
     aliases: [{ path: ['setup', 'domain'], removeIn: V10 }],
     setupStep: { order: 90, name: 'domain' },
-    run: cmdSetupDomain,
+    run: cf(cmdSetupDomain),
   },
   {
     path: ['domain', 'check'],
-    summary: 'Exit 1 if the domain state is inconsistent',
+    summary: 'Exit 1 if the domain state is inconsistent or the canonical redirect is missing',
     area: 'onboarding',
     audience: 'human',
     flags: { ...SITE },
