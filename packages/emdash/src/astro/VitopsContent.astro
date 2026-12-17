@@ -1,7 +1,9 @@
 ---
 /**
  * Renders a `portableText` field, turning each `vitops_band` marker into a full section that
- * holds the blocks after it. Use it where a page would use `<PortableText value={…} />`:
+ * holds the blocks after it, and each run of tab markers into tabs whose panels hold the blocks
+ * after each `vitops_tab` (`blocks/tab-run.ts`; the section body does the same inside a band).
+ * Use it where a page would use `<PortableText value={…} />`:
  *
  *     <VitopsContent value={page.data.content} />
  *
@@ -9,10 +11,9 @@
  * reading column: `.longform` sizes the editor's own headings for a body rather than a page and
  * gives their lists markers (core `patterns/longform.css`).
  * A run of blocks between (or before) bands gets that column here because `<main>` is a plain
- * landmark, not a layout: a band owns its width, so nothing above it may constrain it. Imported
- * lazily for the same cycle `Section.astro` explains.
+ * landmark, not a layout: a band owns its width, so nothing above it may constrain it.
  */
-const { PortableText } = await import('emdash/ui');
+import TabbedBlocks from './blocks/TabbedBlocks.astro';
 import Section from './blocks/Section.astro';
 import { bandToSection, groupBands } from './blocks/band.ts';
 
@@ -36,7 +37,7 @@ const groups = groupBands(value);
     <Section node={bandToSection(group.band, group.body)} components={components} />
   ) : (
     <div class:list={['centered rhythm', longform && 'longform']}>
-      <PortableText value={group.blocks as never} components={components as never} />
+      <TabbedBlocks value={group.blocks} components={components} />
     </div>
   ),
 )}

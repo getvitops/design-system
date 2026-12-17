@@ -1305,6 +1305,73 @@ describe('vitops_band', () => {
   }, 60_000);
 });
 
+describe('tab markers', () => {
+  const text = (key: string, t: string) => ({
+    _type: 'block',
+    _key: key,
+    style: 'normal',
+    children: [{ _type: 'span', _key: `${key}s`, text: t }],
+  });
+  const value = [
+    text('a', 'Before'),
+    {
+      _type: 'vitops_tabsStart',
+      _key: 's',
+      label: 'Plans',
+      level: '4',
+      variant: 'segmented',
+      anchor: 'plans',
+    },
+    { _type: 'vitops_tab', _key: 't1', label: 'Monthly' },
+    text('b', 'Billed monthly'),
+    { _type: 'vitops_logos', _key: 'l', logos: [{ src: '/a.svg', alt: 'Acme' }] },
+    { _type: 'vitops_tab', _key: 't2', label: 'Yearly', anchor: 'yearly' },
+    text('c', 'Billed yearly'),
+    { _type: 'vitops_tabsEnd', _key: 'e' },
+    text('d', 'After'),
+  ];
+
+  it('groups into one <wc-tabs> whose panels hold the blocks after each tab', async () => {
+    const { default: Content } = await import('../VitopsContent.astro');
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(Content as unknown as Component, {
+      props: { value },
+    });
+    const tabs = /<wc-tabs[\s\S]*<\/wc-tabs>/.exec(html)![0];
+    // The start marker's options and anchor go on the element.
+    expect(tabs).toMatch(/<wc-tabs[^>]*class="[^"]*\btabs--segmented\b/);
+    expect(tabs).toMatch(/<wc-tabs[^>]*id="plans"/);
+    expect(tabs).toMatch(/<wc-tabs[^>]*label="Plans"/);
+    // One headed section per tab, holding what followed it, a nested block included.
+    const sections = [...tabs.matchAll(/<section[\s\S]*?<\/section>/g)].map((m) => m[0]);
+    expect(sections).toHaveLength(2);
+    expect(sections[0]).toContain('<h4>Monthly</h4>');
+    expect(sections[0]).toContain('Billed monthly');
+    expect(sections[0]).toContain('Acme');
+    expect(sections[1]).toMatch(/<section[^>]*id="yearly"/);
+    expect(sections[1]).toContain('Billed yearly');
+    // Content around the set stays outside it, in order.
+    expect(html.indexOf('Before')).toBeLessThan(html.indexOf('<wc-tabs'));
+    expect(html.indexOf('After')).toBeGreaterThan(html.indexOf('</wc-tabs>'));
+  }, 60_000);
+
+  it('groups them in a section body too', async () => {
+    const { default: Section } = await import('./Section.astro');
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(Section as unknown as Component, {
+      props: { value: { heading: 'Pricing', level: '2', body: value } },
+    });
+    expect(html).toContain('<wc-tabs');
+    expect([...html.matchAll(/<h4>/g)]).toHaveLength(2);
+  }, 60_000);
+
+  it('degrades to a heading when nothing groups them', async () => {
+    const { default: TabMarker } = await import('./TabMarker.astro');
+    expect(await render(TabMarker, { label: 'Monthly' })).toContain('<h3>Monthly</h3>');
+    expect((await render(TabMarker, { label: '' })).trim()).toBe('');
+  });
+});
+
 describe('<VitopsContent components>', () => {
   it('reaches blocks outside a band and blocks inside one', async () => {
     const { default: Content } = await import('../VitopsContent.astro');

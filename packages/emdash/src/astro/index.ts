@@ -54,6 +54,8 @@ import Stats from './blocks/Stats.astro';
 import Steps from './blocks/Steps.astro';
 import Testimonial from './blocks/Testimonial.astro';
 import Tabs from './blocks/Tabs.astro';
+import TabMarker from './blocks/TabMarker.astro';
+import TabsBoundary from './blocks/TabsBoundary.astro';
 import Tree from './blocks/Tree.astro';
 
 export const blockComponents = {
@@ -74,6 +76,9 @@ export const blockComponents = {
   vitops_cards: Cards,
   vitops_accordion: Accordion,
   vitops_tabs: Tabs,
+  vitops_tabsStart: TabsBoundary,
+  vitops_tab: TabMarker,
+  vitops_tabsEnd: TabsBoundary,
   vitops_testimonial: Testimonial,
   vitops_tree: Tree,
   vitops_hero: Hero,

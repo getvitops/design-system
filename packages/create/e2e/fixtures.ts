@@ -123,6 +123,17 @@ export const FIXTURES: Record<string, BlockFixture> = {
       { label: 'Process', body: 'Quote, schedule, build, walk-through.' },
     ],
   },
+  // The tab markers sit together, so on the /blocks page they form one set: the start, then a tab
+  // whose panel holds what follows it (the heading the page puts before the next fixture), then the
+  // end. Grouped server-side by <VitopsContent> (see emdash's `tab-run.ts`).
+  vitops_tabsStart: {
+    label: 'Roofing options',
+    level: '3',
+    orientation: 'horizontal',
+    variant: 'segmented',
+  },
+  vitops_tab: { label: 'Shingles' },
+  vitops_tabsEnd: {},
   vitops_accordion: {
     exclusive: true,
     items: [

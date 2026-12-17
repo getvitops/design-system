@@ -1,0 +1,14 @@
+---
+/**
+ * `vitops_tab` on its own, where nothing grouped the markers (a bare `<PortableText>` rather than
+ * `<VitopsContent>` or a section body): just its label as an `h3`, so the content after it still
+ * reads under a heading. See `tab-run.ts`; `TabsRun` is what builds the tabs.
+ */
+import { rootAttrs } from './attrs.ts';
+import { resolveBlockValue, text } from './value.ts';
+
+const value = resolveBlockValue<Record<string, unknown>>(Astro.props);
+const label = text(value.label);
+---
+
+{label && <h3 {...rootAttrs(value)}>{label}</h3>}
