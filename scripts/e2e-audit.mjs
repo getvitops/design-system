@@ -174,6 +174,8 @@ try {
       'audit',
       '--url',
       server.url,
+      // `astro preview` sends everything uncompressed; production is compressed at the edge.
+      '--compress',
       '--dir',
       site,
       '--no-defaults',

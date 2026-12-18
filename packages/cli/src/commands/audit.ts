@@ -22,8 +22,10 @@ import {
   reportFiles,
   runAudit,
   runCommand,
+  startCompressingProxy,
   startPreview,
   type AuditBudgets,
+  type CompressingProxy,
   type AuditTarget,
   type FormFactor,
 } from '@getvitops/utils/audit';
@@ -115,11 +117,16 @@ export async function cmdAudit(args: Args): Promise<void> {
     fail(`audit: ${msg(err)}`);
   }
 
+  const runs = num('runs', args.opt('runs'), 3);
   let server: Awaited<ReturnType<typeof startPreview>> | undefined;
+  let proxy: CompressingProxy | undefined;
   let baseUrl = args.opt('url');
   // `fail` and an uncaught throw skip `finally`, and Ctrl+C skips it too: stop the detached
   // preview on every way out, or the next run aborts with "port already in use".
-  const stopServer = () => server?.stop();
+  const stopServer = () => {
+    void proxy?.stop();
+    server?.stop();
+  };
   const onSignal = (signal: NodeJS.Signals) => {
     stopServer();
     process.exit(signal === 'SIGINT' ? 130 : 143);
@@ -133,6 +140,14 @@ export async function cmdAudit(args: Args): Promise<void> {
       console.log(`▸ astro preview on :${port}`);
       server = await startPreview({ cwd: dir, port });
       baseUrl = server.baseUrl;
+    }
+    // `astro preview` never compresses and the edge always does, and Lighthouse prices requests
+    // by transfer size: without this every page paid for ~5x its HTML. A deployed `--url` is
+    // already compressed, so the proxy fronts only the preview, or a local `--url` with --compress.
+    if (server || args.flag('compress')) {
+      proxy = await startCompressingProxy(baseUrl);
+      console.log(`▸ compressing responses as the edge does (${proxy.url} → ${baseUrl})`);
+      baseUrl = proxy.url;
     }
     // Planned once the server is up: the built sitemap is the page list when there is one.
     const sitemapPaths = await fetchSitemapPaths(baseUrl);
@@ -156,6 +171,7 @@ export async function cmdAudit(args: Args): Promise<void> {
       paths,
       budgets,
       formFactor,
+      runs,
       ...(target ? { axeTags: axeTagsFor(target) } : {}),
       ...(target?.contrastToggle ? { contrastToggle: true } : {}),
       onProgress: (m) => console.log(`  ${m}`),
@@ -199,9 +215,9 @@ export async function cmdAudit(args: Args): Promise<void> {
   } catch (err) {
     // `fail` exits the process, which skips `finally` — stop the server first or the
     // detached preview outlives the run.
-    server?.stop();
+    stopServer();
     fail(`audit: ${msg(err)}`);
   } finally {
-    server?.stop();
+    stopServer();
   }
 }

@@ -154,7 +154,9 @@ reproducible across versions. Use --force when you mean to re-encode.`,
   audit: `Needs the optional packages: vp add -D playwright @axe-core/playwright lighthouse && vp exec
 playwright install chromium. The page list is the built sitemap plus links in the seed's menus; only
 when neither exists are / /privacy /terms /cookies /contact guessed. A pass means no automated axe
-violations and the budgets held: it is NOT AODA certification; report.md lists the manual checks.`,
+violations and the budgets held: it is NOT AODA certification; report.md lists the manual checks.
+Each page gets three Lighthouse runs and keeps the median of each metric (--runs). The preview this
+starts is compressed as the Cloudflare edge would compress it, since astro preview never is.`,
   report: `The issue tracker is public. Without --submit this files nothing: it prints the redacted
 draft and a prefilled new-issue URL. Redaction is a net, not a guarantee.`,
   searchSetup: `For each domain: ensures the apex verification TXT in Cloudflare, verifies ownership (DNS_TXT,
@@ -401,6 +403,10 @@ const commands: Command[] = [
       'form-factor': f.oneOf(['mobile', 'desktop'] as const, 'Lighthouse profile', {
         default: 'mobile',
       }),
+      runs: f.string('Lighthouse runs per page, median kept (default: 3)', { value: '<n>' }),
+      compress: f.boolean(
+        'Compress a local --url server as the edge would (always on for the preview this starts)',
+      ),
       warn: f.boolean('Report without failing (exit 0)'),
       record: f.boolean('On a pass, record the test date in the accessibility statement'),
       ...SITE,

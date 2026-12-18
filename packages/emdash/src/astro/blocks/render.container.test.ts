@@ -1282,11 +1282,54 @@ describe('block images (BlockImage)', () => {
     const html = await render(Hero, { ...hero, imageRatio: '16:9' });
     expect(html).toContain('src="/_emdash/api/media/file/a.jpg"');
     expect(html).not.toContain('srcset');
+    // The stated ratio still reserves the box, at the hero's 960px display width.
+    expect(html).toContain('width="960"');
+    expect(html).toContain('height="540"');
   });
 
   it('ignores a ratio it cannot read', async () => {
     const html = await render(Hero, { ...hero, imageRatio: 'wide' });
     expect(html).not.toContain('srcset');
+    expect(html).not.toMatch(/<img[^>]* width=/);
+  });
+});
+
+describe('vitops_imageCompare', () => {
+  const compare = {
+    before: '/_emdash/api/media/file/before.jpg',
+    beforeAlt: 'Before',
+    after: '/_emdash/api/media/file/after.jpg',
+    afterAlt: 'After',
+    ratio: '3:2',
+  };
+  const imgs = (html: string) => html.match(/<img[^>]*>/g) ?? [];
+
+  it('loads both images lazily by default, with the stated ratio reserving their box', async () => {
+    const { default: ImageCompare } = await import('./ImageCompare.astro');
+    const [before, after] = imgs(await render(ImageCompare, compare));
+    for (const img of [before, after]) {
+      expect(img).toContain('loading="lazy"');
+      expect(img).not.toContain('fetchpriority');
+      expect(img).toContain('width="1200"');
+      expect(img).toContain('height="800"');
+    }
+  });
+
+  it('loads both eagerly when it is first on the page, the before image at high priority', async () => {
+    const { default: ImageCompare } = await import('./ImageCompare.astro');
+    const [before, after] = imgs(await render(ImageCompare, { ...compare, priority: 'high' }));
+    expect(before).toContain('slot="before"');
+    expect(before).toContain('loading="eager"');
+    expect(before).toContain('fetchpriority="high"');
+    expect(after).toContain('loading="eager"');
+    expect(after).not.toContain('fetchpriority');
+  });
+
+  it('treats an unknown priority as lazy', async () => {
+    const { default: ImageCompare } = await import('./ImageCompare.astro');
+    for (const img of imgs(await render(ImageCompare, { ...compare, priority: 'urgent' }))) {
+      expect(img).toContain('loading="lazy"');
+    }
   });
 });
 

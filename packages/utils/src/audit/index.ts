@@ -23,6 +23,7 @@ export {
   formatSummary,
   isAuditMenu,
   legalReviewFromHtml,
+  medianMetrics,
   robotsDisagreements,
   robotsMetaNoindex,
   robotsTxtBlocks,
@@ -51,4 +52,6 @@ export {
   startPreview,
 } from './run.ts';
 export type { PreviewServer, RunOptions } from './run.ts';
+export { chooseEncoding, startCompressingProxy } from './compress.ts';
+export type { CompressingProxy } from './compress.ts';
 export type * from './types.ts';

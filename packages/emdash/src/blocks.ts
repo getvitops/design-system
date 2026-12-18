@@ -292,6 +292,16 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       },
       { type: 'text_input', action_id: 'afterAlt', label: 'After alt text' },
       { type: 'text_input', action_id: 'afterLabel', label: 'After label (default: After)' },
+      {
+        type: 'select',
+        action_id: 'priority',
+        label: 'Loading',
+        initial_value: 'lazy',
+        options: [
+          { label: 'Lazy (further down the page)', value: 'lazy' },
+          { label: 'First (visible without scrolling)', value: 'high' },
+        ],
+      },
     ],
   },
   {
