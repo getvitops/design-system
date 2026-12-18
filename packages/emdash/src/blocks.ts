@@ -1679,7 +1679,25 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         action_id: 'successMessage',
         label: 'Message after sending (default: Thanks. Your message has been sent.)',
       },
-      { type: 'text_input', action_id: 'errorMessage', label: 'Message if sending fails' },
+      {
+        type: 'text_input',
+        action_id: 'errorMessage',
+        label: 'Message if sending fails ([text](url) for a link, **text** for bold)',
+      },
+      {
+        type: 'combobox',
+        action_id: 'successIcon',
+        label: 'Icon before the message after sending',
+        placeholder: 'None',
+        options: SEMANTIC_ICON_OPTIONS,
+      },
+      {
+        type: 'combobox',
+        action_id: 'errorIcon',
+        label: 'Icon before the message if sending fails',
+        placeholder: 'None',
+        options: SEMANTIC_ICON_OPTIONS,
+      },
       {
         type: 'text_input',
         action_id: 'noJsMessage',
@@ -1974,6 +1992,33 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
         action_id: 'form',
         label: "Show the site's contact form under the text",
         initial_value: false,
+      },
+      // The form's own text. Its two result messages show beside the button, outside the dialog:
+      // a no-JS submit reloads the page with the dialog closed.
+      { type: 'text_input', action_id: 'submitLabel', label: 'Form button text (default: Send)' },
+      {
+        type: 'text_input',
+        action_id: 'successMessage',
+        label: 'Message after sending (default: Thanks. Your message has been sent.)',
+      },
+      {
+        type: 'text_input',
+        action_id: 'errorMessage',
+        label: 'Message if sending fails ([text](url) for a link, **text** for bold)',
+      },
+      {
+        type: 'combobox',
+        action_id: 'successIcon',
+        label: 'Icon before the message after sending',
+        placeholder: 'None',
+        options: SEMANTIC_ICON_OPTIONS,
+      },
+      {
+        type: 'combobox',
+        action_id: 'errorIcon',
+        label: 'Icon before the message if sending fails',
+        placeholder: 'None',
+        options: SEMANTIC_ICON_OPTIONS,
       },
     ],
   },

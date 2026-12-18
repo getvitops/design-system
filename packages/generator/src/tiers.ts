@@ -713,7 +713,7 @@ export const TIERS: Record<string, TierEntry> = {
     ),
     astro: a('Dialog', 'css'),
     emdash: ['vitops_dialog'],
-    use: '`<Dialog id title trigger={{ label }}>…</Dialog>` — a trigger and a native `<dialog class="dialog">` with `.dialog__header` (title + close), `.dialog__body` and an optional `footer` slot. No JS: the trigger is `command="show-modal" commandfor`, the close button `command="close"`, and `closedby="any"` adds backdrop dismiss. "A form in a modal" is `<ContactForm>` in the body; in EmDash, the `vitops_dialog` block with its form switch on. Hand-written in an HTML block: the same markup, which the sanitizer keeps (`command`, `commandfor`, `closedby`).',
+    use: '`<Dialog id title trigger={{ label }}>…</Dialog>` — a trigger and a native `<dialog class="dialog">` with `.dialog__header` (title + close), `.dialog__body` and an optional `footer` slot. No JS: the trigger is `command="show-modal" commandfor`, the close button `command="close"`, and `closedby="any"` adds backdrop dismiss. "A form in a modal" is `<ContactForm notices={false}>` in the body plus `<FormNotices idPrefix>` after the dialog (a no-JS submit reloads with the dialog closed, so its result notice must sit outside it); in EmDash, the `vitops_dialog` block with its form switch on. Hand-written in an HTML block: the same markup, which the sanitizer keeps (`command`, `commandfor`, `closedby`).',
   },
   dropdown: {
     emdashExempt: `${EXEMPT.part}: \`vitops_splitLink\`, or the nav block`,
@@ -995,7 +995,7 @@ export const TIERS: Record<string, TierEntry> = {
   },
   forms: {
     css: c(['form-group', 'input-group', 'fieldset', 'custom-check'], 'patterns/forms.css', true),
-    astro: a('ContactForm', 'css'),
+    astro: [...a('ContactForm', 'css'), ...a('FormNotices', 'css')],
     emdash: ['vitops_form'],
     use: 'Wrap text controls in `.form-group` or `.input-group` — a bare `<input>` gets browser defaults. For a contact or enquiry form use `<ContactForm />` (name, email, phone, message, or `fields={[{ label, type, required }]}`): a real `<form method="post">` to `createConversionRoute()` with the honeypot and, when `site.security.turnstile.siteKey` is set, Turnstile. Do not hand-write that form: the route drops a field named `phone` (it is the tel-click payload) and treats `website`/`honeypot` as bot traps, and `<ContactForm>` submits a phone as `tel`. In EmDash, `vitops_form` is the same form with editor-defined fields.',
   },

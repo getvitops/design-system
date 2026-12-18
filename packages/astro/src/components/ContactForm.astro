@@ -32,7 +32,10 @@
  * `_form` field. The page is usually prerendered and cannot know which happened, so both messages
  * are always in the markup and `.form-notice--target:not(:target)` hides whichever the URL
  * fragment does not name. They carry `tabindex="-1"` so following the fragment moves focus to the
- * message. They sit AFTER the `<form>`: `.rhythm` spaces siblings by position and counts a
+ * message. Messages take `[label](url)` links and `**bold**`, and `successIcon` / `errorIcon` add a
+ * decorative icon (`<FormNotices>`). In a `<dialog>`, pass `notices={false}` and render
+ * `<FormNotices idPrefix>` outside it: the page comes back with the dialog closed, and without
+ * JavaScript nothing reopens it. They sit AFTER the `<form>`: `.rhythm` spaces siblings by position and counts a
  * `display: none` one, so notices ahead of the form left it a blank margin at the top of every
  * form card.
  *
@@ -68,6 +71,7 @@
 import type { HTMLAttributes } from 'astro/types';
 import head from 'virtual:getvitops/head';
 import { pageLocale, ui, type UiKey } from '../ui-strings.ts';
+import FormNotices from './FormNotices.astro';
 import {
   CONSENT_VALUE,
   DEFAULT_CHECKBOX_LABEL,
@@ -110,6 +114,17 @@ export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
   /** Inline `style` for the notices, for a wrapper that tones them with custom properties. */
   successStyle?: string;
   errorStyle?: string;
+  /** A semantic icon name shown before the success / error message (`<FormNotices>`). */
+  successIcon?: string;
+  errorIcon?: string;
+  /** Where the integration serves the icon sprite, for those icons. Default `/vitops`. */
+  spriteBase?: string;
+  /**
+   * Render the two result notices after the form (default). `false` leaves them out, for a form
+   * whose spot is not visible after the no-JS reload (inside a `<dialog>`): render
+   * `<FormNotices idPrefix>` with the same prefix where the visitor lands instead.
+   */
+  notices?: boolean;
   /** The `site.campaigns` list key(s) this form subscribes to; see above. Omit for a plain enquiry form. */
   subscribeList?: string;
   /** The opt-in checkbox label, or for `subscribeOnly` the consent statement. */
@@ -142,6 +157,10 @@ const {
   errorClass = 'bg-danger-muted',
   successStyle,
   errorStyle,
+  successIcon,
+  errorIcon,
+  spriteBase,
+  notices = true,
   subscribeList,
   subscribeLabel,
   subscribeOnly,
@@ -426,26 +445,18 @@ const contact = head?.turnstileContact;
     </p>
   </form>
 
-  <div
-    id={`${prefix}-sent`}
-    class:list={['callout', 'form-notice--target', successClass]}
-    style={successStyle}
-    role="status"
-    tabindex="-1"
-  >
-    <div class="callout__body">
-      <p class="callout__text">{successMessage}</p>
-    </div>
-  </div>
-  <div
-    id={`${prefix}-error`}
-    class:list={['callout', 'form-notice--target', errorClass]}
-    style={errorStyle}
-    role="alert"
-    tabindex="-1"
-  >
-    <div class="callout__body">
-      <p class="callout__text">{errorMessage}</p>
-    </div>
-  </div>
+  {notices && (
+    <FormNotices
+      idPrefix={prefix}
+      successMessage={successMessage}
+      errorMessage={errorMessage}
+      successClass={successClass}
+      errorClass={errorClass}
+      successStyle={successStyle}
+      errorStyle={errorStyle}
+      successIcon={successIcon}
+      errorIcon={errorIcon}
+      spriteBase={spriteBase}
+    />
+  )}
 </div>

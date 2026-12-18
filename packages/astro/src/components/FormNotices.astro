@@ -1,0 +1,103 @@
+---
+/**
+ * FormNotices: the two messages a no-JS form post comes back to.
+ *
+ *   <ContactForm idPrefix="quote" notices={false} />   <!-- inside a <dialog> -->
+ *   <FormNotices idPrefix="quote" />                    <!-- outside it, where the visitor lands -->
+ *
+ * The route answers a form post with a 303 to `?sent=1#<prefix>-sent` or `?error=1#<prefix>-error`
+ * (`formReturn()`), and `.form-notice--target:not(:target)` hides whichever the fragment does not
+ * name. Both are always in the markup because the page is usually prerendered and cannot know
+ * which happened. `tabindex="-1"` lets following the fragment move focus to the message.
+ *
+ * `<ContactForm>` renders these itself after its `</form>`. Render them separately only when that
+ * spot is not visible after a reload: a form inside a `<dialog>` comes back with the dialog
+ * closed, and without JavaScript nothing can reopen it, so its notices belong outside the dialog.
+ *
+ * Messages take `[label](url)` links and `**bold**` (`<InlineText>`; an unsafe URL stays its
+ * label). `successIcon` / `errorIcon` put a decorative icon before the text: a semantic name, as
+ * the sprite's `icon-<name>` alias (`spriteBase`, default `/vitops`); anything else is dropped.
+ */
+import { DEFAULT_FORM_ID, safeFormId } from '@getvitops/utils/contact-form';
+import { pageLocale, ui } from '../ui-strings.ts';
+import InlineText from './InlineText.astro';
+
+export interface Props {
+  /** The form's id prefix (`<ContactForm idPrefix>`); the notices are `<prefix>-sent` / `-error`. */
+  idPrefix?: string;
+  successMessage?: string;
+  errorMessage?: string;
+  /** Classes for the notices. Defaults tint them with the success / danger roles. */
+  successClass?: string;
+  errorClass?: string;
+  successStyle?: string;
+  errorStyle?: string;
+  /** A semantic icon name shown before each message. None by default. */
+  successIcon?: string;
+  errorIcon?: string;
+  /** Where the integration serves the icon sprite. Default `/vitops`. */
+  spriteBase?: string;
+}
+
+const locale = pageLocale(Astro);
+const {
+  idPrefix,
+  successMessage = ui(locale, 'formSuccess'),
+  errorMessage = ui(locale, 'formError'),
+  successClass = 'bg-success-muted',
+  errorClass = 'bg-danger-muted',
+  successStyle,
+  errorStyle,
+  successIcon,
+  errorIcon,
+  spriteBase = '/vitops',
+} = Astro.props;
+
+const prefix = safeFormId(idPrefix) ?? DEFAULT_FORM_ID;
+const sprite = `${spriteBase}/icons.svg`;
+const iconName = (v: unknown): string =>
+  typeof v === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(v.trim()) ? v.trim() : '';
+const notices = [
+  {
+    id: `${prefix}-sent`,
+    role: 'status',
+    className: successClass,
+    style: successStyle,
+    text: successMessage,
+    icon: iconName(successIcon),
+  },
+  {
+    id: `${prefix}-error`,
+    role: 'alert',
+    className: errorClass,
+    style: errorStyle,
+    text: errorMessage,
+    icon: iconName(errorIcon),
+  },
+];
+---
+
+{notices.map((n) => (
+  <div
+    id={n.id}
+    class:list={['callout', 'form-notice--target', n.className]}
+    style={n.style}
+    role={n.role}
+    tabindex="-1"
+  >
+    <div class="callout__body">
+      <p class="callout__text">
+        {n.icon && (
+          <>
+            <span class="icon" aria-hidden="true">
+              <svg>
+                <use href={`${sprite}#icon-${n.icon}`} />
+              </svg>
+            </span>{' '}
+          </>
+        )}
+        <InlineText text={n.text} />
+      </p>
+    </div>
+  </div>
+))}

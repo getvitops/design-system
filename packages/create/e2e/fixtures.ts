@@ -362,6 +362,11 @@ export const FIXTURES: Record<string, BlockFixture> = {
     level: '2',
     body: 'Tell us about the job and we will reply within a day.',
     form: true,
+    // Its own text, a link and an icon, shown beside the button after a no-JS submit.
+    submitLabel: 'Request quote',
+    successMessage: 'Got it. **We reply within a day.**',
+    errorMessage: 'It did not send. Email [hello@example.com](mailto:hello@example.com) instead.',
+    errorIcon: 'warning',
     anchor: 'e2e-dialog',
   },
   // The template seed's `pre-footer` area: one content widget, so the page exercises the
