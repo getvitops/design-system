@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  medianMetrics,
   DEFAULT_BUDGETS,
   AXE_TAGS,
   auditedPage,
@@ -458,5 +459,34 @@ describe('robots agreement', () => {
     expect(open).toHaveLength(2);
     expect(open[0]).toContain('robots.txt allows crawling');
     expect(open[1]).toContain('while');
+  });
+});
+
+describe('medianMetrics', () => {
+  it('takes the median of each metric separately', () => {
+    const m = medianMetrics([
+      { lcpMs: 2200, cls: 0.001, tbtMs: 0, scores: { performance: 97, seo: 100 } },
+      { lcpMs: 3840, cls: 0.087, tbtMs: 10, scores: { performance: 85, seo: 100 } },
+      { lcpMs: 2195, cls: 0.001, tbtMs: 5, scores: { performance: 97, seo: 100 } },
+    ]);
+    expect(m).toEqual({
+      lcpMs: 2200,
+      cls: 0.001,
+      tbtMs: 5,
+      scores: { performance: 97, seo: 100, bestPractices: undefined },
+    });
+  });
+
+  it('averages the middle two of an even count, and skips a run that lacks a metric', () => {
+    const m = medianMetrics([
+      { lcpMs: 2000, scores: {} },
+      { lcpMs: 3000, scores: {} },
+      { scores: {} },
+    ]);
+    expect(m.lcpMs).toBe(2500);
+  });
+
+  it('leaves a metric undefined when no run has it, so the page still fails', () => {
+    expect(medianMetrics([{ scores: {} }, { scores: {} }]).lcpMs).toBeUndefined();
   });
 });

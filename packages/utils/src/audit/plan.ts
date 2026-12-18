@@ -453,6 +453,36 @@ export function duplicateIds(html: string): string[] {
   return [...dup].sort();
 }
 
+/**
+ * One page's metrics from several Lighthouse runs: the median of each, taken separately.
+ *
+ * Lighthouse's simulated throttling is not deterministic. A page whose LCP candidate depends on
+ * which of two near-identical images paints first came out at 2.2 s on one run and 3.8 s on the
+ * next, so a single sample passed or failed the budget by chance. The median of an odd number of
+ * runs is a real run's value per metric and ignores one outlier in three. A metric missing from a
+ * run is left out of that metric's median; missing from every run, it stays `undefined`, which
+ * fails the page as before.
+ */
+export function medianMetrics(runs: PageMetrics[]): PageMetrics {
+  const median = (values: Array<number | undefined>): number | undefined => {
+    const known = values.filter((v): v is number => typeof v === 'number').sort((a, b) => a - b);
+    if (!known.length) return undefined;
+    const mid = Math.floor(known.length / 2);
+    return known.length % 2 ? known[mid] : (known[mid - 1]! + known[mid]!) / 2;
+  };
+  const pick = <T>(get: (m: PageMetrics) => T) => runs.map(get);
+  return {
+    lcpMs: median(pick((m) => m.lcpMs)),
+    cls: median(pick((m) => m.cls)),
+    tbtMs: median(pick((m) => m.tbtMs)),
+    scores: {
+      performance: median(pick((m) => m.scores.performance)),
+      seo: median(pick((m) => m.scores.seo)),
+      bestPractices: median(pick((m) => m.scores.bestPractices)),
+    },
+  };
+}
+
 export function auditedPage(
   path: string,
   url: string,

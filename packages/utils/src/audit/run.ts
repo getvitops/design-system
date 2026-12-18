@@ -20,6 +20,7 @@ import { createServer } from 'node:net';
 import {
   AXE_TAGS,
   auditedPage,
+  medianMetrics,
   classifyStatus,
   duplicateIds,
   isSitemapIndex,
@@ -256,6 +257,11 @@ export interface RunOptions {
    * conforming via the toggle instead of failing. See `resolveContrastToggle`.
    */
   contrastToggle?: boolean;
+  /**
+   * Lighthouse runs per page; the report keeps the median of each metric (`medianMetrics`).
+   * Default 3: one simulated run is noisy enough to pass or fail a budget by chance.
+   */
+  runs?: number;
   onProgress?: (message: string) => void;
 }
 
@@ -373,7 +379,8 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
         await context.close();
       }
 
-      log(`${path}: lighthouse`);
+      const runs = Math.max(1, Math.floor(opts.runs ?? 3));
+      log(runs > 1 ? `${path}: lighthouse (${runs} runs, median)` : `${path}: lighthouse`);
       const flags: Record<string, unknown> = {
         port: debugPort,
         output: 'json',
@@ -400,8 +407,12 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
             }
           : {}),
       };
-      const run = await lh.default(url, flags);
-      const metrics: PageMetrics = run ? toMetrics(run) : { scores: {} };
+      const samples: PageMetrics[] = [];
+      for (let i = 0; i < runs; i++) {
+        const run = await lh.default(url, flags);
+        samples.push(run ? toMetrics(run) : { scores: {} });
+      }
+      const metrics: PageMetrics = medianMetrics(samples);
       results.push(
         auditedPage(
           path,
