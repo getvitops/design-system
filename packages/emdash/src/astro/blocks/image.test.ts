@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   absoluteMediaUrl,
   parseRatio,
+  ratioBox,
   resolveImageOrigin,
   srcsetWidths,
   transformBlockImage,
@@ -27,6 +28,13 @@ describe('parseRatio', () => {
       expect(parseRatio(input)).toBeUndefined();
     },
   );
+});
+
+describe('ratioBox', () => {
+  it('gives the width and height a ratio reserves at a display width', () => {
+    expect(ratioBox(16 / 9, 960)).toEqual({ width: 960, height: 540 });
+    expect(ratioBox(4 / 5, 1200.4)).toEqual({ width: 1200, height: 1500 });
+  });
 });
 
 describe('srcsetWidths', () => {

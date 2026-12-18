@@ -100,12 +100,22 @@ export function resolveImageOrigin(input: {
   return input.siteUrl ?? input.env ?? input.site ?? input.requestOrigin;
 }
 
+/**
+ * The `width`/`height` a stated ratio gives an image shown at `displayWidth`. Both paths emit it:
+ * the responsive one, and the plain `<img>` it falls back to, so the browser reserves the box
+ * before the file arrives instead of growing the page when it does.
+ */
+export function ratioBox(ratio: number, displayWidth: number): { width: number; height: number } {
+  const width = Math.round(displayWidth);
+  return { width, height: Math.round(width / ratio) };
+}
+
 export type ImageFallbackReason = 'unauthorized-origin' | 'transform-failed' | 'not-absolute';
 
 /**
  * Ask the image service for a responsive AVIF `srcset`. Returns the result, or the reason it fell
  * back to the plain `<img>` so the caller can say so (a silent fallback ships the full-size
- * original with no width or height).
+ * original with no srcset).
  */
 export async function transformBlockImage(input: {
   src: string;
@@ -116,8 +126,7 @@ export async function transformBlockImage(input: {
 }): Promise<{ image: ResponsiveImage } | { reason: ImageFallbackReason }> {
   const absolute = absoluteMediaUrl(input.src, input.origin);
   if (!/^https?:\/\//i.test(absolute)) return { reason: 'not-absolute' };
-  const width = Math.round(input.displayWidth);
-  const height = Math.round(width / input.ratio);
+  const { width, height } = ratioBox(input.ratio, input.displayWidth);
   const sizes = `(min-width: ${width}px) ${width}px, 100vw`;
   try {
     const image = await input.getImage({
@@ -153,7 +162,7 @@ export function warnImageFallback(
   warned.add(key);
   warn(
     `[vitops] block image not transformed (${reason}): ${src} on ${origin ?? 'no origin'}. ` +
-      'It renders as the full-size original with no width or height. Set Astro `site`, or ' +
+      'It renders as the full-size original, with no srcset. Set Astro `site`, or ' +
       'EMDASH_SITE_URL, to the origin the media is served from.',
   );
 }

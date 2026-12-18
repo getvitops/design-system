@@ -43,6 +43,8 @@ export const FIXTURES: Record<string, BlockFixture> = {
     after: IMG.wide,
     afterAlt: 'Wireframe of the lawn after treatment',
     afterLabel: 'After',
+    // It renders in /blocks' first screen, so it is loaded as a client's hero comparison would be.
+    priority: 'high',
   },
   vitops_copyButton: {
     text: 'npm install @getvitops/astro',

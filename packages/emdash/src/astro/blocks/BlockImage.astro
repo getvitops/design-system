@@ -5,7 +5,7 @@
  *
  * **Why a ratio.** A block field stores a URL (EmDash's `media_picker` yields a string), so the
  * file's size is unknown, and without width and height there is no honest `srcset` or reserved
- * box. Probing the file on every render (Astro's `inferSize`) would be an HTTP fetch per image.
+ * box. A stated ratio reserves the box even when the transform falls back to the plain `<img>`. Probing the file on every render (Astro's `inferSize`) would be an HTTP fetch per image.
  * So the size is the editor's to state, and with none stated this renders exactly the `<img>` it
  * always did: existing content is unchanged until someone opts in.
  *
@@ -29,6 +29,7 @@ import { getImage } from 'astro:assets';
 import type { HTMLAttributes } from 'astro/types';
 import {
   parseRatio,
+  ratioBox,
   resolveImageOrigin,
   transformBlockImage,
   warnImageFallback,
@@ -64,6 +65,9 @@ if (ratio) {
   if ('image' in result) responsive = result.image;
   else warnImageFallback(result.reason, src, origin);
 }
+// Without a srcset the stated ratio still reserves the box: a fallback `<img>` with no width or
+// height had no size until the file loaded, then pushed everything below it down.
+const box = !responsive && ratio ? ratioBox(ratio, displayWidth) : undefined;
 ---
 
 {responsive ? (
@@ -79,5 +83,5 @@ if (ratio) {
     decoding="async"
   />
 ) : (
-  <img {...rest} src={src} alt={alt} loading={loading} />
+  <img {...rest} src={src} alt={alt} width={box?.width} height={box?.height} loading={loading} />
 )}
