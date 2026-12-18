@@ -208,6 +208,7 @@ is tooling and opt-in per consumer.
 | `@getvitops/astro/components/Flow.astro` | `flow` | tier-1 markup — no web component |
 | `@getvitops/astro/components/Format.astro` | `format` | the `<wc-format>` tag, fallback inside |
 | `@getvitops/astro/components/ContactForm.astro` | `forms` | tier-1 markup — no web component |
+| `@getvitops/astro/components/FormNotices.astro` | `forms` | tier-1 markup — no web component |
 | `@getvitops/astro/components/Gallery.astro` | `gallery` | the `<wc-gallery>` tag, fallback inside |
 | `@getvitops/astro/components/Icon.astro` | `icon` | tier-1 markup — no web component |
 | `@getvitops/astro/components/LanguageSwitcher.astro` | `language-switcher` | tier-1 markup — no web component |
@@ -295,7 +296,7 @@ from `vitopsBlockTypes()`. Its body accepts every `vitops_*` block below.
 | `vitops_embed` | `embed` | `<Embed />` |
 | `vitops_entries` | `entries` | `<Entries />` |
 | `vitops_flow` | `flow` | `<Flow />` |
-| `vitops_form` | `forms` | `<ContactForm />` |
+| `vitops_form` | `forms` | `<ContactForm />`, `<FormNotices />` |
 | `vitops_gallery` | `gallery` | `<Gallery />` |
 | `vitops_imageCompare` | `image-compare` | tier-1 markup |
 | `vitops_actionLink` | `link` | `<InlineText />`, `<TextBody />` |
