@@ -13,6 +13,9 @@
  *
  * Supported, and nothing else:
  *   block   `#`/`##`/`###` headings, `- ` bullets, `> ` quote, paragraphs
+ *   anchor  a trailing `{#id}` on a heading: the id of that heading in HTML and `ContentNode`
+ *           output, so a form can link to the section. Markdown output drops it
+ *           ({@link stripHeadingIds}); Portable Text has no heading ids and ignores it.
  *   inline  `**strong**`, `` `code` ``, `[text](url)` links
  *
  * Links are the one addition made for a document that points somewhere (the accessibility statement's
@@ -37,7 +40,7 @@ export interface Span {
 }
 
 export type Block =
-  | { kind: 'heading'; level: 1 | 2 | 3; spans: Span[] }
+  | { kind: 'heading'; level: 1 | 2 | 3; spans: Span[]; id?: string }
   | { kind: 'paragraph'; spans: Span[] }
   | { kind: 'list'; items: Span[][] }
   | { kind: 'quote'; spans: Span[] };
@@ -93,6 +96,17 @@ function parseInline(text: string, where: string): Span[] {
 }
 
 /** Markdown (our subset) → blocks. Throws on anything it does not model. */
+/** A heading's trailing `{#id}`: a lowercase letter, then letters, digits and hyphens. */
+const HEADING_ID = /\s*\{#([a-z][a-z0-9-]{0,63})\}\s*$/;
+
+/** Markdown without the `{#id}` heading anchors, for output read by other markdown renderers. */
+export function stripHeadingIds(md: string): string {
+  return md
+    .split('\n')
+    .map((line) => (/^#{1,3}\s/.test(line) ? line.replace(HEADING_ID, '') : line))
+    .join('\n');
+}
+
 export function parseMarkdown(md: string): Block[] {
   const blocks: Block[] = [];
   const lines = md.split('\n');
@@ -118,10 +132,13 @@ export function parseMarkdown(md: string): Block[] {
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     if (heading) {
       flush();
+      const anchor = HEADING_ID.exec(heading[2]!);
+      const title = anchor ? heading[2]!.slice(0, anchor.index) : heading[2]!;
       blocks.push({
         kind: 'heading',
         level: heading[1]!.length as 1 | 2 | 3,
-        spans: parseInline(heading[2]!.trim(), line),
+        spans: parseInline(title.trim(), line),
+        ...(anchor ? { id: anchor[1]! } : {}),
       });
       continue;
     }
@@ -173,7 +190,11 @@ export function toContentNodes(blocks: Block[]): ContentNode[] {
   return blocks.map((b): ContentNode => {
     switch (b.kind) {
       case 'heading':
-        return { tag: `h${b.level}`, children: spanNodes(b.spans) };
+        return {
+          tag: `h${b.level}`,
+          ...(b.id ? { attrs: { id: b.id } } : {}),
+          children: spanNodes(b.spans),
+        };
       case 'paragraph':
         return { tag: 'p', children: spanNodes(b.spans) };
       case 'quote':

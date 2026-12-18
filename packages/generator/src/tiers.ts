@@ -783,8 +783,8 @@ export const TIERS: Record<string, TierEntry> = {
       adds: 'a WAI-ARIA tablist (arrow/Home/End keys, automatic activation, roving tabindex) built from the headings, one panel shown at a time, URL-fragment deep links',
     },
     astro: a('Tabs', 'wc'),
-    emdash: ['vitops_tabs'],
-    use: '`<Tabs items={[{ label, body }]} />`, or `<Tabs>` around your own `<section><h3>…</h3>…</section>` panels. With no JS every panel is readable under its heading. `orientation="vertical"` runs the list down the side; `variant="segmented"` makes it a joined button bar (`.tabs--segmented`, built on `.group` and `.bordered`); `hash` writes the selected panel into the URL; `selected` sets the first tab. Do NOT wrap it in `<wc-tabs>`: it emits its own. By hand: `<wc-tabs class="tabs">` around `<section>`s that each open with a heading.',
+    emdash: ['vitops_tabs', 'vitops_tabsStart', 'vitops_tab', 'vitops_tabsEnd'],
+    use: '`<Tabs items={[{ label, body }]} />`, or `<Tabs>` around your own `<section><h3>…</h3>…</section>` panels. With no JS every panel is readable under its heading. `orientation="vertical"` runs the list down the side; `variant="segmented"` makes it a joined button bar (`.tabs--segmented`, built on `.group` and `.bordered`); `hash` writes the selected panel into the URL; `selected` sets the first tab. Do NOT wrap it in `<wc-tabs>`: it emits its own. By hand: `<wc-tabs class="tabs">` around `<section>`s that each open with a heading. In EmDash, `vitops_tabs` takes text panels; for panels of any blocks use the markers: `vitops_tabsStart` (optional, the set\'s options), a `vitops_tab` before each panel\'s blocks, then `vitops_tabsEnd`, grouped server-side by `<VitopsContent>` and the section body.',
   },
   nav: {
     emdashExempt: `${EXEMPT.part}: the \`vitops_nav\` block`,

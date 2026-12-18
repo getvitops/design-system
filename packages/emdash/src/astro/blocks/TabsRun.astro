@@ -1,0 +1,56 @@
+---
+/**
+ * One set of tabs grouped from markers (`tab-run.ts`): `@getvitops/astro`'s `<Tabs />`, which
+ * emits `<wc-tabs>` itself, with one slot `<section>` per `vitops_tab` marker. Each section opens
+ * with the marker's label as its heading and holds the blocks that followed the marker, rendered
+ * by EmDash's `<PortableText>`, so a panel can hold cards, an image, a form, any block.
+ *
+ * The start marker's options and escape hatches go on `<wc-tabs>` (`rootAttrs(start)`); a tab
+ * marker's go on its own panel, so its `anchor` is the panel's id and `#anchor` selects that tab.
+ * A panel with no anchor gets its id from `<wc-tabs>`, which de-duplicates against the page.
+ * `intro` (blocks between the start marker and the first tab) renders before the tabs.
+ *
+ * Imported lazily for the same cycle `Section.astro` explains.
+ */
+const { PortableText } = await import('emdash/ui');
+import Tabs from '@getvitops/astro/components/Tabs.astro';
+import { rootAttrs } from './attrs.ts';
+import type { Block, TabPanel } from './tab-run.ts';
+import { headingTag, text } from './value.ts';
+
+interface Props {
+  start?: Block;
+  intro?: Block[];
+  panels?: TabPanel[];
+  components?: Record<string, unknown>;
+}
+
+const { start = {}, intro = [], panels = [], components } = Astro.props as Props;
+const level = Number(headingTag(start.level, 3).slice(1)) as 2 | 3 | 4 | 5 | 6;
+const Heading = headingTag(start.level, 3);
+const orientation = start.orientation === 'vertical' ? 'vertical' : 'horizontal';
+const variant = start.variant === 'segmented' ? 'segmented' : 'underline';
+const label = text(start.label) || undefined;
+---
+
+{intro.length > 0 && <PortableText value={intro as never} components={components as never} />}
+{panels.length > 0 && (
+  <Tabs
+    level={level}
+    orientation={orientation}
+    variant={variant}
+    hash={Boolean(start.hash)}
+    label={label}
+    {...rootAttrs(start)}
+  >
+    {panels.map((panel) => {
+      const name = text(panel.tab.label);
+      return (
+        <section {...rootAttrs(panel.tab)}>
+          {name && <Heading>{name}</Heading>}
+          <PortableText value={panel.body as never} components={components as never} />
+        </section>
+      );
+    })}
+  </Tabs>
+)}

@@ -123,6 +123,17 @@ export const FIXTURES: Record<string, BlockFixture> = {
       { label: 'Process', body: 'Quote, schedule, build, walk-through.' },
     ],
   },
+  // The tab markers sit together, so on the /blocks page they form one set: the start, then a tab
+  // whose panel holds what follows it (the heading the page puts before the next fixture), then the
+  // end. Grouped server-side by <VitopsContent> (see emdash's `tab-run.ts`).
+  vitops_tabsStart: {
+    label: 'Roofing options',
+    level: '3',
+    orientation: 'horizontal',
+    variant: 'segmented',
+  },
+  vitops_tab: { label: 'Shingles' },
+  vitops_tabsEnd: {},
   vitops_accordion: {
     exclusive: true,
     items: [
@@ -320,8 +331,9 @@ export const FIXTURES: Record<string, BlockFixture> = {
     sort: 'recent',
     avatars: false,
   },
-  // One form per page (fixed ids), so this is the only form on `/blocks`. The vitops.json has no
-  // Turnstile key, so no widget or third-party request is part of the audited page.
+  // `/blocks` also has the dialog's form (`vitops_dialog.form`); the two take different id
+  // prefixes, so the page has no duplicate id. The vitops.json has no Turnstile key, so no widget
+  // or third-party request is part of the audited page.
   vitops_form: (({ _type: _t, _key: _k, ...fields }) => fields)(SAMPLE_FORM_BLOCK),
   vitops_badges: {
     items: [

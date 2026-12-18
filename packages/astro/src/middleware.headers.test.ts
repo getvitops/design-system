@@ -32,6 +32,16 @@ describe('_headers middleware', () => {
     expect(res.headers.get('Content-Security-Policy-Report-Only')).toContain("default-src 'self'");
   });
 
+  it('keeps a Response.redirect() a redirect: its headers are immutable, so it is copied', async () => {
+    const res = await run(
+      '/api/track',
+      Response.redirect('https://x.test/contact#form-error', 303),
+    );
+    expect(res.status).toBe(303);
+    expect(res.headers.get('Location')).toBe('https://x.test/contact#form-error');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  });
+
   it('leaves the EmDash admin alone', async () => {
     const res = await run('/_emdash/admin');
     expect(res.headers.has('Content-Security-Policy-Report-Only')).toBe(false);

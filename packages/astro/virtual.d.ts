@@ -30,6 +30,17 @@ declare module 'virtual:getvitops/head' {
   // Keep these keys in step with `HeadData` in src/integration.ts — the two are
   // hand-duplicated (an ambient `declare module` in a shipped .d.ts cannot import
   // from src), and `head.test.ts` asserts the key sets match.
+  /**
+   * Mirrors `ConsentRequester` (minus `missing`) in src/consent-requester.ts. Named, like
+   * `HeadTrackingData`, so the drift guard does not read its fields as `HeadData` keys.
+   */
+  interface HeadConsentRequester {
+    names: Record<string, string>;
+    details: Record<string, string>;
+    address: string[];
+    phone: string | null;
+    email: string | null;
+  }
   interface HeadData {
     favicons: boolean;
     faviconLinks: FaviconLink[];
@@ -77,6 +88,10 @@ declare module 'virtual:getvitops/head' {
     // `site.security.turnstile.required` (default true) and the contact details a failed spam check offers.
     turnstileRequired: boolean;
     turnstileContact: { phone: string | null; email: string | null };
+    // Who an email-list opt-in names as asking for consent (SOR/2012-36, s. 4): the organization's
+    // name per site locale, the privacy policy's CASL section per legal language, and the
+    // address/contact printed when there is no privacy policy.
+    consentRequester: HeadConsentRequester | null;
   }
   const data: HeadData;
   export default data;

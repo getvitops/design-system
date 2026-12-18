@@ -27,13 +27,19 @@
  * renamed rather than silently dropped.
  *
  * The no-JS round trip. The route answers a form post with a 303 back to the `_next` hidden field
- * (this page's path, a same-site path only) plus `?sent=1#form-sent` or `?error=1#form-error`. The
- * page is usually prerendered and cannot know which happened, so both messages are always in the
- * markup and `.form-notice--target:not(:target)` hides whichever the URL fragment does not name.
- * They carry `tabindex="-1"` so following the fragment moves focus to the message. They sit AFTER
- * the `<form>`: `.rhythm` spaces siblings by position and counts a `display: none` one, so notices
- * ahead of the form left it a blank margin at the top of every form card. One form per page: the
- * fragment ids are fixed.
+ * (this page's path, a same-site path only) plus `?sent=1#<prefix>-sent` or
+ * `?error=1#<prefix>-error`, built by `formReturn()` (`@getvitops/astro/routes`) from the hidden
+ * `_form` field. The page is usually prerendered and cannot know which happened, so both messages
+ * are always in the markup and `.form-notice--target:not(:target)` hides whichever the URL
+ * fragment does not name. They carry `tabindex="-1"` so following the fragment moves focus to the
+ * message. They sit AFTER the `<form>`: `.rhythm` spaces siblings by position and counts a
+ * `display: none` one, so notices ahead of the form left it a blank margin at the top of every
+ * form card.
+ *
+ * Several forms on one page. Every id a form renders (fields, help text, notices) starts with its
+ * prefix: `idPrefix`, else the root `id`, else `form`. So `<ContactForm id="newsletter" …>` beside
+ * a plain `<ContactForm />` is enough; two forms that both take the default collide. The
+ * `vitops_form` block derives a unique prefix from its anchor or its block key on its own.
  *
  * Spam protection, in layers: a honeypot named per the route's default, the route's own
  * origin/rate/size checks, and Cloudflare Turnstile when `site.security.turnstile.siteKey` exists
@@ -42,13 +48,19 @@
  * interaction with the form; its slotted paragraph is the no-JS explanation. With no site key
  * there is no widget and no third-party reference at all.
  *
- * Email-list opt-in (`site.campaigns`). `subscribeList="waitlist"` adds an unticked "Email me
- * updates" checkbox plus a hidden list key; the route subscribes the visitor only when it is
+ * Email-list opt-in (`site.campaigns`). `subscribeList="waitlist"` adds an unticked "Email me news
+ * and offers" checkbox plus a hidden list key; the route subscribes the visitor only when it is
  * ticked, never on the cookie-consent category. `subscribeOnly` makes it a dedicated signup: no
  * checkbox, the submit button is the opt-in (a hidden consent field), and a visible statement says
  * what the visitor agrees to. `subscribeLabel` is the checkbox label or that statement. The field
  * names default to `site.campaigns`'s (`subscribe`, `list`); an author's own field of the same
  * name is renamed rather than shadowed.
+ *
+ * Under either control a line says who is asking and that consent can be withdrawn, and links to
+ * the privacy policy's CASL section for the mailing address and contact details (or prints them
+ * when there is no privacy policy): what CASL's regulations ask of a request for consent
+ * (SOR/2012-36, s. 4). It comes from the config (`organization`, `site.legal.privacy`) through
+ * `consentRequester`, and it is separate from `subscribeLabel`, so custom wording cannot drop it.
  *
  * Slot: content shown above the notices, such as a heading and an intro. Extra HTML attributes
  * (`id`, `class`, `style`) go on the outer `<div>`.
@@ -60,11 +72,14 @@ import {
   CONSENT_VALUE,
   DEFAULT_CHECKBOX_LABEL,
   DEFAULT_CONTACT_ROWS,
+  DEFAULT_FORM_ID,
   DEFAULT_ONLY_STATEMENT,
+  FORM_ID_FIELD,
   HONEYPOT_NAME,
   resolveFields,
   resolveSubscribe,
   safeAction,
+  safeFormId,
   safeNext,
   subscribeReserved,
 } from '@getvitops/utils/contact-form';
@@ -101,6 +116,12 @@ export interface Props extends Omit<HTMLAttributes<'div'>, 'slot'> {
   subscribeLabel?: string;
   /** A dedicated signup: the submit button is the opt-in, no checkbox. */
   subscribeOnly?: boolean;
+  /**
+   * Prefix for every id the form renders, and the `_form` value the route redirects by. Default:
+   * the root `id`, else `form`. Give each form on a page its own. Lowercase letters, digits and
+   * hyphens, starting with a letter; anything else is ignored.
+   */
+  idPrefix?: string;
   /** Override `site.campaigns.consentField` / `listField` when the site renamed them. */
   subscribeConsentField?: string;
   subscribeListField?: string;
@@ -126,6 +147,7 @@ const {
   subscribeOnly,
   subscribeConsentField,
   subscribeListField,
+  idPrefix: idPrefixProp,
   class: className,
   ...rest
 } = Astro.props;
@@ -159,10 +181,26 @@ const subscribe =
   resolvedSubscribe && subscribeKey
     ? { ...resolvedSubscribe, label: ui(locale, subscribeKey) }
     : resolvedSubscribe;
-const fields = resolveFields(rows, subscribeReserved(resolvedSubscribe)).map((f) => {
+const prefix = safeFormId(idPrefixProp) ?? safeFormId(rest.id) ?? DEFAULT_FORM_ID;
+const fields = resolveFields(rows, subscribeReserved(resolvedSubscribe), prefix).map((f) => {
   const key = DEFAULT_FIELD_KEYS[f.label];
   return key && isDefaultRow(f.label, f.type) ? { ...f, label: ui(locale, key) } : f;
 });
+// Who asks for consent on an opt-in (see `consent-requester.ts`). Keyed by site locale (names) and
+// by legal language (the privacy policy's CASL section).
+const requester = head?.consentRequester;
+const legalLang = locale.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+const requesterName =
+  requester?.names[locale] ??
+  requester?.names[locale.split('-')[0] ?? ''] ??
+  Object.values(requester?.names ?? {})[0];
+const detailsHref = requester?.details[legalLang] ?? Object.values(requester?.details ?? {})[0];
+const detailsText = detailsHref
+  ? undefined
+  : [...(requester?.address ?? []), requester?.email ?? requester?.phone ?? '']
+      .filter(Boolean)
+      .join(' · ');
+const requesterId = `${prefix}-subscribe-help`;
 const action = safeAction(actionProp);
 const next = safeNext(nextProp ?? Astro.url.pathname) ?? '/';
 const siteKey =
@@ -180,6 +218,7 @@ const contact = head?.turnstileContact;
 
   <form method="post" action={action} class="rhythm">
     <input type="hidden" name="_next" value={next} />
+    <input type="hidden" name={FORM_ID_FIELD} value={prefix} />
     {fields.map((f) => {
       const describedby = f.help ? `${f.id}-help` : undefined;
       const requiredMark = f.required ? { required: true, 'aria-required': 'true' } : {};
@@ -327,7 +366,12 @@ const contact = head?.turnstileContact;
         ) : (
           <div class="form-group">
             <label class="custom-check">
-              <input type="checkbox" name={subscribe.consentField} value={CONSENT_VALUE} />
+              <input
+                type="checkbox"
+                name={subscribe.consentField}
+                value={CONSENT_VALUE}
+                aria-describedby={requesterId}
+              />
               <span class="custom-check__box">
                 <span class="custom-check__indicator custom-check__indicator--check" />
               </span>
@@ -335,6 +379,21 @@ const contact = head?.turnstileContact;
             </label>
           </div>
         )}
+        <p id={requesterId} class="form-group__helper">
+          {requesterName
+            ? ui(locale, 'subscribeRequester', { name: requesterName })
+            : ui(locale, 'subscribeRequesterUnnamed')}
+          {detailsHref ? (
+            <>
+              {' '}
+              <a class="link" href={detailsHref}>
+                {ui(locale, 'subscribeDetails')}
+              </a>
+            </>
+          ) : (
+            detailsText && ` ${detailsText}`
+          )}
+        </p>
       </>
     )}
 
@@ -368,7 +427,7 @@ const contact = head?.turnstileContact;
   </form>
 
   <div
-    id="form-sent"
+    id={`${prefix}-sent`}
     class:list={['callout', 'form-notice--target', successClass]}
     style={successStyle}
     role="status"
@@ -379,7 +438,7 @@ const contact = head?.turnstileContact;
     </div>
   </div>
   <div
-    id="form-error"
+    id={`${prefix}-error`}
     class:list={['callout', 'form-notice--target', errorClass]}
     style={errorStyle}
     role="alert"

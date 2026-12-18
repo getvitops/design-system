@@ -84,6 +84,8 @@ export interface PageResult {
   contrast?: PageContrast;
   /** Present only on a generated legal page; see `LegalReviewState`. */
   legalReview?: LegalReviewState;
+  /** Ids the page renders more than once. Reported, never a failure (no budget covers it). */
+  duplicateIds?: string[];
   failures: BudgetFailure[];
 }
 

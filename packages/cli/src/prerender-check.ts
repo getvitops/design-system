@@ -8,6 +8,9 @@
  */
 import { hasFormDelivery } from '@getvitops/utils/notify';
 
+/** Shared with `vitops audit`, which runs it on each served page. */
+export { duplicateIds } from '@getvitops/utils/audit';
+
 export const PENDING_MIGRATIONS = /Database migrations are required/i;
 
 /** Why `html` is not a real page, or `undefined` when it looks like one. */

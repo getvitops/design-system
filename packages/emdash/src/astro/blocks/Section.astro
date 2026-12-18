@@ -20,14 +20,16 @@
  *
  * The body is rendered by EmDash's `<PortableText>`, which merges this plugin's
  * `blockComponents`, so a `vitops_cards` or `vitops_actionLink` placed in it renders with its
- * web component. Class names never come from field values (Tailwind could not see them): the
+ * web component. It goes through `TabbedBlocks`, which first groups any tab markers
+ * (`tab-run.ts`) into tabs whose panels hold the blocks after each marker. Class names never come from field values (Tailwind could not see them): the
  * width and layout are looked up in closed tables, colour is `--tone-*` custom properties.
  */
-// Imported lazily on purpose. `emdash/ui` statically imports `virtual:emdash/block-components`,
-// which is this package's `index.ts`, which imports this file: a static import here is a cycle
-// that evaluates the virtual module before `blockComponents` exists, so the static build ships
-// an empty plugin block map and drops every `vitops_*` block in a section body.
-const { PortableText } = await import('emdash/ui');
+// `emdash/ui` is imported lazily (in `TabbedBlocks`, which renders the body) on purpose. It
+// statically imports `virtual:emdash/block-components`, which is this package's `index.ts`, which
+// imports this file: a static import is a cycle that evaluates the virtual module before
+// `blockComponents` exists, so the static build ships an empty plugin block map and drops every
+// `vitops_*` block in a section body.
+import TabbedBlocks from './TabbedBlocks.astro';
 import BlockImage from './BlockImage.astro';
 import SectionHead from './SectionHead.astro';
 import { unrenderedTypes } from './unrendered.ts';
@@ -161,7 +163,7 @@ import { rootAttrs } from './attrs.ts';
             <SectionHead {...headProps} />
           </div>
         )}
-        {body.length > 0 && <PortableText value={body} components={components as never} />}
+        {body.length > 0 && <TabbedBlocks value={body} components={components} />}
         {missing.map((type) => (
           <template data-vitops-unrendered={type} />
         ))}
@@ -173,7 +175,7 @@ import { rootAttrs } from './attrs.ts';
           {hasHead && <SectionHead {...headProps} hideKicker={alignTitle} />}
           {body.length > 0 && (
             <div class="section__body">
-              <PortableText value={body} components={components as never} />
+              <TabbedBlocks value={body} components={components} />
               {missing.map((type) => (
                 <template data-vitops-unrendered={type} />
               ))}

@@ -46,6 +46,13 @@ pattern which has a block. `vp exec vitops lint` does the same for the site's ow
   accordion items, slides), so it can't. EmDash's built-in `columns` doesn't render `vitops_*`
   children. For layout, nest in a section, use a `blocks` field, or hand-write the template with
   `@getvitops/astro` components (`Subgrid`, `Cards`, `Carousel`, …).
+- **Tabs with blocks in the panels.** `vitops_tabs` takes text panels only. For panels that hold
+  any blocks, use the markers in the flat body: an optional `vitops_tabsStart` (the tab list's
+  `label`, `level`, `orientation`, `variant`, `hash`), then a `vitops_tab` (`label`) before each
+  panel's blocks, then `vitops_tabsEnd`. Each tab's panel is every block after it up to the next
+  marker; a tab's `anchor` becomes its panel id. They are grouped on the server where the body
+  renders through `<VitopsContent>` or a section body; a bare `<PortableText>` shows each tab as
+  an `h3` with the content flat after it.
 - **Images.** An image field holds a URL: the media library's, or a path under `public/`. Until
   real imagery lands, use the wireframe placeholders at `/placeholder/wireframe-600x400.svg`
   (also `400x400`, `400x600`, and `.png`). `src/assets/placeholder/` holds the same files for

@@ -18,6 +18,7 @@ import {
   pathsFromSeed,
   isSitemapIndex,
   legalReviewFromHtml,
+  duplicateIds,
   robotsDisagreements,
   robotsMetaNoindex,
   robotsTxtBlocks,
@@ -394,6 +395,22 @@ describe('legal review state', () => {
     expect(renderPageMarkdown(page('reviewed'), DEFAULT_BUDGETS)).toContain(
       'Legal review: reviewed.',
     );
+  });
+});
+
+describe('duplicateIds', () => {
+  it('finds an id rendered twice, either quote style', () => {
+    expect(
+      duplicateIds('<div id="form-sent"></div><p id=\'form-sent\'></p><i id="x"></i>'),
+    ).toEqual(['form-sent']);
+  });
+  it('ignores inert markup: comments, templates, scripts', () => {
+    const html =
+      '<a id="a"></a><!-- <b id="a"> --><template><b id="a"></b></template><script>x = \'<b id="a">\'</script>';
+    expect(duplicateIds(html)).toEqual([]);
+  });
+  it('ignores aria-describedby and data-id, which only reference or resemble ids', () => {
+    expect(duplicateIds('<i id="a" aria-describedby="a"></i><i data-id="a"></i>')).toEqual([]);
   });
 });
 

@@ -590,10 +590,12 @@ describe.each(templateNames)('template %s skills from @getvitops/skills', (templ
     // CI is frozen by default and the skill is Google's, so a change upstream would otherwise fail
     // every site's install until someone updated the lock. It runs before the sync so
     // the sync merges the toolkit skills into the same lock instead of starting a second one.
+    // No `-y` on the install: `skills` 1.11.0 rejects it there (SKILLS_UNKNOWN_OPTION) and the
+    // command never prompted without it; `experimental_sync` still accepts `-y`.
     const lock = JSON.parse(readFileSync(join(template, 'skills-lock.json'), 'utf8'));
     expect(lock.skills['modern-web-guidance'].source).toBe('GoogleChrome/modern-web-guidance');
     expect(pkg.scripts.prepare).toMatch(
-      /skills experimental_install -y -a claude-code --no-frozen-lockfile && skills experimental_sync/,
+      /skills experimental_install -a claude-code --no-frozen-lockfile && skills experimental_sync/,
     );
     expect(pkg.devDependencies.skills).toMatch(/\^1\.(?:[89]|\d{2,})/);
     expect(ignore).toContain('.agents/skills/modern-web-guidance');

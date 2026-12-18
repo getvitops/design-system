@@ -10,8 +10,11 @@ The `vitops_form` block posts a plain `<form method="post">` to `src/pages/api/t
 also answers the conversion beacons.
 
 - **No JavaScript needed.** The route answers a form post with a 303 back to the page plus
-  `?sent=1#form-sent` or `?error=1#form-error`, and the block's two notices are revealed by that
-  fragment. Keep one form per page.
+  `?sent=1#<prefix>-sent` or `?error=1#<prefix>-error`, and the block's two notices are revealed
+  by that fragment. `<prefix>` is the block's anchor, else `form-<block key>`; the form posts it
+  as the hidden `_form` field and `formReturn()` (`@getvitops/astro/routes`) builds both targets,
+  so several forms can share a page (a footer sign-up beside a contact form). A `track.ts` that
+  still hard-codes `#form-sent` shows no notice for a block form: use `formReturn()`.
 - **Where submissions go:** `site.notifications.email` (or the primary location's `email`) and
   `site.crm` when set. **With neither, the route refuses the post** rather than accept a message
   nobody receives, so set `site.notifications.email` before launch and run `vitops email setup` for

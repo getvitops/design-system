@@ -15,6 +15,13 @@ const head = vi.hoisted(
       turnstileSiteKey: string | null;
       turnstileRequired?: boolean;
       turnstileContact?: { phone: string | null; email: string | null };
+      consentRequester?: {
+        names: Record<string, string>;
+        details: Record<string, string>;
+        address: string[];
+        phone: string | null;
+        email: string | null;
+      } | null;
     },
 );
 vi.mock('virtual:getvitops/head', () => ({ default: head }));
@@ -83,6 +90,90 @@ describe('<ContactForm />', () => {
     expect(html).toContain('id="form-sent"');
     expect(html).toContain('id="form-error"');
     expect(html).toContain('Thanks. Your message has been sent.');
+  });
+
+  it("keeps today's ids by default and posts `form` as `_form`", async () => {
+    const html = await render();
+    expect(html).toContain('id="form-1-name"');
+    expect(html).toContain('<input type="hidden" name="_form" value="form"');
+  });
+
+  it('takes every id from its root `id`, so a second form needs only that', async () => {
+    const html = await render({ id: 'newsletter', fields: [{ label: 'Email', type: 'email' }] });
+    expect(html).toContain('id="newsletter"');
+    expect(html).toContain('id="newsletter-1-email"');
+    expect(html).toContain('id="newsletter-sent"');
+    expect(html).toContain('id="newsletter-error"');
+    expect(html).toContain('name="_form" value="newsletter"');
+  });
+
+  it('never repeats an id when a sign-up and a contact form share a page', async () => {
+    const html =
+      (await render()) +
+      (await render({ idPrefix: 'signup', subscribeList: 'news', subscribeOnly: true }));
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('ignores an unsafe prefix rather than writing it into an id or a redirect', async () => {
+    const html = await render({ idPrefix: '"><b>' });
+    expect(html).toContain('name="_form" value="form"');
+    expect(html).not.toContain('<b>');
+  });
+
+  describe('who asks for consent (SOR/2012-36, s. 4)', () => {
+    const requester = {
+      names: { en: 'Acme Lawn Care', fr: 'Acme Entretien' },
+      details: { en: '/privacy#commercial-electronic-messages' },
+      address: ['1 Bank St', 'Ottawa, ON K1P 1A1'],
+      phone: null,
+      email: 'hello@acme.ca',
+    };
+
+    it('names the requester and links the privacy policy CASL section, on the checkbox', async () => {
+      head.consentRequester = requester;
+      const html = await render({ subscribeList: 'news' });
+      expect(html).toContain('Email me news and offers');
+      expect(html).toMatch(/aria-describedby="form-subscribe-help"/);
+      expect(html).toMatch(
+        /id="form-subscribe-help"[^>]*>\s*Emails from Acme Lawn Care\. You can unsubscribe at any time\./,
+      );
+      expect(html).toContain('href="/privacy#commercial-electronic-messages"');
+    });
+
+    it('prints the address and a contact when there is no privacy policy', async () => {
+      head.consentRequester = { ...requester, details: {} };
+      const html = await render({ subscribeList: 'news', subscribeOnly: true });
+      expect(html).toContain('1 Bank St · Ottawa, ON K1P 1A1 · hello@acme.ca');
+      expect(html).not.toContain('#commercial-electronic-messages');
+    });
+
+    it('survives a custom label', async () => {
+      head.consentRequester = requester;
+      const html = await render({ subscribeList: 'news', subscribeLabel: 'Send me the blog' });
+      expect(html).toContain('Send me the blog');
+      expect(html).toContain('Emails from Acme Lawn Care.');
+    });
+
+    it('speaks the page language', async () => {
+      head.consentRequester = requester;
+      const g = globalThis as Record<string, unknown>;
+      g['__vitopsDefaultLocale'] = 'fr';
+      try {
+        const html = await render({ subscribeList: 'news' });
+        expect(html).toContain('Courriels de Acme Entretien.');
+        expect(html).toContain('Envoyez-moi des nouvelles et des offres par courriel');
+      } finally {
+        delete g['__vitopsDefaultLocale'];
+      }
+    });
+
+    it('is absent from a plain enquiry form', async () => {
+      head.consentRequester = requester;
+      expect(await render()).not.toContain('subscribe-help');
+      head.consentRequester = null;
+    });
   });
 
   it('puts the notices after the form, so the rhythm gives the form no margin from them', async () => {

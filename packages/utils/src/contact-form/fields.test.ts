@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   DEFAULT_CONTACT_ROWS,
   fieldName,
+  formReturn,
   resolveFields,
   safeAction,
+  safeFormId,
   safeNext,
   slugName,
 } from './fields.ts';
@@ -96,5 +98,45 @@ describe('the default contact fields', () => {
   });
   it('require the three a lead cannot do without, and let the phone be optional', () => {
     expect(fields.map((f) => f.required)).toEqual([true, true, false, true]);
+  });
+});
+
+describe('form ids', () => {
+  it('prefixes every field id, keeping `form` as the default', () => {
+    expect(resolveFields(DEFAULT_CONTACT_ROWS).map((f) => f.id)).toEqual([
+      'form-1-name',
+      'form-2-email',
+      'form-3-tel',
+      'form-4-message',
+    ]);
+    expect(resolveFields([{ label: 'Email', type: 'email' }], [], 'newsletter')[0]!.id).toBe(
+      'newsletter-1-email',
+    );
+  });
+  it('renames an author field that would shadow the form id field', () => {
+    expect(fieldName('_form', 'Form', 'text', new Set())).not.toBe('_form');
+  });
+  it('accepts only an anchor-shaped prefix', () => {
+    expect(safeFormId('form-abc123')).toBe('form-abc123');
+    for (const bad of ['', 'Form', '1form', '"><b>', 'a#b', 'a b', 'x'.repeat(65), 7, null]) {
+      expect(safeFormId(bad)).toBeUndefined();
+    }
+  });
+  it('sends a visitor back to the notice of the form that was sent', () => {
+    expect(formReturn({ _next: '/contact', _form: 'newsletter' })).toEqual({
+      sent: '/contact?sent=1#newsletter-sent',
+      failed: '/contact?error=1#newsletter-error',
+    });
+    const data = new FormData();
+    data.set('_next', '/about');
+    data.set('_form', 'form-k1');
+    expect(formReturn(data).sent).toBe('/about?sent=1#form-k1-sent');
+  });
+  it('falls back to the root and the default form for anything unsafe', () => {
+    expect(formReturn({ _next: '//evil.example', _form: '"><x' })).toEqual({
+      sent: '/?sent=1#form-sent',
+      failed: '/?error=1#form-error',
+    });
+    expect(formReturn(null).sent).toBe('/?sent=1#form-sent');
   });
 });

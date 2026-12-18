@@ -46,6 +46,10 @@ const componentFiles = await componentFilesFromIndex();
 const DELEGATES: Record<string, string[]> = {
   // A band marker is mapped onto `Section` (`band.ts`), which renders the head and backdrop.
   vitops_band: ['src/astro/blocks/Section.astro', 'src/astro/blocks/band.ts'],
+  // Tab markers are grouped by `tab-run.ts` and rendered as one set of tabs by `TabsRun`.
+  vitops_tabsStart: ['src/astro/blocks/TabsRun.astro', 'src/astro/blocks/tab-run.ts'],
+  vitops_tab: ['src/astro/blocks/TabsRun.astro', 'src/astro/blocks/tab-run.ts'],
+  vitops_tabsEnd: ['src/astro/blocks/TabsRun.astro', 'src/astro/blocks/tab-run.ts'],
   // `<ContactForm>` renders the form; `contact-form` decides what each field row becomes.
   vitops_form: ['../astro/src/components/ContactForm.astro', '../utils/src/contact-form/fields.ts'],
 };
@@ -275,7 +279,9 @@ describe('vitops_section block type', () => {
     const source = await codeOf('src/astro/blocks/Section.astro');
     for (const f of SECTION_FIELDS.filter((x) => !COMMON.has(x.slug)))
       expect(source, `Section.astro missing '${f.slug}'`).toMatch(new RegExp(`\\b${f.slug}\\b`));
-    expect(source).toContain('<PortableText value={body}');
+    // Through `TabbedBlocks`, which groups tab markers and renders each run with <PortableText>.
+    expect(source).toContain('<TabbedBlocks value={body}');
+    expect(await codeOf('src/astro/blocks/TabbedBlocks.astro')).toContain('<PortableText value=');
   });
 
   it('is exported from the componentsEntry under its slug', async () => {

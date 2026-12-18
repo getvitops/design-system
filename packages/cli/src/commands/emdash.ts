@@ -47,6 +47,7 @@ import {
   missingBlockComponents,
   missingTypeRoleRules,
   prerenderProblem,
+  duplicateIds,
   PENDING_MIGRATIONS,
   routeOf,
   sitemapOrphans,
@@ -318,6 +319,7 @@ export function cmdCheckPrerender(a: Args) {
   const unstyled: string[] = [];
   const outline: string[] = [];
   const dead: string[] = [];
+  const repeated: string[] = [];
   let formPage: string | undefined;
   const formFields = new Set<string>();
   const routes = new Set([...htmlFiles(root)].map((f) => routeOf(relative(root, f))));
@@ -341,6 +343,8 @@ export function cmdCheckPrerender(a: Args) {
       for (const n of formFieldNames(html)) formFields.add(n);
     }
     if (!why) {
+      const ids = duplicateIds(html);
+      if (ids.length) repeated.push(`  ${file}: ${ids.join(', ')}`);
       const links = brokenInternalLinks(html, routes);
       if (links.length) dead.push(`  ${file}: ${links.join(', ')}`);
     }
@@ -413,6 +417,14 @@ export function cmdCheckPrerender(a: Args) {
       `links to pages the build did not produce (they would 404):\n${dead.join('\n')}\n\n` +
       'Publish the page, or mark the menu item as a planned link by adding `draft` to its CSS ' +
       'classes so it is not rendered until the page exists.';
+    if (strict) fail(note);
+    console.warn(`check-prerender: warning: ${note}`);
+  }
+  if (repeated.length) {
+    const note =
+      `pages that render the same id twice (a label, a description or a #fragment then reaches only ` +
+      `the first):\n${repeated.join('\n')}\n\n` +
+      'Give each repeated block its own anchor, or pass a distinct `id` to the component.';
     if (strict) fail(note);
     console.warn(`check-prerender: warning: ${note}`);
   }

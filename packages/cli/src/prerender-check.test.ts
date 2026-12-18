@@ -8,6 +8,7 @@ import {
   hasConversionForm,
   routeOf,
   sitemapOrphans,
+  duplicateIds,
   h1Count,
   missingBlockComponents,
   missingTypeRoleRules,
@@ -64,6 +65,13 @@ describe('missingBlockComponents', () => {
   });
   it('is empty for a clean build', () => {
     expect(missingBlockComponents('built 12 pages')).toEqual([]);
+  });
+});
+
+describe('duplicateIds', () => {
+  it('reports the ids two forms used to share', () => {
+    const form = '<form><input id="form-1-name"></form><div id="form-sent"></div>';
+    expect(duplicateIds(form + form)).toEqual(['form-1-name', 'form-sent']);
   });
 });
 

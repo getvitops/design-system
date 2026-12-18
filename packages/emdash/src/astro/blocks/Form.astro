@@ -10,6 +10,10 @@
  * the heading and intro, the editor's `tone` on the wrapper and on the two notices, and the
  * universal `anchor` / `className` / `style` escape hatches on its outermost element.
  *
+ * Every id the form renders starts with one prefix: the anchor when the editor set one, else
+ * `form-<_key>`. So a sign-up in a footer widget and a contact form in the page body never share an
+ * id, and the route's redirect reveals the notice of the form that was sent.
+ *
  * An optional email-list opt-in (`subscribeList`, `subscribeLabel`, `subscribeOnly`) maps onto
  * `<ContactForm>`'s own `subscribe*` props, which render the opt-in `site.campaigns` reads.
  *
@@ -37,6 +41,7 @@ interface Value {
   subscribeList?: string;
   subscribeLabel?: string;
   subscribeOnly?: boolean;
+  _key?: string;
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
@@ -52,11 +57,17 @@ const successTone = resolveTone('success', '');
 const errorTone = resolveTone('danger', '');
 // A form with no usable field renders nothing at all, heading and intro included.
 const hasForm = resolveFields(fieldRows).length > 0;
+const attrs = rootAttrs(value, [tone.style ? tone.surface : tone.className], joinStyle(tone.style));
+// Two blocks must never derive the same ids; `_key` is unique per block (as in Carousel).
+const key =
+  typeof value._key === 'string' ? value._key.toLowerCase().replace(/[^a-z0-9-]/g, '') : '';
+const idPrefix = attrs.id ?? (key ? `form-${key}`.slice(0, 64) : undefined);
 ---
 
 {hasForm && (
   <ContactForm
-    {...rootAttrs(value, [tone.style ? tone.surface : tone.className], joinStyle(tone.style))}
+    {...attrs}
+    idPrefix={idPrefix}
     fields={fieldRows}
     action={value.action}
     submitLabel={text(value.submitLabel) || undefined}

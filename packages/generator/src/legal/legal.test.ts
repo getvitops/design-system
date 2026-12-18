@@ -24,6 +24,7 @@ import { derivePolicyVars, formatRetentionDays } from './derive.ts';
 import { enabledDocs, generateLegal, renderBody, renderMarkdown } from './index.ts';
 import { detectProcessorKeys, processorsMissingLocation } from './providers.ts';
 import { parseMarkdown, toHtmlFragment, toPortableText } from './render.ts';
+import { CASL_SECTION_ID } from './templates/casl.ts';
 
 /**
  * A minimal config that enables all three documents.
@@ -683,6 +684,13 @@ describe('output formats', () => {
     expect(html).toBe('<h2>H</h2><ul><li>a &amp; b</li></ul><p><strong>x</strong></p>');
   });
 
+  test('a trailing {#id} becomes the heading id and leaves the text', () => {
+    expect(toHtmlFragment(parseMarkdown('### Section {#sec-1}'))).toBe(
+      '<h3 id="sec-1">Section</h3>',
+    );
+    expect(toHtmlFragment(parseMarkdown('### Not {#Bad id}'))).toBe('<h3>Not {#Bad id}</h3>');
+  });
+
   test('Portable Text matches the shape EmDash seeds', () => {
     const blocks = toPortableText(parseMarkdown('# Title\n\n> warn\n\n## H\n\n- item'), 'privacy');
 
@@ -979,6 +987,22 @@ describe('email campaigns', () => {
 
   test('the policy names the provider as a processor', () => {
     expect(privacyOf(fixture(campaigns()))).toContain('SendFox');
+  });
+
+  test('the CASL section names the requester and how to reach them (SOR/2012-36, s. 4)', () => {
+    const text = privacyOf(fixture(campaigns()));
+    expect(text).toContain('Acme Widgets Inc. asks for your consent');
+    expect(text).toContain('https://acme.example');
+    expect(text).toMatch(/withdraw your consent at any time/);
+  });
+
+  test('the CASL section carries a stable id a sign-up form can link to', () => {
+    const cfg = fixture(campaigns());
+    const html = generateLegal(cfg, { output: 'html', docs: ['privacy'] });
+    expect(Object.values(html)[0]).toContain(`<h3 id="${CASL_SECTION_ID}">`);
+    const md = generateLegal(cfg, { output: 'md', docs: ['privacy'] });
+    expect(Object.values(md)[0]).toContain('### Commercial Electronic Messages\n');
+    expect(Object.values(md)[0]).not.toContain('{#');
   });
 
   test('Zoho Campaigns is named too, and beside Bigin rather than instead of it', () => {

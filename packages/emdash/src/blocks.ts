@@ -639,6 +639,68 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
     ],
   },
   {
+    type: 'vitops_tabsStart',
+    label: 'Tabs: start (panels of any blocks)',
+    placeholder:
+      'Opens a set of tabs: add a Tab block for each panel, the blocks after it, and Tabs: end. Needs <VitopsContent> or a section',
+    category: 'Sections',
+    fields: [
+      {
+        type: 'text_input',
+        action_id: 'label',
+        label: 'What the tabs are about, read out by screen readers (e.g. Plans)',
+      },
+      levelField('3'),
+      {
+        type: 'select',
+        action_id: 'orientation',
+        label: 'Tab list',
+        initial_value: 'horizontal',
+        options: [
+          { label: 'Across the top', value: 'horizontal' },
+          { label: 'Down the side', value: 'vertical' },
+        ],
+      },
+      {
+        type: 'select',
+        action_id: 'variant',
+        label: 'Tab style',
+        initial_value: 'underline',
+        options: [
+          { label: 'Underlined', value: 'underline' },
+          { label: 'Joined buttons', value: 'segmented' },
+        ],
+      },
+      {
+        type: 'toggle',
+        action_id: 'hash',
+        label: 'Put the selected tab in the page address (so it can be linked to)',
+        initial_value: false,
+      },
+    ],
+  },
+  {
+    type: 'vitops_tab',
+    label: 'Tab',
+    placeholder:
+      'Starts a tab panel: every block after it, up to the next Tab or Tabs: end, is the panel',
+    category: 'Sections',
+    fields: [
+      {
+        type: 'text_input',
+        action_id: 'label',
+        label: 'Tab label (also the panel heading)',
+      },
+    ],
+  },
+  {
+    type: 'vitops_tabsEnd',
+    label: 'Tabs: end',
+    placeholder: 'Closes the tabs above: the blocks after this are ordinary page content again',
+    category: 'Sections',
+    fields: [],
+  },
+  {
     type: 'vitops_tree',
     label: 'Tree',
     placeholder: 'An expandable outline: a file tree, a site map, nested sections',
@@ -1627,7 +1689,8 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'subscribeLabel',
-        label: 'Words next to the tick box, or the sign-up statement (empty: "Email me updates")',
+        label:
+          'Words next to the tick box, or the sign-up statement (empty: "Email me news and offers")',
       },
       {
         type: 'toggle',

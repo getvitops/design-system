@@ -1,0 +1,32 @@
+---
+/**
+ * A Portable Text body with its tab markers grouped (`tab-run.ts`): plain runs render through
+ * EmDash's `<PortableText>` as before, and each set of markers through `TabsRun`. A body with no
+ * markers is one plain run, so it renders exactly as `<PortableText>` would.
+ *
+ * Used for the section body (`Section.astro`, so a band's body too) and for `<VitopsContent>`'s
+ * plain runs. Imported lazily for the same cycle `Section.astro` explains.
+ */
+const { PortableText } = await import('emdash/ui');
+import TabsRun from './TabsRun.astro';
+import { groupTabs } from './tab-run.ts';
+
+const { value, components } = Astro.props as {
+  value: unknown;
+  components?: Record<string, unknown>;
+};
+const segments = groupTabs(value);
+---
+
+{segments.map((segment) =>
+  segment.kind === 'blocks' ? (
+    <PortableText value={segment.blocks as never} components={components as never} />
+  ) : (
+    <TabsRun
+      start={segment.start}
+      intro={segment.intro}
+      panels={segment.panels}
+      components={components}
+    />
+  ),
+)}

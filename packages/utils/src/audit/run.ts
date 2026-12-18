@@ -21,6 +21,7 @@ import {
   AXE_TAGS,
   auditedPage,
   classifyStatus,
+  duplicateIds,
   isSitemapIndex,
   normalizeImpact,
   pathsFromSitemapLocs,
@@ -270,6 +271,7 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
               goto(u: string, o: { waitUntil: string }): Promise<unknown>;
               waitForFunction(fn: string, arg?: unknown, o?: { timeout: number }): Promise<unknown>;
               evaluate(fn: string): Promise<unknown>;
+              content(): Promise<string>;
               locator(selector: string): { count(): Promise<number> };
             }>;
             close(): Promise<void>;
@@ -330,6 +332,7 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
       let violations: AxeViolation[];
       let more: { violations: AxeViolation[]; toggle: boolean } | undefined;
       let legalReview: string | null = null;
+      let repeatedIds: string[] = [];
       try {
         await page.goto(url, { waitUntil: 'load' });
         // Let the page settle before axe reads colours. At `load` Chromium can still be running
@@ -350,6 +353,7 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
           "document.querySelector('[data-legal-review]')?.getAttribute('data-legal-review') ?? null",
         );
         legalReview = typeof declared === 'string' ? declared : null;
+        repeatedIds = duplicateIds(await page.content());
         const analyze = async () =>
           toViolations(
             await new axe.AxeBuilder({ page }).withTags(opts.axeTags ?? AXE_TAGS).analyze(),
@@ -399,7 +403,17 @@ export async function runAudit(opts: RunOptions): Promise<PageResult[]> {
       const run = await lh.default(url, flags);
       const metrics: PageMetrics = run ? toMetrics(run) : { scores: {} };
       results.push(
-        auditedPage(path, url, httpStatus!, metrics, violations, opts.budgets, more, legalReview),
+        auditedPage(
+          path,
+          url,
+          httpStatus!,
+          metrics,
+          violations,
+          opts.budgets,
+          more,
+          legalReview,
+          repeatedIds,
+        ),
       );
     }
   } finally {

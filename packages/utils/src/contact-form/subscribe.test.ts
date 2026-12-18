@@ -13,7 +13,7 @@ describe('resolveSubscribe', () => {
     expect(resolveSubscribe({ list: 'waitlist' })).toEqual({
       mode: 'checkbox',
       list: 'waitlist',
-      label: 'Email me updates',
+      label: 'Email me news and offers',
       consentField: 'subscribe',
       listField: 'list',
     });
@@ -22,7 +22,7 @@ describe('resolveSubscribe', () => {
   it('a dedicated signup carries a consent statement by default', () => {
     const c = resolveSubscribe({ list: 'blog', only: true });
     expect(c?.mode).toBe('only');
-    expect(c?.label).toContain('unsubscribe at any time');
+    expect(c?.label).toContain('news and offers');
   });
 
   it('keeps the editor label', () => {

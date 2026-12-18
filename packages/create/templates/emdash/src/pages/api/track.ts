@@ -33,6 +33,7 @@
 import { env } from 'cloudflare:workers';
 import {
   createConversionRoute,
+  formReturn,
   toNotifyContext,
   type RateLimitStore,
 } from '@getvitops/astro/routes';
@@ -66,13 +67,6 @@ const rateLimitStore: RateLimitStore = {
     return prev === undefined ? null : at - prev;
   },
 };
-
-/** A same-site path or nothing: `_next` comes from the request, so it must never be an open redirect. */
-function safeNext(input: unknown): string | null {
-  const v = typeof input === 'string' ? input : '';
-  if (!v.startsWith('/') || v.startsWith('//') || v.includes('\\') || v.length > 200) return null;
-  return /[\u0000-\u001f\u007f#?]/.test(v) ? null : v;
-}
 
 function crmCredentials() {
   const crm = site.site.crm;
@@ -177,19 +171,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
     request.headers.get('content-type') ?? '',
   );
 
-  // Where a no-JS visitor lands: the page the form was on, with the fragment that reveals the
-  // right notice. A JSON/beacon caller gets a JSON response and never reaches these.
-  let next: string | null = null;
+  // Where a no-JS visitor lands: the page the form was on (`_next`), with the fragment that
+  // reveals the notice of the form that was sent (`_form`), so a page with a sign-up and a contact
+  // form shows each its own. `formReturn` keeps both to safe values. A JSON/beacon caller gets a
+  // JSON response and never reaches these.
+  let { sent, failed } = formReturn(null);
   if (isForm) {
     try {
-      next = safeNext((await request.clone().formData()).get('_next'));
+      ({ sent, failed } = formReturn(await request.clone().formData()));
     } catch {
       // A body that will not parse is the route's own 400; the redirect falls back to the root.
     }
   }
-  const page = next ?? '/';
-  const sent = `${page}?sent=1#form-sent`;
-  const failed = `${page}?error=1#form-error`;
 
   // Nothing to deliver to: refuse rather than accept and lose the message.
   if (
