@@ -41,6 +41,8 @@ interface Value {
   subscribeList?: string;
   subscribeLabel?: string;
   subscribeOnly?: boolean;
+  successIcon?: string;
+  errorIcon?: string;
   _key?: string;
 }
 
@@ -81,6 +83,9 @@ const idPrefix = attrs.id ?? (key ? `form-${key}`.slice(0, 64) : undefined);
     subscribeList={text(value.subscribeList) || undefined}
     subscribeLabel={text(value.subscribeLabel) || undefined}
     subscribeOnly={value.subscribeOnly === true}
+    successIcon={text(value.successIcon) || undefined}
+    errorIcon={text(value.errorIcon) || undefined}
+    spriteBase={(Astro.props as { spriteBase?: string }).spriteBase}
   >
     {heading && <Heading class="font-heading">{heading}</Heading>}
     {intro && <p>{intro}</p>}

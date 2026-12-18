@@ -1111,6 +1111,58 @@ describe('vitops_form', () => {
       const html = dialog + (await renderForm(SAMPLE_FORM_BLOCK));
       expect(duplicateIds(html)).toEqual([]);
     });
+
+    async function renderDialog(node: object) {
+      const container = await AstroContainer.create();
+      return container.renderToString(Dialog as unknown as Component, {
+        props: { node: { title: 'Quote', form: true, anchor: 'quote', ...node } },
+        request: new Request('http://localhost/contact'),
+      });
+    }
+
+    it("puts a dialog form's notices outside the dialog, where a no-JS reload can show them", async () => {
+      const html = await renderDialog({});
+      const close = html.indexOf('</dialog>');
+      expect(close).toBeGreaterThan(-1);
+      expect(html.indexOf('id="quote-form-sent"')).toBeGreaterThan(close);
+      expect(html.indexOf('id="quote-form-error"')).toBeGreaterThan(close);
+      expect(html.slice(0, close)).not.toContain('form-notice--target');
+      expect(html).toMatch(/id="quote-form-sent"[^>]*role="status"[^>]*tabindex="-1"/);
+      expect(html).toContain('Thanks. Your message has been sent.');
+    });
+
+    it("lets the editor set the dialog form's button and messages, links and bold included", async () => {
+      const html = await renderDialog({
+        submitLabel: 'Request quote',
+        successMessage: 'Got it. **We reply within a day.**',
+        errorMessage:
+          'It did not send. Call [613-555-0100](tel:+16135550100) or [x](javascript:alert(1)).',
+      });
+      expect(html).toContain('Request quote');
+      expect(html).toContain('<strong>We reply within a day.</strong>');
+      expect(html).toContain('<a class="link" href="tel:+16135550100">613-555-0100</a>');
+      expect(html).not.toContain('javascript:');
+    });
+
+    it('draws an optional icon before each message, and drops a name that is not one', async () => {
+      const html = await renderDialog({ successIcon: 'check', errorIcon: '"><b>' });
+      expect(html).toMatch(
+        /id="quote-form-sent"[\s\S]*?<span class="icon" aria-hidden="true"><svg><use href="\/vitops\/icons\.svg#icon-check">/,
+      );
+      expect(html).not.toContain('<b>');
+      const sentEnd = html.indexOf('id="quote-form-error"');
+      expect(html.slice(sentEnd)).not.toContain('class="icon"');
+    });
+
+    it('gives a form block the same icon and inline formatting', async () => {
+      const html = await renderForm({
+        ...SAMPLE_FORM_BLOCK,
+        errorMessage: 'Please [call us](tel:+16135550100).',
+        errorIcon: 'warning',
+      });
+      expect(html).toMatch(/id="form-contact-error"[\s\S]*?#icon-warning/);
+      expect(html).toContain('<a class="link" href="tel:+16135550100">call us</a>');
+    });
   });
 
   it('ships a honeypot the route recognises, hidden from assistive tech and the tab order', async () => {

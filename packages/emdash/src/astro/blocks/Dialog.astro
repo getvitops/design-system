@@ -6,13 +6,18 @@
  * The escape hatches go on the `<dialog>`, which is the pattern's root; the anchor becomes its id
  * (so `#id` links and other triggers can name it), else one is derived from the title.
  *
- * Without JS a submitted form reloads the page with the dialog closed, so the confirmation shows
- * when the visitor reopens it; with JS the form submits in place.
+ * The form's two result notices (`<FormNotices>`) render after the dialog, beside its button, not
+ * inside it: a submit is a full post either way, which reloads the page with the dialog closed, and
+ * without JavaScript nothing can reopen a modal. The URL fragment then reveals the notice there and
+ * moves focus to it. The editor sets the form's button text, both messages (links and bold) and an
+ * optional icon for each, as on `vitops_form`.
  */
 import Dialog from '@getvitops/astro/components/Dialog.astro';
 import ContactForm from '@getvitops/astro/components/ContactForm.astro';
+import FormNotices from '@getvitops/astro/components/FormNotices.astro';
 import TextBody from '@getvitops/astro/components/TextBody.astro';
 import { rootAttrs } from './attrs.ts';
+import { joinStyle, resolveTone } from './tone.ts';
 import { resolveBlockValue, text } from './value.ts';
 
 interface Value {
@@ -22,6 +27,11 @@ interface Value {
   level?: string | number;
   body?: string;
   form?: boolean;
+  submitLabel?: string;
+  successMessage?: string;
+  errorMessage?: string;
+  successIcon?: string;
+  errorIcon?: string;
 }
 
 const value = resolveBlockValue<Value>(Astro.props);
@@ -39,6 +49,10 @@ function hashId(input: string): string {
   return h.toString(36);
 }
 const id = anchor ?? `dialog-${hashId(`${title}\u0000${triggerLabel}`)}`;
+const formId = `${id}-form`.slice(0, 64);
+const successTone = resolveTone('success', '');
+const errorTone = resolveTone('danger', '');
+const { spriteBase } = Astro.props as { spriteBase?: string };
 ---
 
 {title && (
@@ -50,6 +64,26 @@ const id = anchor ?? `dialog-${hashId(`${title}\u0000${triggerLabel}`)}`;
     {...attrs}
   >
     {text(value.body) && <TextBody text={value.body} />}
-    {value.form === true && <ContactForm idPrefix={`${id}-form`.slice(0, 64)} />}
+    {value.form === true && (
+      <ContactForm
+        idPrefix={formId}
+        notices={false}
+        submitLabel={text(value.submitLabel) || undefined}
+      />
+    )}
   </Dialog>
+)}
+{title && value.form === true && (
+  <FormNotices
+    idPrefix={formId}
+    successMessage={text(value.successMessage) || undefined}
+    errorMessage={text(value.errorMessage) || undefined}
+    successClass={successTone.className}
+    successStyle={joinStyle(successTone.style)}
+    errorClass={errorTone.className}
+    errorStyle={joinStyle(errorTone.style)}
+    successIcon={text(value.successIcon) || undefined}
+    errorIcon={text(value.errorIcon) || undefined}
+    spriteBase={spriteBase}
+  />
 )}

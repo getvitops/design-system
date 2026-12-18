@@ -8,6 +8,8 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it, vi } from 'vitest';
 // @ts-ignore: `.astro` modules have no declaration under the plain tsconfig.
 import ContactForm from './ContactForm.astro';
+// @ts-ignore: `.astro` modules have no declaration under the plain tsconfig.
+import FormNotices from './FormNotices.astro';
 
 const head = vi.hoisted(
   () =>
@@ -174,6 +176,25 @@ describe('<ContactForm />', () => {
       expect(await render()).not.toContain('subscribe-help');
       head.consentRequester = null;
     });
+  });
+
+  it('leaves its notices out with `notices={false}`, for a form inside a dialog', async () => {
+    const html = await render({ idPrefix: 'quote', notices: false });
+    expect(html).toContain('name="_form" value="quote"');
+    expect(html).not.toContain('quote-sent');
+    expect(html).not.toContain('form-notice--target');
+  });
+
+  it('renders the notices on their own with <FormNotices>, same ids and roles', async () => {
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(FormNotices as never, {
+      props: { idPrefix: 'quote', successIcon: 'check' },
+      request: new Request('https://acme.ca/'),
+    });
+    expect(html).toMatch(/id="quote-sent"[^>]*role="status"[^>]*tabindex="-1"/);
+    expect(html).toMatch(/id="quote-error"[^>]*role="alert"[^>]*tabindex="-1"/);
+    expect(html).toContain('#icon-check');
+    expect(html).toContain('Thanks. Your message has been sent.');
   });
 
   it('puts the notices after the form, so the rhythm gives the form no margin from them', async () => {

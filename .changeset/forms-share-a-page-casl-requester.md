@@ -92,4 +92,19 @@ became a 404. So when the route refused a post (no notification email, or a miss
 secret), a no-JS visitor saw a 404 page instead of the form's error message. It now copies the
 response first.
 
+**A dialog's form shows its result after a no-JS submit (`@getvitops/emdash`, `@getvitops/astro`).**
+A submit reloads the page with the dialog closed, and its success or error message was inside
+the closed dialog, so the visitor saw nothing. Without JavaScript nothing can reopen a modal.
+
+- **Dialog messages move outside the dialog.** `vitops_dialog` now renders the messages after the
+  dialog, beside its button, and the URL fragment moves focus there.
+- **New dialog fields.** Editors can now set the dialog form's button text and both messages, which
+  were fixed to the defaults before.
+- **Formatting and icons on both blocks.** Messages on `vitops_dialog` and `vitops_form` accept
+  `[text](url)` links and `**bold**`. An unsafe URL stays plain text. Two new fields, `successIcon` and
+  `errorIcon`, put an icon before each message; there is none by default.
+- **`<FormNotices>` (`@getvitops/astro`)** renders those two messages on their own.
+  `<ContactForm notices={false}>` leaves them out of the form, so a form in a `<Dialog>` can place
+  them outside it. `<ContactForm>` also takes `successIcon`, `errorIcon` and `spriteBase`.
+
 No pattern-CSS change in any format.
