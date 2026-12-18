@@ -152,10 +152,18 @@ export function parseHeadersFile(file: string): Record<string, string> {
 export function vitopsHeaders(file: string): MiddlewareHandler {
   const headers = parseHeadersFile(file);
   const handler: MiddlewareHandler = async (context, next) => {
-    const response = await next();
+    let response = await next();
     if (context.url.pathname.startsWith('/_emdash')) return response;
-    for (const [name, value] of Object.entries(headers)) {
-      if (!response.headers.has(name)) response.headers.set(name, value);
+    const missing = Object.entries(headers).filter(([name]) => !response.headers.has(name));
+    if (!missing.length) return response;
+    try {
+      for (const [name, value] of missing) response.headers.set(name, value);
+    } catch {
+      // `Response.redirect()` (and a fetched response) has immutable headers: setting one throws,
+      // and the throw became a 404 in place of the redirect, so a refused no-JS form post never
+      // reached its error notice. Copy the response and set them on the copy.
+      response = new Response(response.body, response);
+      for (const [name, value] of missing) response.headers.set(name, value);
     }
     return response;
   };

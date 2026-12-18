@@ -86,4 +86,10 @@ The default wording gave none of these. This is a visible copy change on every f
   page.
 - The shared `duplicateIds(html)` is exported from `@getvitops/utils/audit`.
 
+**Refused form posts no longer 404 (`@getvitops/astro`).** `vitopsHeaders()` (the `_headers`
+middleware) set headers on a `Response.redirect()`, whose headers are immutable, and the throw
+became a 404. So when the route refused a post (no notification email, or a missing Turnstile
+secret), a no-JS visitor saw a 404 page instead of the form's error message. It now copies the
+response first.
+
 No pattern-CSS change in any format.
