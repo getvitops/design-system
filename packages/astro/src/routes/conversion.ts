@@ -122,6 +122,9 @@ import {
   readMarketingConsent,
 } from '@getvitops/utils/tracking';
 import type { ConversionEvent } from '@getvitops/utils/tracking';
+import { FORM_ID_FIELD } from '@getvitops/utils/contact-form';
+/** Redirect targets for a no-JS form post; see `<ContactForm>`'s docblock. */
+export { formReturn, type FormReturn } from '@getvitops/utils/contact-form';
 export {
   resolveOrganizationName,
   toCrmConfig,
@@ -360,8 +363,15 @@ export interface ConversionResult extends Awaited<ReturnType<typeof notify>> {
 
 /** Fields that are never part of a submission's meaning. `cf-turnstile-response`
  * is excluded unconditionally, matching `render.ts`'s `OMIT_FIELDS` — the field
- * carries a verification token, not something the visitor wrote. */
-const CONTROL_FIELDS = new Set(['event', 'phone', 'phoneSource', 'cf-turnstile-response']);
+ * carries a verification token, not something the visitor wrote. `_form` only names which
+ * form on the page was sent, for the redirect ({@link formReturn}). */
+const CONTROL_FIELDS = new Set([
+  'event',
+  'phone',
+  'phoneSource',
+  'cf-turnstile-response',
+  FORM_ID_FIELD,
+]);
 /** The capture script sends `link.href` as-is: `tel:` + digits and the punctuation people type
  * (a space arrives as `%20`). Not free text. */
 const PHONE_RE = /^(?:tel:)?\+?[\d\s().%-]{3,40}$/i;

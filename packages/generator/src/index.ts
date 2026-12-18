@@ -183,6 +183,8 @@ export {
   legalPaths,
   legalDescription,
   LEGAL_DESCRIPTIONS,
+  CASL_SECTION_ID,
+  stripHeadingIds,
 } from './legal/index.ts';
 export type {
   GenerateLegalOptions,

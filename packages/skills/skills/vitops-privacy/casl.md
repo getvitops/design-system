@@ -1,13 +1,15 @@
 ---
 name: casl
 description: Canada's Anti-Spam Legislation (CASL) for email, SMS and other commercial electronic messages sent because of a website sign-up or form.
-verified: 2026-11-11
+verified: 2026-12-17
 sources:
   - https://laws-lois.justice.gc.ca/eng/acts/E-1.6/page-1.html
   - https://laws-lois.justice.gc.ca/eng/acts/E-1.6/page-2.html
   - https://laws-lois.justice.gc.ca/eng/acts/E-1.6/page-4.html
   - https://laws-lois.justice.gc.ca/eng/acts/E-1.6/FullText.html
   - https://fightspam-combattrelepourriel.ised-isde.canada.ca/site/canada-anti-spam-legislation/en
+  - https://laws-lois.justice.gc.ca/eng/regulations/SOR-2012-36/FullText.html
+  - https://crtc.gc.ca/eng/archive/2012/2012-548.htm
 ---
 
 # CASL
@@ -23,8 +25,19 @@ may knowingly accept risk; that is their call.
 - **Rule, s. 6(1):** do not send a CEM unless the recipient consented (express or implied) and the message
   complies with s. 6(2): it identifies the sender, gives contact information, and has an unsubscribe mechanism.
 - **Express consent request, s. 10(1):** must clearly and simply state the purpose(s), prescribed identifying
-  information about the requester, and other prescribed information. The prescribed detail is in
-  regulations; this skill did not read them. Unverified. Check before specifying form wording.
+  information about the requester, and other prescribed information.
+- **What the request must include, SOR/2012-36 s. 4** (CRTC regulations, consolidation current to
+  2026-06-17; read through search summaries, Justice Laws refuses automated fetches): sought
+  separately for each act in ss. 6 to 8, and including (a) the name the requester carries on business
+  under, (b)-(c) on whose behalf it is sought, if anyone's, (d) a mailing address plus a phone number,
+  email address or web address, and (e) a statement that consent can be withdrawn. CRTC bulletin
+  2012-548: consent needs a positive act, so no pre-checked box.
+- **A link in place of those details: not settled.** s. 3(2) allows a link for the messages
+  themselves, not explicitly for a request. Commentary is split (Osler calls it an open question).
+  What the toolkit does: `<ContactForm>` / `vitops_form` state the name, the purpose and "you can
+  unsubscribe at any time" inline, and link the address and contact to the privacy policy's
+  `#commercial-electronic-messages` section (printing them inline when there is no privacy policy).
+  A client's counsel decides whether the link suffices.
 - **Implied consent, s. 10(9):** only in listed cases, such as an existing business or non-business
   relationship (generally the two years before the message, s. 10(10)), or an address conspicuously published
   or disclosed where the message is relevant to the recipient's role.

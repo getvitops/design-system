@@ -18,6 +18,7 @@ export {
   auditedPage,
   buildReport,
   classifyStatus,
+  duplicateIds,
   evaluatePage,
   formatSummary,
   isAuditMenu,

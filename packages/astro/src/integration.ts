@@ -50,6 +50,7 @@ import { type GetvitopsAdsOptions, resolveAds } from './ads.ts';
 import { writePagesSitemap } from './pages-sitemap.ts';
 import { type HeadFont, resolveFonts } from './fonts.ts';
 import { astroI18nFromSite, localeConsistencyWarnings } from './i18n.ts';
+import { consentRequester, type ConsentRequester } from './consent-requester.ts';
 import { DEFAULT_LOCALE_GLOBAL } from './ui-strings.ts';
 import {
   type GetvitopsPolyfillOptions,
@@ -648,6 +649,11 @@ interface HeadData {
   turnstileRequired: boolean;
   /** How a visitor whose spam check cannot run can reach the organization instead. */
   turnstileContact: { phone: string | null; email: string | null };
+  /**
+   * Who asks for consent on an email-list opt-in, and where its details are (SOR/2012-36, s. 4);
+   * see `consent-requester.ts`. Null with no site config.
+   */
+  consentRequester: Omit<ConsentRequester, 'missing'> | null;
 }
 
 /**
@@ -828,6 +834,15 @@ function readSiteTurnstile(
     };
   } catch {
     return none;
+  }
+}
+
+/** Best-effort, like `readSiteTurnstile`: who a sign-up form names as asking for consent. */
+function readSiteConsentRequester(configPath: string, siteEnv: string): ConsentRequester | null {
+  try {
+    return consentRequester(resolveConfig(JSON.parse(readFileSync(configPath, 'utf8')), siteEnv));
+  } catch {
+    return null;
   }
 }
 
@@ -1532,6 +1547,14 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
         const turnstile = siteInput
           ? readSiteTurnstile(resolve(root, siteInput), opts.site?.siteEnv ?? 'production')
           : { siteKey: null, required: true, contact: { phone: null, email: null } };
+        const requester = siteInput
+          ? readSiteConsentRequester(resolve(root, siteInput), opts.site?.siteEnv ?? 'production')
+          : null;
+        if (requester?.missing.length)
+          logger.warn(
+            `site.campaigns collects email sign-ups, but a request for consent must say who is asking ` +
+              `and how to reach them (SOR/2012-36, s. 4). Set: ${requester.missing.join('; ')}.`,
+          );
         const experimentsConfig = siteInput
           ? readSiteExperiments(resolve(root, siteInput), opts.site?.siteEnv ?? 'production')
           : null;
@@ -2122,6 +2145,15 @@ export default function vitops(opts: GetvitopsOptions = {}): AstroIntegration {
                 turnstileSiteKey: turnstile.siteKey,
                 turnstileRequired: turnstile.required,
                 turnstileContact: turnstile.contact,
+                consentRequester: requester
+                  ? {
+                      names: requester.names,
+                      details: requester.details,
+                      address: requester.address,
+                      phone: requester.phone,
+                      email: requester.email,
+                    }
+                  : null,
               }),
             ],
           },

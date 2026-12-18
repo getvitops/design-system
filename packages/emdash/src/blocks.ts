@@ -1689,7 +1689,8 @@ const BASE_BLOCKS: PortableTextBlockDef[] = [
       {
         type: 'text_input',
         action_id: 'subscribeLabel',
-        label: 'Words next to the tick box, or the sign-up statement (empty: "Email me updates")',
+        label:
+          'Words next to the tick box, or the sign-up statement (empty: "Email me news and offers")',
       },
       {
         type: 'toggle',

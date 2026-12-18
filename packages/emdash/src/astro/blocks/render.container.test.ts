@@ -11,6 +11,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import Callout from './Callout.astro';
 import Cards from './Cards.astro';
+import Dialog from './Dialog.astro';
 import Embed from './Embed.astro';
 import Entries from './Entries.astro';
 import Flow from './Flow.astro';
@@ -961,8 +962,8 @@ describe('vitops_form', () => {
     const html = await renderForm(SAMPLE_FORM_BLOCK);
     expect(html).toContain('<form method="post" action="/api/track"');
     expect(html).toContain('name="_next" value="/contact"');
-    expect(html).toMatch(/<label class="form-group__label" for="form-1-name">\s*Your name/);
-    expect(html).toContain('id="form-1-name"');
+    expect(html).toMatch(/<label class="form-group__label" for="form-contact-1-name">\s*Your name/);
+    expect(html).toContain('id="form-contact-1-name"');
     expect(html).toContain('autocomplete="name"');
     expect(html).toContain('type="email"');
     expect(html).toContain('autocomplete="email"');
@@ -993,7 +994,11 @@ describe('vitops_form', () => {
     it('renders an unticked checkbox and the list key for the sample form', async () => {
       const html = await renderForm(SAMPLE_FORM_BLOCK);
       expect(html).toContain('<input type="hidden" name="list" value="newsletter">');
-      expect(html).toMatch(/<input type="checkbox" name="subscribe" value="yes">/);
+      expect(html).toMatch(
+        /<input type="checkbox" name="subscribe" value="yes" aria-describedby="form-contact-subscribe-help">/,
+      );
+      // Who asks for consent sits under the box (SOR/2012-36, s. 4).
+      expect(html).toMatch(/id="form-contact-subscribe-help"[^>]*>[^<]*unsubscribe at any time/);
       expect(html).not.toMatch(/name="subscribe"[^>]*checked/);
       expect(html).toContain('Add me to your newsletter');
     });
@@ -1054,10 +1059,58 @@ describe('vitops_form', () => {
 
   it('marks required fields and ties help text to its control', async () => {
     const html = await renderForm(SAMPLE_FORM_BLOCK);
-    expect(html).toMatch(/id="form-2-email"[^>]*required/);
-    expect(html).toContain('aria-describedby="form-2-email-help"');
-    expect(html).toContain('id="form-2-email-help"');
+    expect(html).toMatch(/id="form-contact-2-email"[^>]*required/);
+    expect(html).toContain('aria-describedby="form-contact-2-email-help"');
+    expect(html).toContain('id="form-contact-2-email-help"');
     expect(html).toContain('(optional)');
+  });
+
+  /** Every `id` that appears more than once in `html`. */
+  function duplicateIds(html: string): string[] {
+    const seen = new Set<string>();
+    const dup = new Set<string>();
+    for (const m of html.matchAll(/\sid="([^"]+)"/g)) (seen.has(m[1]!) ? dup : seen).add(m[1]!);
+    return [...dup];
+  }
+
+  describe('several forms on one page', () => {
+    it('takes every id from the block key, and posts it as `_form`', async () => {
+      const html = await renderForm(SAMPLE_FORM_BLOCK);
+      expect(html).toContain('name="_form" value="form-contact"');
+      expect(html).not.toMatch(/id="form-\d/);
+    });
+
+    it('never repeats an id across two form blocks', async () => {
+      const signup = {
+        ...SAMPLE_FORM_BLOCK,
+        _key: 'signup',
+        fields: [{ label: 'Name' }, { label: 'Email', type: 'email' }],
+        subscribeList: 'news',
+        subscribeOnly: true,
+      };
+      const html = (await renderForm(SAMPLE_FORM_BLOCK)) + (await renderForm(signup));
+      expect(duplicateIds(html)).toEqual([]);
+      expect(html).toContain('id="form-signup-sent"');
+    });
+
+    it('prefers the editor anchor over the block key', async () => {
+      const html = await renderForm({ ...SAMPLE_FORM_BLOCK, anchor: 'newsletter' });
+      expect(html).toContain('id="newsletter"');
+      expect(html).toContain('id="newsletter-1-name"');
+      expect(html).toContain('id="newsletter-sent"');
+      expect(html).toContain('name="_form" value="newsletter"');
+    });
+
+    it('keeps a dialog form apart from a form block', async () => {
+      const container = await AstroContainer.create();
+      const dialog = await container.renderToString(Dialog as unknown as Component, {
+        props: { node: { title: 'Quote', form: true, anchor: 'quote' } },
+        request: new Request('http://localhost/contact'),
+      });
+      expect(dialog).toContain('id="quote-form-sent"');
+      const html = dialog + (await renderForm(SAMPLE_FORM_BLOCK));
+      expect(duplicateIds(html)).toEqual([]);
+    });
   });
 
   it('ships a honeypot the route recognises, hidden from assistive tech and the tab order', async () => {
@@ -1067,8 +1120,8 @@ describe('vitops_form', () => {
 
   it('carries both result notices, revealed by the URL fragment, with the editor message', async () => {
     const html = await renderForm(SAMPLE_FORM_BLOCK);
-    expect(html).toMatch(/id="form-sent"[^>]*role="status"/);
-    expect(html).toMatch(/id="form-error"[^>]*role="alert"/);
+    expect(html).toMatch(/id="form-contact-sent"[^>]*role="status"/);
+    expect(html).toMatch(/id="form-contact-error"[^>]*role="alert"/);
     expect(html).toContain('form-notice--target');
     expect(html).toContain('Thanks, we will be in touch.');
   });

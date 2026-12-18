@@ -12,7 +12,13 @@
  * Pure: no filesystem, no clock, no shared state.
  */
 import { derivePolicyVars, type PolicyVars } from './derive.ts';
-import { parseMarkdown, toContentNodes, toHtmlFragment, toPortableText } from './render.ts';
+import {
+  parseMarkdown,
+  stripHeadingIds,
+  toContentNodes,
+  toHtmlFragment,
+  toPortableText,
+} from './render.ts';
 import { DOC_ORDER, DOC_SLUGS, LOCALIZED_TEMPLATES, type LegalDoc } from './templates/index.ts';
 import { legalLocale, type LegalLocale } from './phrases.ts';
 import { REVIEW_NOTICES } from './templates/shared.ts';
@@ -138,7 +144,7 @@ export function generateLegal(
     const slug = DOC_SLUGS[doc];
     const content =
       output === 'md'
-        ? md
+        ? stripHeadingIds(md)
         : output === 'html'
           ? toHtmlFragment(parseMarkdown(md))
           : JSON.stringify(toPortableText(parseMarkdown(md), slug), null, 2) + '\n';
@@ -160,7 +166,14 @@ export {
   resolveProcessors,
 } from './providers.ts';
 export type { KnownProcessorKey, Processor, ProcessorStorage } from './providers.ts';
-export { parseMarkdown, toContentNodes, toHtmlFragment, toPortableText } from './render.ts';
+export {
+  parseMarkdown,
+  stripHeadingIds,
+  toContentNodes,
+  toHtmlFragment,
+  toPortableText,
+} from './render.ts';
+export { CASL_SECTION_ID } from './templates/casl.ts';
 export type { Block, Span } from './render.ts';
 export {
   DOC_ORDER,

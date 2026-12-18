@@ -33,7 +33,18 @@ export const RESERVED_NAMES = new Set([
   'honeypot',
   '_honeypot',
   '_next',
+  '_form',
 ]);
+
+/**
+ * The hidden field that names which form on a page was sent. Every id a form renders starts with
+ * this value, so the route can send a no-JS visitor back to that form's own notice
+ * ({@link formReturn}) rather than to whichever form comes first in the page.
+ */
+export const FORM_ID_FIELD = '_form';
+
+/** The prefix a form uses when it is given none: today's ids, so a page with one form is unchanged. */
+export const DEFAULT_FORM_ID = 'form';
 
 /** The honeypot's name: the first of the route's own defaults, so no option needs passing. */
 export const HONEYPOT_NAME = 'website';
@@ -55,7 +66,7 @@ export const DEFAULT_CONTACT_ROWS: Record<string, unknown>[] = [
 export interface FormField {
   /** Submitted name. */
   name: string;
-  /** DOM id suffix; unique within the form. */
+  /** DOM id: `<idPrefix>-<n>-<name>`, unique on the page when the form's prefix is. */
   id: string;
   label: string;
   type: FieldType;
@@ -128,6 +139,8 @@ export function resolveFields(
   rows: Record<string, unknown>[],
   /** Names an opt-in control submits under; an author's field of the same name is renamed, not shadowed. */
   reserved: Iterable<string> = [],
+  /** The form's id prefix ({@link safeFormId}); two forms on one page need different ones. */
+  idPrefix: string = DEFAULT_FORM_ID,
 ): FormField[] {
   const taken = new Set<string>(reserved);
   const out: FormField[] = [];
@@ -154,7 +167,7 @@ export function resolveFields(
         : type;
     out.push({
       name,
-      id: `form-${out.length + 1}-${name}`,
+      id: `${idPrefix}-${out.length + 1}-${name}`,
       label,
       type: effective,
       required: row['required'] === true,
@@ -188,6 +201,39 @@ export function safeNext(input: unknown): string | null {
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f#?]/.test(v)) return null;
   return v;
+}
+
+const FORM_ID = /^[a-z][a-z0-9-]{0,63}$/;
+
+/**
+ * A form id prefix, or `undefined` when `input` is not one. The value travels in a request and
+ * ends up in a redirect's fragment, so only a lowercase letter followed by letters, digits and
+ * hyphens is accepted, the same grammar as a block's `anchor`.
+ */
+export function safeFormId(input: unknown): string | undefined {
+  return typeof input === 'string' && FORM_ID.test(input) ? input : undefined;
+}
+
+/** Where a no-JS visitor lands after a form post: the page, plus the fragment of one notice. */
+export interface FormReturn {
+  sent: string;
+  failed: string;
+}
+
+/**
+ * The two redirect targets for a form post, read from the post itself: `_next` (the page, a
+ * same-site path, else `/`) and `_form` (the form's id prefix, else {@link DEFAULT_FORM_ID}).
+ * `<ContactForm>` renders `<prefix>-sent` and `<prefix>-error`, so the fragment reveals the
+ * notice under the form that was sent even when the page has several.
+ */
+export function formReturn(
+  data: FormData | Record<string, unknown> | null | undefined,
+): FormReturn {
+  const get = (key: string): unknown =>
+    data == null ? undefined : data instanceof FormData ? data.get(key) : data[key];
+  const page = safeNext(get('_next')) ?? '/';
+  const id = safeFormId(get(FORM_ID_FIELD)) ?? DEFAULT_FORM_ID;
+  return { sent: `${page}?sent=1#${id}-sent`, failed: `${page}?error=1#${id}-error` };
 }
 
 /** The endpoint a form posts to: a same-site path, defaulting to the conversion route. */

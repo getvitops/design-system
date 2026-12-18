@@ -1003,6 +1003,14 @@ describe('createConversionRoute: durable lead log (notifications.persist)', () =
     expect(JSON.stringify(record)).not.toContain('SECRET');
   });
 
+  it('never stores `_form`: it only names which form on the page was sent', async () => {
+    const { put, store } = makeStore();
+    await createConversionRoute({ context: ctx(), leads: { config: {}, store: () => store } })({
+      request: jsonRequest({ name: 'Ada', _form: 'form-signup' }),
+    });
+    expect(JSON.stringify(put.mock.calls[0]![1])).not.toContain('form-signup');
+  });
+
   it('records a decline as a decline, not as missing', async () => {
     const { put, store } = makeStore();
     await createConversionRoute({ context: ctx(), leads: { config: {}, store: () => store } })({

@@ -432,6 +432,27 @@ export function robotsDisagreements(seen: {
   return out;
 }
 
+/**
+ * Every `id` a page renders more than once, outside `<template>`, `<script>`, `<style>` and
+ * comments. A repeated id is invisible until something resolves it: a `<label for>` and an
+ * `aria-describedby` point at the first match, and a URL fragment reveals only the first (two forms
+ * once shared `#form-sent`, so the second form's notice never showed). axe no longer reports it.
+ * Used by `vitops audit` on each served page and by `vitops emdash check-prerender`.
+ */
+export function duplicateIds(html: string): string[] {
+  const live = html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|template|style)[\s\S]*?<\/\1>/gi, '');
+  const seen = new Set<string>();
+  const dup = new Set<string>();
+  for (const m of live.matchAll(/<[a-z][^>]*?\sid\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const id = m[1] ?? m[2] ?? '';
+    if (!id) continue;
+    (seen.has(id) ? dup : seen).add(id);
+  }
+  return [...dup].sort();
+}
+
 export function auditedPage(
   path: string,
   url: string,
@@ -443,6 +464,8 @@ export function auditedPage(
   more?: { violations: AxeViolation[]; toggle: boolean },
   /** The page's `data-legal-review` value, when it is a generated legal page. */
   legalReview?: string | null,
+  /** Ids the served page renders more than once ({@link duplicateIds}). Reported, not a failure. */
+  repeatedIds: string[] = [],
 ): PageResult {
   const resolved = more
     ? resolveContrastToggle(violations, more.violations, more.toggle)
@@ -458,6 +481,7 @@ export function auditedPage(
     ...(legalReview === 'pending' || legalReview === 'changed' || legalReview === 'reviewed'
       ? { legalReview }
       : {}),
+    ...(repeatedIds.length ? { duplicateIds: repeatedIds } : {}),
     failures: [
       ...evaluatePage(metrics, resolved?.gated ?? violations, budgets),
       ...(resolved?.failures ?? []),
@@ -554,6 +578,12 @@ export function renderPageMarkdown(page: PageResult, budgets: AuditBudgets): str
               ? 'This document changed since it was reviewed.'
               : 'Nobody has marked this document reviewed.'
           } Visitors see a review notice on it; mark it reviewed under Legal pages in the admin before launch.`,
+    );
+  }
+  if (page.duplicateIds?.length) {
+    lines.push(
+      '',
+      `⚠ Repeated ids: ${page.duplicateIds.map((id) => `\`${id}\``).join(', ')}. A label, a description or a #fragment reaches only the first; give each block its own anchor or id.`,
     );
   }
   if (page.failures.length) {

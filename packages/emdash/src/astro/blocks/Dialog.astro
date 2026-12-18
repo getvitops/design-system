@@ -50,6 +50,6 @@ const id = anchor ?? `dialog-${hashId(`${title}\u0000${triggerLabel}`)}`;
     {...attrs}
   >
     {text(value.body) && <TextBody text={value.body} />}
-    {value.form === true && <ContactForm />}
+    {value.form === true && <ContactForm idPrefix={`${id}-form`.slice(0, 64)} />}
   </Dialog>
 )}

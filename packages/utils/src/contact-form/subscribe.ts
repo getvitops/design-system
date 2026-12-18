@@ -4,7 +4,7 @@
  * Pairs with `site.campaigns` (`@getvitops/utils/campaigns`): the route subscribes a visitor only
  * when the form submits the consent field truthy and names a list. Two shapes:
  *
- *  - `checkbox`: an enquiry form with an unticked box ("Email me updates"). The tick is the
+ *  - `checkbox`: an enquiry form with an unticked box ("Email me news and offers"). The tick is the
  *    consent; unticked submits nothing, which the route reads as declined.
  *  - `only`: a dedicated signup ("Join the waitlist"). Pressing its own button is the express
  *    request, so the consent field is a hidden input, and a visible statement says what the
@@ -19,9 +19,14 @@ export const DEFAULT_LIST_FIELD = 'list';
 /** What a ticked box (or the hidden input) submits. Any non-declined value opts in. */
 export const CONSENT_VALUE = 'yes';
 
-export const DEFAULT_CHECKBOX_LABEL = 'Email me updates';
+/**
+ * The defaults state the purpose (CASL s. 10(1)(a)). Who is asking, how to reach them and that
+ * consent can be withdrawn (SOR/2012-36, s. 4) are a separate line `<ContactForm>` renders under
+ * either control, so a custom label cannot drop them.
+ */
+export const DEFAULT_CHECKBOX_LABEL = 'Email me news and offers';
 export const DEFAULT_ONLY_STATEMENT =
-  'By subscribing you agree to receive emails from us. You can unsubscribe at any time.';
+  'By subscribing, you agree to receive news and offers by email.';
 
 export interface SubscribeInput {
   /** One list key, or several separated by commas/spaces. */
