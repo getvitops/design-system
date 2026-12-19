@@ -159,7 +159,7 @@ jobs:
       # (content-addressed; see site-ci.yml). CMS media is transformed at request
       # time by the Images binding and never passes through here.
       - name: Cache Astro assets
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ inputs.working-directory }}/node_modules/.astro
           key: astro-${{ runner.os }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.working-directory), format('{0}/src/assets/**', inputs.working-directory)) }}
