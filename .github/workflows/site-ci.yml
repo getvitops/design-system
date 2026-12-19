@@ -73,7 +73,7 @@ jobs:
       # Astro's processed-image cache. Content-addressed, so a restore-key hit
       # still reuses every unchanged image; only new or edited sources re-encode.
       - name: Cache Astro assets
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ inputs.working-directory }}/node_modules/.astro
           key: astro-${{ runner.os }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.working-directory), format('{0}/src/assets/**', inputs.working-directory)) }}
