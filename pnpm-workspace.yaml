@@ -4,21 +4,21 @@ packages:
 # Single source of truth for dependency versions. Every package.json references
 # these via the `catalog:` protocol so a version is bumped in exactly one place.
 catalog:
-  '@arethetypeswrong/cli': ^0.18.5
+  '@arethetypeswrong/cli': ^0.18.6
   '@axe-core/playwright': ^4.14.1
   '@astrojs/check': ^0.9.12
-  '@astrojs/cloudflare': ^14.4.11
+  '@astrojs/cloudflare': ^15.0.0
   # Only for @getvitops/emdash's opt-in `designSystemEditor` admin page —
   # EmDash's own docs require @astrojs/react + react + react-dom for any
   # native plugin's React admin surface.
   '@astrojs/react': ^7.1.10
   '@astrojs/sitemap': ^3.7.8
-  '@changesets/cli': ^2.31.1
-  '@emdash-cms/admin': ^1.7.1
-  '@emdash-cms/cloudflare': ^1.7.1
+  '@changesets/cli': ^3.2.0
+  '@emdash-cms/admin': ^1.8.0
+  '@emdash-cms/cloudflare': ^1.8.0
   '@iconify-json/fa7-solid': ^1.2.5
-  '@iconify-json/lucide': ^1.2.165
-  '@iconify-json/material-symbols': ^1.2.102
+  '@iconify-json/lucide': ^1.2.167
+  '@iconify-json/material-symbols': ^1.2.103
   '@iconify-json/ph': ^1.2.2
   '@iconify/types': ^2.0.0
   '@iconify/utils': ^3.1.8
@@ -40,8 +40,8 @@ catalog:
   '@webcomponents/webcomponentsjs': ^2.8.1
   # Oxfmt's optional peer: `fmt.astro: true` needs it declared in the project, not only
   # reachable transitively through astro. Keep inside oxfmt's accepted range.
-  '@astrojs/compiler-rs': ^0.5.3
-  astro: ^7.5.1
+  '@astrojs/compiler-rs': ^0.6.0
+  astro: ^7.5.2
   astro-icon: ^1.2.0
   baseline-status: ^1.2.1
   colorjs.io: ^0.7.1
@@ -62,7 +62,7 @@ catalog:
   postcss-selector-parser: ^7.2.1
   publint: ^0.3.25
   purgecss: ^9.1.0
-  skills: ^1.10.1
+  skills: ^1.11.0
   react: ^19.3.1
   react-dom: ^19.3.1
   scroll-timeline-polyfill: ^1.1.0
@@ -71,16 +71,16 @@ catalog:
   tailwindcss: ^4.3.5
   temporal-polyfill: ^1.0.9
   typescript: ^7.0.2
-  '@types/react': ^19.3.3
+  '@types/react': ^19.3.4
   '@types/sanitize-html': ^2.16.2
   '@types/react-dom': ^19.3.0
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
   # Pinned exact, not ^, for the same reason as @vitest/coverage-v8 above: vite-plus
   # bundles this version internally and refuses to start on a mismatch.
-  verdaccio: 7.1.3
+  verdaccio: 7.2.0
   vitest: 5.1.2
-  vite-plus: 1.10.0
-  wrangler: ^4.173.1
+  vite-plus: 1.11.0
+  wrangler: ^4.174.0
   zod: ^4.6.7
   '@zod/mini': ^4.6.7
 allowBuilds:
